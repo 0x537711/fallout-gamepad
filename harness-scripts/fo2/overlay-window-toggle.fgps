@@ -1,0 +1,49 @@
+# fgps v1
+# Overlay after window mode changes, on the Arroyo village fixture save (harness-scripts/saves.md):
+#   tools/fo-dev-run -g fallout2 -L fo2/arroyo-village -l 21 \
+#       -x harness-scripts/fo2/overlay-window-toggle.fgps -o /tmp/fgp/ovl -- --dev-load-game=21
+# The owner's bug: fullscreen -> windowed 1:1 -> fullscreen, and every text and glyph overlay was
+# gone for the rest of the session. Each window size change makes the engine destroy and
+# recreate its SDL renderer (svga.cc handleWindowSizeChanged); the new renderer can get the old
+# one's address, and the overlay's cached textures were then dead. The engine now calls
+# fgp_sdl2_render_reset before destroying the renderer. The host action window_cycle (adapter,
+# harness only) steps fullscreen, windowed 1:1, fullscreen, windowed 2:1, ... Each step must
+# reset the cache (render.resets), draw the focus label's text and glyph images again
+# (render.images_drawn) and never fail an image draw (render.image_failures). The PNGs show the
+# label "Arroyo Villager (A) Talk" after every step.
+profile fo2
+timeout 200s
+wait_until host.player_tile>=0 context=world.walk 120s
+wait 2s
+press dpad_up                      # pad mode: the automatic focus shows its label
+wait_until world_focus.set_count>=3 render.images_drawn>0 10s
+dump ovl-before
+expect render.image_failures=0
+host window_cycle                  # fullscreen
+wait 1500ms
+wait_until render.images_drawn>0 5s
+dump ovl-1-fullscreen
+host window_cycle                  # windowed 1:1
+wait 1500ms
+wait_until render.resets>=1 render.images_drawn>0 5s
+dump ovl-2-windowed-1x
+host window_cycle                  # fullscreen again
+wait 1500ms
+wait_until render.resets>=2 render.images_drawn>0 5s
+dump ovl-3-fullscreen
+host window_cycle                  # windowed 2:1
+wait 1500ms
+wait_until render.resets>=3 render.images_drawn>0 5s
+dump ovl-4-windowed-2x
+host window_cycle
+wait 1500ms
+host window_cycle
+wait 1500ms
+host window_cycle
+wait 1500ms
+host window_cycle
+wait 1500ms
+wait_until render.resets>=6 render.images_drawn>0 5s
+dump ovl-8-after
+expect render.image_failures=0 world_focus.name="Arroyo Villager"
+exit

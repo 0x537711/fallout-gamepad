@@ -54,6 +54,14 @@ void fgp_sdl2_rumble(fgp_ctx *ctx, float lo, float hi, uint32_t ms);
  *  FGP_OK or a negative fgp_result. */
 int fgp_sdl2_render_overlay(fgp_ctx *ctx, struct SDL_Renderer *renderer);
 
+/** Call before destroying (or recreating) the renderer passed to fgp_sdl2_render_overlay, e.g.
+ *  when the host rebuilds its renderer on a window size change or a render device reset.
+ *  Destroys the overlay's cached textures while their renderer is still alive; the next
+ *  fgp_sdl2_render_overlay uploads them again for whatever renderer it gets. Without it a new
+ *  renderer that reuses the old one's address would be handed the dead textures, and images
+ *  and glyphs would draw nothing. Safe to call at any time, also without fgp_sdl2_init. */
+void fgp_sdl2_render_reset(fgp_ctx *ctx);
+
 #ifdef __cplusplus
 }
 #endif

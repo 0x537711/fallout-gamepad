@@ -160,6 +160,51 @@ TEST_CASE("sdl2 render: output-space rect lands in the letterbox margin of a 128
     fgp_destroy(ctx);
 }
 
+TEST_CASE("sdl2 render: images survive the host recreating its renderer") {
+    /* The engine destroys and recreates its renderer on every window size change (fullscreen
+     * and windowed toggles). The new renderer can get the old one's address, so the texture
+     * cache must not be keyed on the pointer alone: the host resets it before destroying. */
+    SDL_Surface *surf = SDL_CreateRGBSurfaceWithFormat(0, 64, 64, 32, SDL_PIXELFORMAT_RGBA32);
+    REQUIRE(surf);
+    fgp::Ctx *ctx = ovtest::make_ctx();
+    REQUIRE(ctx);
+    DrawList &dl = state(*ctx)->list;
+    uint8_t img[4 * 4 * 4];
+    for (int i = 0; i < 16; ++i) {
+        img[i * 4 + 0] = 255;
+        img[i * 4 + 1] = 0;
+        img[i * 4 + 2] = 0;
+        img[i * 4 + 3] = 255;
+    }
+    dl.set_image(5, 4, 4, img);
+    dl.image(FGP_SPACE_LOGICAL, 5, {0, 0, 4, 4}, {8, 8, 16, 16});
+    dl.publish(ctx->draw_list);
+
+    for (int round = 0; round < 6; ++round) {
+        CAPTURE(round);
+        SDL_Renderer *r = SDL_CreateSoftwareRenderer(surf);
+        REQUIRE(r);
+        SDL_SetRenderDrawColor(r, 0, 0, 0, 255);
+        SDL_RenderClear(r);
+        REQUIRE(fgp_sdl2_render_overlay(ctx, r) == FGP_OK);
+        uint8_t px[4] = {0, 0, 0, 0};
+        SDL_Rect at = {12, 12, 1, 1};
+        REQUIRE(SDL_RenderReadPixels(r, &at, SDL_PIXELFORMAT_RGBA32, px, 4) == 0);
+        CHECK(px[0] == 255);
+        CHECK(px[1] == 0);
+        CHECK(ctx->sdl2_render.images_drawn == 1);
+        fgp_sdl2_render_reset(ctx);
+        SDL_DestroyRenderer(r);
+    }
+    CHECK(ctx->sdl2_render.resets == 6);
+    CHECK(ctx->sdl2_render.uploads == 6); /* once per renderer */
+    CHECK(ctx->sdl2_render.image_failures == 0);
+    fgp_sdl2_render_reset(nullptr);
+    fgp_sdl2_shutdown(ctx);
+    fgp_destroy(ctx);
+    SDL_FreeSurface(surf);
+}
+
 TEST_CASE("sdl2 render: arguments and empty list") {
     CHECK(fgp_sdl2_render_overlay(nullptr, nullptr) == FGP_E_INVALID_ARG);
     fgp::Ctx *ctx = ovtest::make_ctx();

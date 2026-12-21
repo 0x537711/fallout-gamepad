@@ -118,6 +118,14 @@ struct fgp_ctx {
     /* SDL2 backend / renderer state (opaque to core; freed by fgp_sdl2_shutdown or fgp_destroy) */
     void *sdl2_state = nullptr;
     void (*sdl2_state_free)(void *) = nullptr;
+    /* SDL2 overlay renderer counters for the state JSON ("render"; harness checks) */
+    struct {
+        uint32_t frames = 0;         /* fgp_sdl2_render_overlay calls */
+        uint32_t resets = 0;         /* fgp_sdl2_render_reset calls */
+        uint32_t uploads = 0;        /* textures created or re-uploaded */
+        uint32_t images_drawn = 0;   /* image and glyph commands drawn by the last call */
+        uint32_t image_failures = 0; /* image and glyph commands that drew nothing, in total */
+    } sdl2_render;
     /* SDL2 backend (pads), same lifetime rule */
     void *sdl2_pads = nullptr;
     void (*sdl2_pads_free)(void *) = nullptr;

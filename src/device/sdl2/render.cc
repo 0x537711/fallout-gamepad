@@ -6,8 +6,11 @@
  * SDL2 overlay renderer: draws the context's draw list (architecture 3.16).
  *
  * Textures are cached per image id and re-uploaded when the image generation changes. They
- * belong to the renderer they were created for: call fgp_sdl2_shutdown (or fgp_destroy) before
- * destroying that renderer. If a different renderer is passed later, the old textures are
+ * belong to the renderer they were created for: the host calls fgp_sdl2_render_reset (or
+ * fgp_sdl2_shutdown, fgp_destroy) before destroying that renderer. The pointer alone cannot tell
+ * renderers apart: a renderer created after the old one was destroyed often gets the same
+ * address, and the cached textures would then be dangling (every image and glyph draws nothing
+ * from then on). If a different renderer is passed without a reset, the old textures are
  * forgotten, not destroyed (they die with their renderer).
  */
 
@@ -62,7 +65,18 @@ RenderState *get_state(fgp_ctx *ctx) {
     return static_cast<RenderState *>(ctx->sdl2_state);
 }
 
-SDL_Texture *texture_for(RenderState &rs, const fgp_image_info &img) {
+SDL_Texture *upload(fgp_ctx *ctx, RenderState &rs, const fgp_image_info &img) {
+    ++ctx->sdl2_render.uploads;
+    SDL_Texture *n = SDL_CreateTexture(rs.renderer, SDL_PIXELFORMAT_RGBA32,
+                                       SDL_TEXTUREACCESS_STATIC, img.w, img.h);
+    if (n) {
+        SDL_SetTextureBlendMode(n, SDL_BLENDMODE_BLEND);
+        SDL_UpdateTexture(n, nullptr, img.rgba, img.w * 4);
+    }
+    return n;
+}
+
+SDL_Texture *texture_for(fgp_ctx *ctx, RenderState &rs, const fgp_image_info &img) {
     if (img.w <= 0 || img.h <= 0 || !img.rgba)
         return nullptr;
     for (Tex &t : rs.textures) {
@@ -71,6 +85,7 @@ SDL_Texture *texture_for(RenderState &rs, const fgp_image_info &img) {
         if (t.gen == img.generation && t.tex)
             return t.tex;
         if (t.tex && t.w == img.w && t.h == img.h) {
+            ++ctx->sdl2_render.uploads;
             SDL_UpdateTexture(t.tex, nullptr, img.rgba, img.w * 4);
             t.gen = img.generation;
             return t.tex;
@@ -78,21 +93,11 @@ SDL_Texture *texture_for(RenderState &rs, const fgp_image_info &img) {
         if (t.tex)
             SDL_DestroyTexture(t.tex);
         t.tex = nullptr;
-        SDL_Texture *n = SDL_CreateTexture(rs.renderer, SDL_PIXELFORMAT_RGBA32,
-                                           SDL_TEXTUREACCESS_STATIC, img.w, img.h);
-        if (n) {
-            SDL_SetTextureBlendMode(n, SDL_BLENDMODE_BLEND);
-            SDL_UpdateTexture(n, nullptr, img.rgba, img.w * 4);
-        }
+        SDL_Texture *n = upload(ctx, rs, img);
         t = {img.id, img.generation, img.w, img.h, n};
         return n;
     }
-    SDL_Texture *n = SDL_CreateTexture(rs.renderer, SDL_PIXELFORMAT_RGBA32,
-                                       SDL_TEXTUREACCESS_STATIC, img.w, img.h);
-    if (n) {
-        SDL_SetTextureBlendMode(n, SDL_BLENDMODE_BLEND);
-        SDL_UpdateTexture(n, nullptr, img.rgba, img.w * 4);
-    }
+    SDL_Texture *n = upload(ctx, rs, img);
     rs.textures.push_back({img.id, img.generation, img.w, img.h, n});
     return n;
 }
@@ -178,12 +183,25 @@ void fgp_sdl2_render_release(fgp_ctx *ctx) {
     }
 }
 
+extern "C" void fgp_sdl2_render_reset(fgp_ctx *ctx) {
+    if (!ctx)
+        return;
+    ++ctx->sdl2_render.resets;
+    if (ctx->sdl2_state) {
+        RenderState *rs = static_cast<RenderState *>(ctx->sdl2_state);
+        rs->drop(true);
+        rs->renderer = nullptr;
+    }
+}
+
 extern "C" int fgp_sdl2_render_overlay(fgp_ctx *ctx, struct SDL_Renderer *renderer) {
     if (!ctx || !renderer)
         return FGP_E_INVALID_ARG;
     const fgp_draw_list &dl = ctx->draw_list;
     if (dl.cmd_stride != sizeof(fgp_draw_cmd) || dl.image_stride != sizeof(fgp_image_info))
         return fgp::fail(*ctx, FGP_E_STATE, "fgp_sdl2_render_overlay: draw list stride mismatch");
+    ++ctx->sdl2_render.frames;
+    ctx->sdl2_render.images_drawn = 0;
     if (dl.cmd_count <= 0)
         return FGP_OK;
     RenderState *rs = get_state(ctx);
@@ -300,11 +318,11 @@ extern "C" int fgp_sdl2_render_overlay(fgp_ctx *ctx, struct SDL_Renderer *render
             for (int k = 0; k < dl.image_count; ++k)
                 if (dl.images[k].id == c.image_id)
                     img = &dl.images[k];
-            if (!img)
+            SDL_Texture *t = img ? texture_for(ctx, *rs, *img) : nullptr;
+            if (!t) {
+                ++ctx->sdl2_render.image_failures;
                 break;
-            SDL_Texture *t = texture_for(*rs, *img);
-            if (!t)
-                break;
+            }
             SDL_Rect src = to_sdl(c.src);
             if (src.w <= 0 || src.h <= 0)
                 src = {0, 0, img->w, img->h};
@@ -317,7 +335,10 @@ extern "C" int fgp_sdl2_render_overlay(fgp_ctx *ctx, struct SDL_Renderer *render
                 SDL_SetTextureColorMod(t, 255, 255, 255);
                 SDL_SetTextureAlphaMod(t, 255);
             }
-            SDL_RenderCopy(renderer, t, &src, &r);
+            if (SDL_RenderCopy(renderer, t, &src, &r) == 0)
+                ++ctx->sdl2_render.images_drawn;
+            else
+                ++ctx->sdl2_render.image_failures;
             break;
         }
         default:

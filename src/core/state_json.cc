@@ -66,6 +66,15 @@ cJSON *state_json_tree(Ctx &ctx) {
         cJSON_AddNumberToObject(host, "ap_max", hs.ap_max);
     }
 
+    cJSON *render = cJSON_AddObjectToObject(root, "render");
+    if (render) {
+        cJSON_AddNumberToObject(render, "frames", ctx.sdl2_render.frames);
+        cJSON_AddNumberToObject(render, "resets", ctx.sdl2_render.resets);
+        cJSON_AddNumberToObject(render, "uploads", ctx.sdl2_render.uploads);
+        cJSON_AddNumberToObject(render, "images_drawn", ctx.sdl2_render.images_drawn);
+        cJSON_AddNumberToObject(render, "image_failures", ctx.sdl2_render.image_failures);
+    }
+
     cJSON *conds = cJSON_AddObjectToObject(root, "conditions");
     for (int i = 0; conds && i < ctx.condition_count; ++i)
         cJSON_AddBoolToObject(conds, ctx.conditions[i].name,

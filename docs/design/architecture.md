@@ -208,7 +208,7 @@ Later (not a module, not a task): an opt-in hold-to-point cursor for raw-mouse m
 | **Configuration phase.** `fgp_register_condition` is allowed only before the first `fgp_tick`. Data is layered and names are resolved at the first tick. `fgp_load_data` reports JSON syntax errors at once. | Embedded data references condition names, so the names must exist before data resolves. |
 | `fgp_last_error(NULL)` returns why the last `fgp_create` on this thread failed. The message is also sent to `host->log`. | When creation fails there is no context to hold the message. |
 | Callback return conventions are fixed: 1/0 for queries, `enum_*` returns the **total** count so the library can retry with a bigger buffer, -1 for unknown key and action names. | The sketch mixed conventions. |
-| `fgp_sdl2_*` signatures: `int fgp_sdl2_init(ctx)`, `void fgp_sdl2_shutdown(ctx)`, `int fgp_sdl2_handle_event(ctx, const union SDL_Event*)` (returns 1 for controller events), `void fgp_sdl2_update(ctx)`, `int fgp_sdl2_render_overlay(ctx, struct SDL_Renderer*)`. SDL is referenced by tag only. | The header compiles in C99 without SDL's include path. |
+| `fgp_sdl2_*` signatures: `int fgp_sdl2_init(ctx)`, `void fgp_sdl2_shutdown(ctx)`, `int fgp_sdl2_handle_event(ctx, const union SDL_Event*)` (returns 1 for controller events), `void fgp_sdl2_update(ctx)`, `int fgp_sdl2_render_overlay(ctx, struct SDL_Renderer*)`, `void fgp_sdl2_render_reset(ctx)` (before the host destroys that renderer, §3.16). SDL is referenced by tag only. | The header compiles in C99 without SDL's include path. |
 
 ### 2.3 What v4 needs from the API
 
@@ -893,6 +893,7 @@ The camera keeps the party ≥ `worldmap.edge_margin_px` inside the view while s
 - `fgp_sdl2_render_overlay` runs in `renderFrame` (`svga.cc`) before `SDL_RenderPresent`.
 - Logical items use the renderer's logical size. Glyph textures are uploaded at `output_scale`.
 - `FGP_SPACE_OUTPUT` items are drawn in output pixels with logical size cleared, then the logical size is restored.
+- **Renderer lifetime.** Textures are cached per image id in the renderer they were made for. The engine destroys and recreates its renderer on every window size change and render device reset (`svga.cc` `handleWindowSizeChanged` → `handleRenderDeviceReset` → `destroyRenderer`/`createRenderer`), and the new renderer can get the old one's address, so the pointer cannot tell them apart. The host calls `fgp_sdl2_render_reset` before destroying its renderer (adapter `gamepadAdapterRendererDestroying`, from `destroyRenderer`); the textures are destroyed while their renderer lives and uploaded again on the next frame. Missing it was the owner's "fullscreen → 1:1 → fullscreen loses all text and glyph overlays" bug. The state JSON `render` block (`frames`, `resets`, `uploads`, `images_drawn` in the last frame, `image_failures` in total) lets the harness check it: `harness-scripts/fo2/overlay-window-toggle.fgps` (engine host action `window_cycle`).
 
 **Rejected: the 8-bit framebuffer.**
 - Palette fades and colour cycling would corrupt the colours.
