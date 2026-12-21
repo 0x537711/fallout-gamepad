@@ -292,3 +292,18 @@ Combat Control panel. The scripts walk the panel without pressing its buttons (`
 and `fo2/exit-grid-walk-worldmap.fgps` (`fo2/klamath-downtown`: the street's exit grids east of
 25075, to the world map) walk onto an exit grid with the stick. Run them in a private game dir:
 the map change writes `data/maps/*.SAV`.
+
+## Owner saves: NCR council (stick-walk across scroll-blocker lines)
+
+Two of the owner's own Fallout 2 saves (a Steam install with sfall and the hi-res patch), kept
+only in `~/Games/fo-ce-dev/saves/fo2/` and **never committed**: anyone without them skips the two
+scripts. Both are on the NCR council map (map 43, no EDG data), where lines of scroll-blocker
+objects run through the building. Load them directly (no main menu):
+`fo-dev-run -g fallout2 -L fo2/<save> -l <N> -x <script> -o <dir> -- --dev-load-game=<N>`.
+
+| Save | Owner's description | Player tile | Script |
+|---|---|---|---|
+| `fo2/ncr-tandi-owner` | "ncr bug cant approach tanid": the hallway outside Tandi's office; Tandi at 16857 | 17659 | `fo2/ncr-tandi-walk.fgps` |
+| `fo2/cant-leave-room` | "bug cant leave room": the small south-east room, its door at 21659 | 21457 | `fo2/cant-leave-room-walk.fgps` |
+
+`fo2/ncr-tandi` is an older NCR save of the owner's (not used by a script).

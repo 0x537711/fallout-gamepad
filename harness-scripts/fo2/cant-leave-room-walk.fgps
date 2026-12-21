@@ -1,0 +1,33 @@
+# fgps v1
+# Owner bug "can't leave the room using stick". LOCAL FIXTURE: the owner's save
+# fo2/cant-leave-room (harness-scripts/saves.md; never committed), NCR council building (map 43),
+# the player at 21457 in the small south-east room, its door (21659) on the west:
+#   fo-dev-run -g fallout2 -L fo2/cant-leave-room -l 44 -x <this> -o <dir> -- --dev-load-game=44
+# A line of scroll-blocker objects runs along the room's west wall, through the doorway. The
+# walk's path clamp refused every path across it, so the stick could not take the player out
+# through the door; a click does. Paths that cross such a line on screen now pass (walk.h step 2,
+# path_view). Before the fix the player stopped in the doorway (21659) or slid along the line
+# inside the room (21458).
+# 1. Stick west for 1.5 s: the player opens the door and walks out across the line (cross_moves;
+#    the line closes the room, so a crossing is the way out).
+# 2. Stick north-north-west for 3 s: through the next room's north door (21061, row 105) into the
+#    hallway (rows below 100, tile < 20000).
+profile fo2
+timeout 180s
+wait_until host.player_tile>=0 context=world.walk 120s
+wait 2s
+expect host.player_tile=21457 walk.available=true walk.phase=idle
+stick left -1 0 1500ms
+wait_until host.player_moving=false 5s
+wait 500ms
+dump left-room
+expect host.player_tile!=21457 host.player_tile!=21659 walk.measure.cross_moves>=1
+expect walk.measure.hexes_entered>=3 walk.measure.bounds_violations=0
+expect walk.measure.stuck=0
+
+stick left -0.3 -1 3000ms
+wait_until host.player_moving=false 5s
+wait 500ms
+dump hallway
+expect host.player_tile<20000 walk.measure.bounds_violations=0 walk.measure.stuck=0
+exit

@@ -282,6 +282,66 @@ TEST_CASE("walk: a line of scroll blockers is not crossed (the path is clamped t
     CHECK(wk::phase(*r.ctx) == wk::Phase::Blocked);
 }
 
+TEST_CASE("walk: a line of scroll blockers in view is crossed, as a click may (NCR council)") {
+    /* the test above with the camera known: Fallout 2 maps draw scroll-blocker lines through
+     * buildings (NCR: between the hallway and Tandi's office), and a click walks across them;
+     * the walk now crosses a line when the whole path is in the map view */
+    WalkRig r;
+    r.set("walk.slide_deg", 0);
+    for (int32_t row = 0; row < 40; ++row)
+        r.w.set_blocker(r.w.tile(32 - row / 2, row));
+    r.w.state.camera_center_tile = r.w.tile(20, 20); /* view 1280 x 2 * 340 */
+    r.push(0, 1.0);
+    r.run(3000);
+    REQUIRE(!r.moves().empty());
+    CHECK(r.w.q_of(r.w.player) > 22);
+    CHECK(r.w.r_of(r.w.player) == 20);
+    CHECK(r.m().cross_moves > 0);
+    CHECK(r.m().bounds_violations == 0);
+    bool crossed = false;
+    for (int32_t t : r.w.entered) {
+        crossed = crossed || !r.w.in_bounds(t);
+        int32_t x = 0, y = 0;
+        r.w.centre(t, &x, &y);
+        CHECK(x < 1280); /* never off screen */
+    }
+    CHECK(crossed);
+}
+
+TEST_CASE("walk: a line of scroll blockers out of view is not crossed") {
+    /* the camera held west (the fake camera does not follow): the line and everything beyond it
+     * is off screen, where no click reaches */
+    WalkRig r;
+    r.set("walk.slide_deg", 0);
+    for (int32_t row = 0; row < 40; ++row)
+        r.w.set_blocker(r.w.tile(32 - row / 2, row));
+    r.w.cam_x = -150; /* the player (20, 20) at x 1210, (22, 20) on the line at 1274, (23, 20) at
+                         1306 */
+    r.w.state.camera_center_tile = r.w.tile(20, 20);
+    r.push(0, 1.0);
+    r.run(3000);
+    CHECK(r.m().cross_moves == 0);
+    CHECK(r.m().rejections.path_bounds > 0);
+    CHECK(r.m().bounds_violations == 0);
+    for (int32_t t : r.w.entered)
+        CHECK(r.w.in_bounds(t));
+    CHECK(r.w.player == r.w.tile(21, 20));
+}
+
+TEST_CASE("walk: with the camera panned away (not following), in-bounds paths off screen walk") {
+    /* camera.follow off: the view rule only adds crossings on screen; off screen the in-bounds
+     * rule holds as before (the clamp uses the scrollable area, not the view) */
+    WalkRig r;
+    r.set("walk.slide_deg", 0);
+    r.set("camera.follow", 0);
+    r.w.cam_x = 1200; /* the whole map west of the view */
+    r.w.state.camera_center_tile = r.w.tile(20, 20);
+    r.push(0, 1.0);
+    r.run(1000);
+    REQUIRE(!r.moves().empty());
+    CHECK(r.w.q_of(r.w.player) > 20);
+}
+
 namespace {
 
 /* The scroll-blocker line of the test above (q = 32 - r / 2: two hexes east of the player at

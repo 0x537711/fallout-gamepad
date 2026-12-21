@@ -24,6 +24,17 @@
  *      the stick's ray, the ray is followed beyond the look-ahead to the first exit grid along
  *      it (the band between the line and the grids can be wider than the look-ahead). The
  *      hexes of such a path are not counted as bounds violations.
+ *      The view rule (owner bugs "can't approach Tandi", "can't leave the room", NCR council):
+ *      scroll blockers only limit the camera centre (tileSetCenter), the engine's pathing ignores
+ *      them, and Fallout 2 maps draw their lines through buildings. So a path whose hexes are all
+ *      on screen passes, across such a line too (as a click on a hex on screen would); such a
+ *      path's hexes are not bounds violations either (cross_moves, cross_path_frames). A path
+ *      that leaves the screen passes only when it is in bounds and the camera is not following
+ *      the player (camera module in look/parked/return, or camera.follow off): a following
+ *      camera keeps the player near the view centre, so leaving the view means the camera is held
+ *      at a scroll limit, typically with the player past a line, where tiles count as in bounds
+ *      again. The view is the camera module's (screen_w wide, twice the camera centre tile's y
+ *      high); without a camera centre tile the in-bounds rule alone applies.
  *   3. Detour limit. query_path from the player: reachable and
  *      length <= walk.detour_factor x straight + walk.detour_add (straight = hex_length between
  *      the tile centres). A rejected point also falls back to the next shorter one, so pushing at
@@ -149,7 +160,8 @@ struct IssueRecord {
     int32_t path_len = 0;
     int32_t path_queries = 0;
     int32_t tile_queries = 0;
-    bool exit = false; /* the path enters an exit grid (exempt from the bounds clamp) */
+    bool exit = false;  /* the path enters an exit grid (exempt from the bounds clamp) */
+    bool cross = false; /* the path crosses a scroll-blocker line in view (exempt, path_view) */
     Rejections rejections;
 };
 
@@ -208,7 +220,10 @@ struct Measure {
     uint64_t left_map = 0;   /* the hex map went away (player_tile < 0) while the walk was active */
     uint64_t exit_moves = 0; /* accepted moves whose path enters an exit grid */
     uint64_t exit_reach = 0; /* exit destinations found beyond the look-ahead (scan_exit) */
-    uint64_t exit_path_frames = 0;    /* frames out of bounds on the path of an exit move (not
+    uint64_t exit_path_frames = 0; /* frames out of bounds on the path of an exit move (not
+                                      bounds violations) */
+    uint64_t cross_moves = 0; /* accepted moves whose path crosses a scroll-blocker line in view */
+    uint64_t cross_path_frames = 0;   /* frames out of bounds on the path of such a move (not
                                          bounds violations) */
     uint64_t handovers = 0;           /* an act on the focus took over the walk */
     std::vector<int32_t> overshoots;  /* settled release stops, in order */

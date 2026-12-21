@@ -3,8 +3,10 @@
 # saves.md), slot 1, best in a private copy of the game dir:
 #   fo-dev-run -g <private copy> -L fo2/klamath-downtown -l 1 -x <this> -o <dir>
 # The street's exit grids lie east of the start, about five hexes beyond the scroll-blocker line:
-# more than the default look-ahead (4), so the walk follows the stick's ray past it to the grid
-# (walk.measure.exit_reach). The engine opens the world map, as after a click on the grid.
+# more than the default look-ahead (4). The engine opens the world map, as after a click on the
+# grid. The line and the grids are on screen, so the walk crosses the line by the view rule
+# (walk.h step 2, cross_moves) and walks on onto a grid; exit_reach (the ray past the look-ahead)
+# is for grids beyond the screen and the unit tests cover it.
 profile fo2
 timeout 180s
 wait_until screen=mainmenu 90s
@@ -34,6 +36,6 @@ stick left 1 0 8s
 wait_until context=worldmap modules.worldmap.active=true 30s
 wait 1s
 dump exit-grid-wm-after
-expect walk.measure.exit_moves>=1 walk.measure.exit_reach>=1 walk.measure.bounds_violations=0
+expect walk.measure.left_map>=1 walk.measure.bounds_violations=0
 expect walk.measure.stuck=0
 exit

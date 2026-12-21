@@ -10,6 +10,7 @@
 #include "input/gesture.h"
 #include "tuning/report.h"
 #include "tuning/tunables.h"
+#include "world/camera.h"
 
 #include "cJSON.h"
 
@@ -154,6 +155,7 @@ struct Tun {
     int lookahead = -1, detour_factor = -1, detour_add = -1, slide = -1, reissue_deg = -1,
         reissue_rem = -1, min_issue = -1, run_on = -1, run_off = -1, always_run = -1,
         blocked_retry = -1, hex_wait = -1;
+    int cam_follow = -1; /* camera.follow (camera module), for the view rule of the clamp */
 };
 
 struct Cand {
@@ -162,7 +164,8 @@ struct Cand {
     double rad = 0, hexes = 0, straight = 0;
     int32_t tx = 0, ty = 0; /* tile centre */
     fgp_path path{};
-    bool exit = false; /* the path enters an exit grid (exit_path_ok) */
+    bool exit = false;  /* the path enters an exit grid (exit_path_ok) */
+    bool cross = false; /* the path crosses a scroll-blocker line in view (path_view) */
 };
 
 struct WalkState {
@@ -203,6 +206,9 @@ struct WalkState {
     /* the path of the last accepted move that enters an exit grid (until the next move or map):
      * its hexes outside the scrollable area are the way out, not bounds violations */
     std::vector<int32_t> exit_path;
+    /* the same for the last accepted move that crosses a scroll-blocker line in view: its hexes
+     * on the line are allowed (path_view), not bounds violations */
+    std::vector<int32_t> cross_path;
 
     /* queued for the safe point */
     bool pend_move = false;
@@ -214,6 +220,7 @@ struct WalkState {
     std::vector<int32_t> pend_path;
     int32_t pend_len = 0;
     bool pend_exit = false;
+    bool pend_cross = false;
     IssueRecord pend_rec;
     bool pend_stop = false;
     uint32_t pend_stop_gen = 0;
@@ -282,30 +289,82 @@ bool exit_grid_at(Ctx &ctx, const fgp_tile_info &ti) {
            o.kind == FGP_OBJ_EXIT_GRID;
 }
 
-/* The clamp on a path (walk.h step 2): every hex in_scroll_bounds, unless the path enters an
- * exit grid. The engine leaves the map on the first exit-grid hex the player enters, as after a
- * click (objectSetLocation sets the map transition), and Fallout 2 maps put their exit grids
- * beyond the scroll-blocker line that bounds the scrollable area. So the way out may cross that
- * line, and the hexes after the exit grid are never walked. *exit: the path enters an exit grid
- * (looked up only when the bounds test fails). */
-bool path_clamp_ok(Ctx &ctx, WalkState &s, IssueRecord &rec, const fgp_path &p, bool *exit) {
+/* The view rule of the clamp. The map view is the iso view above the interface bar, as the camera
+ * module reads it: screen_w wide, twice the camera centre tile's y high. A hex on screen is one a
+ * mouse click can pick, and the engine's scroll blockers only limit where the camera centre may go
+ * (tileSetCenter, tile.cc), not where the player may walk: the pathfinder and the move ignore them
+ * (_make_path, _obj_blocking_at). Fallout 2 maps draw scroll-blocker lines through buildings (NCR
+ * council: between the hallway and Tandi's office, and through a side room's doorway), so the
+ * in-bounds test alone kept the stick out of rooms a click walks into.
+ * View::Unknown: no camera centre tile (the in-bounds rule alone, as before). */
+enum class View { Unknown, In, Out };
+
+View path_view(Ctx &ctx, WalkState &s, IssueRecord &rec, const fgp_path &p) {
+    const fgp_host_state &hs = ctx.host_state;
+    const int32_t n = std::max(0, std::min(p.tile_count, FGP_PATH_MAX_TILES));
+    fgp_tile_info c;
+    if (hs.screen_w <= 0 || hs.camera_center_tile < 0 ||
+        !tile_info(ctx, s, hs.camera_center_tile, &c, &rec))
+        return View::Unknown;
+    if (n <= 0 || p.tile_count < p.length)
+        return View::Out;
+    const int32_t vw = hs.screen_w;
+    const int32_t vh = std::max(1, hs.screen_h > 0 ? std::min(hs.screen_h, 2 * c.y) : 2 * c.y);
+    for (int32_t i = 0; i < n; ++i) {
+        fgp_tile_info pi;
+        if (!tile_info(ctx, s, p.tiles[i], &pi, &rec) || pi.x < 0 || pi.y < 0 || pi.x >= vw ||
+            pi.y >= vh)
+            return View::Out;
+    }
+    return View::In;
+}
+
+/* The camera follows the player (camera module in follow, camera.follow on): the player is kept
+ * near the view centre wherever the camera may go, so a path leaving the view means the camera is
+ * held at a scroll limit, typically with the player past a scroll-blocker line, where the tiles
+ * count as in bounds again. No click reaches past the view there either. */
+bool camera_follows(Ctx &ctx, WalkState &s) {
+    return camera::mode(ctx) == camera::Mode::Follow &&
+           (s.t.cam_follow < 0 || tv(ctx, s.t.cam_follow) != 0);
+}
+
+/* The clamp on a path (walk.h step 2).
+ *   - A path that enters an exit grid passes (*exit). The engine leaves the map on the first
+ *     exit-grid hex the player enters, as after a click (objectSetLocation sets the map
+ *     transition), and Fallout 2 maps put their exit grids beyond the scroll-blocker line that
+ *     bounds the scrollable area. So the way out may cross that line, and the hexes after the exit
+ *     grid are never walked.
+ *   - A path on screen passes (path_view), across a scroll-blocker line too (*cross).
+ *   - A path that leaves the view passes when every hex is in_scroll_bounds, unless the camera
+ *     follows the player (camera_follows): the camera is then held at a scroll limit.
+ *   - With the view unknown: every hex in_scroll_bounds, as before. */
+bool path_clamp_ok(Ctx &ctx, WalkState &s, IssueRecord &rec, const fgp_path &p, bool *exit,
+                   bool *cross) {
     *exit = false;
+    *cross = false;
     const int32_t n = std::max(0, std::min(p.tile_count, FGP_PATH_MAX_TILES));
     bool in = p.tile_count >= p.length;
     for (int32_t i = 0; in && i < n; ++i) {
         fgp_tile_info pi;
         in = tile_info(ctx, s, p.tiles[i], &pi, &rec) && pi.in_scroll_bounds;
     }
-    if (in)
-        return true;
-    for (int32_t i = 0; i < n; ++i) {
-        fgp_tile_info pi;
-        if (tile_info(ctx, s, p.tiles[i], &pi, &rec) && exit_grid_at(ctx, pi)) {
-            *exit = true;
-            return true;
+    if (!in) {
+        for (int32_t i = 0; i < n; ++i) {
+            fgp_tile_info pi;
+            if (tile_info(ctx, s, p.tiles[i], &pi, &rec) && exit_grid_at(ctx, pi)) {
+                *exit = true;
+                return true;
+            }
         }
     }
-    return false;
+    const View v = path_view(ctx, s, rec, p);
+    if (v == View::In) {
+        *cross = !in;
+        return true;
+    }
+    if (v == View::Out && camera_follows(ctx, s))
+        return false;
+    return in;
 }
 
 /* ---- events ---- */
@@ -480,12 +539,13 @@ bool scan_ray(Ctx &ctx, WalkState &s, IssueRecord &rec, double rad, int32_t ray,
         /* the clamp holds for the way there too: no hex of the path outside the scrollable area
          * (without EDG data the host's bounds are lines of scroll blockers, which a path to a
          * tile beyond them would cross; W01 pitfall 6), unless the path leaves the map */
-        bool exit = false;
-        if (!path_clamp_ok(ctx, s, rec, p, &exit)) {
+        bool exit = false, cross = false;
+        if (!path_clamp_ok(ctx, s, rec, p, &exit, &cross)) {
             rec.rejections.path_bounds++;
             continue;
         }
         out->exit = exit;
+        out->cross = cross;
         out->tile = tile;
         out->ray = ray;
         out->rad = rad;
@@ -538,7 +598,8 @@ bool scan_exit(Ctx &ctx, WalkState &s, IssueRecord &rec, double rad, double look
         if (!detour_ok(p.length, straight, tv(ctx, s.t.detour_factor), tv(ctx, s.t.detour_add)))
             continue;
         bool exit = false;
-        if (!path_clamp_ok(ctx, s, rec, p, &exit) || !exit)
+        bool cross = false;
+        if (!path_clamp_ok(ctx, s, rec, p, &exit, &cross) || !exit)
             continue;
         out->tile = tile;
         out->ray = 0;
@@ -632,6 +693,7 @@ void attempt(Ctx &ctx, WalkState &s, Why why, uint64_t now) {
     rec.straight = c.straight;
     rec.path_len = c.path.length;
     rec.exit = c.exit;
+    rec.cross = c.cross;
     if (c.hexes + kEps < lookahead)
         s.m.shortened++;
 
@@ -652,6 +714,7 @@ void attempt(Ctx &ctx, WalkState &s, Why why, uint64_t now) {
     s.pend_angle = s.angle;
     s.pend_len = c.path.length;
     s.pend_exit = c.exit;
+    s.pend_cross = c.cross;
     s.pend_path.assign(c.path.tiles,
                        c.path.tiles + std::max(0, std::min(c.path.tile_count, FGP_PATH_MAX_TILES)));
     const double dl = std::hypot(double(c.tx - pcx), double(c.ty - pcy));
@@ -707,6 +770,12 @@ void frame(Ctx &ctx, WalkState &s, uint64_t now) {
         std::find(s.exit_path.begin(), s.exit_path.end(), f.tile) != s.exit_path.end()) {
         f.in_bounds = true;
         s.m.exit_path_frames++;
+    }
+    /* crossing a scroll-blocker line in view: a hex of the accepted path (path_view) */
+    if (!f.in_bounds &&
+        std::find(s.cross_path.begin(), s.cross_path.end(), f.tile) != s.cross_path.end()) {
+        f.in_bounds = true;
+        s.m.cross_path_frames++;
     }
     if (!f.in_bounds) {
         s.m.bounds_violations++;
@@ -777,6 +846,7 @@ void w_start(Ctx &ctx, void *p) {
     t.always_run = tunables::find(ctx, "walk.always_run");
     t.blocked_retry = tunables::find(ctx, "walk.blocked_retry_ms");
     t.hex_wait = tunables::find(ctx, "walk.reissue_hex_wait_ms");
+    t.cam_follow = tunables::find(ctx, "camera.follow");
     const int all[] = {t.lookahead,   t.detour_factor, t.detour_add,    t.slide,
                        t.reissue_deg, t.reissue_rem,   t.min_issue,     t.run_on,
                        t.run_off,     t.always_run,    t.blocked_retry, t.hex_wait};
@@ -797,6 +867,7 @@ void w_tick(Ctx &ctx, void *p, uint64_t now) {
         if (s.engaged || s.move_active || s.pend_move || s.stop_open)
             s.m.map_changes++;
         s.exit_path.clear();
+        s.cross_path.clear();
         drop_pending_move(ctx, s);
         s.pend_stop = false;
         s.move_active = false;
@@ -828,6 +899,7 @@ void w_tick(Ctx &ctx, void *p, uint64_t now) {
         s.run = false;
         s.lat_open = false;
         s.exit_path.clear();
+        s.cross_path.clear();
     }
 
     const bool moving = (hs.player_flags & FGP_PF_MOVING) != 0;
@@ -1010,12 +1082,14 @@ bool recheck_path(Ctx &ctx, WalkState &s, IssueRecord &rec) {
         rec.rejections.unreachable++;
         return false;
     }
-    bool exit = false;
-    if (!path_clamp_ok(ctx, s, rec, p, &exit)) {
+    bool exit = false, cross = false;
+    if (!path_clamp_ok(ctx, s, rec, p, &exit, &cross)) {
         rec.rejections.path_bounds++;
         return false;
     }
     s.pend_exit = exit;
+    s.pend_cross = cross;
+    rec.cross = cross;
     rec.exit = exit;
     rec.from_tile = now.player_tile;
     rec.path_len = p.length;
@@ -1089,6 +1163,17 @@ void w_safe_point(Ctx &ctx, void *p, fgp_phase phase) {
                         s.exit_path.push_back(t);
                 s.m.exit_moves++;
             }
+            /* the same for a crossing in view: kept while the player stands on its hexes */
+            if (std::find(s.cross_path.begin(), s.cross_path.end(), rec.from_tile) ==
+                s.cross_path.end())
+                s.cross_path.clear();
+            if (s.pend_cross) {
+                for (int32_t t : s.pend_path)
+                    if (std::find(s.cross_path.begin(), s.cross_path.end(), t) ==
+                        s.cross_path.end())
+                        s.cross_path.push_back(t);
+                s.m.cross_moves++;
+            }
             s.path_start = rec.from_tile;
             if (rec.why != Why::Remaining && rec.why != Why::Run) {
                 s.lat_open = true;
@@ -1137,6 +1222,7 @@ void issue_json(cJSON *o, const IssueRecord &r) {
     cJSON_AddNumberToObject(o, "path_queries", r.path_queries);
     cJSON_AddNumberToObject(o, "tile_queries", r.tile_queries);
     cJSON_AddBoolToObject(o, "exit", r.exit);
+    cJSON_AddBoolToObject(o, "cross", r.cross);
     add_rejections_json(cJSON_AddObjectToObject(o, "rejections"), r.rejections);
 }
 
@@ -1231,6 +1317,8 @@ void w_dump(Ctx &ctx, void *p, cJSON *o) {
     cJSON_AddNumberToObject(mj, "exit_moves", double(m.exit_moves));
     cJSON_AddNumberToObject(mj, "exit_reach", double(m.exit_reach));
     cJSON_AddNumberToObject(mj, "exit_path_frames", double(m.exit_path_frames));
+    cJSON_AddNumberToObject(mj, "cross_moves", double(m.cross_moves));
+    cJSON_AddNumberToObject(mj, "cross_path_frames", double(m.cross_path_frames));
     cJSON_AddNumberToObject(mj, "handovers", double(m.handovers));
     stats_json(mj, "overshoot", m.overshoots);
     stats_json(mj, "latency_ms", m.latency_ms);

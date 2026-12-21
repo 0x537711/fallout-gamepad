@@ -1,0 +1,33 @@
+# fgps v1
+# Owner bug "can't approach Tandi in NCR using stick". LOCAL FIXTURE: the owner's save
+# fo2/ncr-tandi-owner (harness-scripts/saves.md; never committed), NCR council building (map 43),
+# the player in the hallway at 17659, Tandi (16857) in her office five hexes north:
+#   fo-dev-run -g fallout2 -L fo2/ncr-tandi-owner -l 43 -x <this> -o <dir> -- --dev-load-game=43
+# A line of scroll-blocker objects runs between the hallway and the office. The walk's path clamp
+# refused every path across it (path_bounds), so the stick stopped in the hallway; a click walks
+# in. Paths that cross such a line on screen now pass (walk.h step 2, path_view).
+# 1. Stick north until the walk stops at the office's north wall: the path crossed the line on
+#    screen (cross_moves), the player is in the office, no bounds violation.
+# 2. A short push south-west toward Tandi, released: the player stands next to her (16656..16658
+#    are three of her six neighbours; the release stops within a hex, so 16656 or 16657).
+profile fo2
+timeout 180s
+wait_until host.player_tile>=0 context=world.walk 120s
+wait 2s
+expect host.player_tile=17659 walk.available=true walk.phase=idle
+
+# 1. North into the office
+stick left 0 -1 3000ms
+wait_until host.player_moving=false 5s
+wait 500ms
+dump tandi-office
+expect host.player_tile=16655 walk.measure.cross_moves>=1 walk.measure.bounds_violations=0
+expect walk.measure.stuck=0
+
+# 2. Next to Tandi
+stick left -0.8 0.6 200ms
+wait_until host.player_moving=false 5s
+wait 500ms
+dump tandi-adjacent
+expect host.player_tile>=16656 host.player_tile<=16658 walk.measure.bounds_violations=0
+exit
