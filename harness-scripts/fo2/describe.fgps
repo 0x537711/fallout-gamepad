@@ -1,9 +1,9 @@
 # fgps v1
 # Item description box (overlay/describe.h): the pad walks the inventory list and the slots;
 # at each item the box's text (modules.describe.text) is dumped, then A examines the item through
-# the engine's own click and the panel's text (engine.inv.examined, recorded by the engine's
-# inventoryRenderItemDescription) is dumped beside it. tools/describe-compare.py checks that the
-# two agree for every item.
+# the engine's own click (on armour, where A wears it, the item wheel's Look) and the panel's
+# text (engine.inv.examined, recorded by the engine's inventoryRenderItemDescription) is dumped
+# beside it. tools/describe-compare.py checks that the two agree for every item.
 #   tools/fo-dev-run -g fallout2 -L fo2/v01-items -l 27 -x <this> -o <dir> -- --dev-load-game=27
 #   (save: harness-scripts/saves.md; a slot of its own, so parallel runs on slot 1 do not collide)
 #   python3 tools/describe-compare.py <dir>
@@ -47,8 +47,9 @@ press dpad_down
 step
 expect focus.identity=1
 dump desc-row3
-press a
-wait 800ms
+# armour: tap A would wear it, so the wheel's Look (left) examines it
+hold_with a wait 500ms then stick left -1 0 300ms
+wait 1500ms
 step
 dump desc-row3-examined
 press dpad_down

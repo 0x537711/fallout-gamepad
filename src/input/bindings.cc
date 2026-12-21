@@ -72,6 +72,7 @@ const char *const kVocabulary[] = {"nav.up",
                                    "attack.aimed",
                                    "radial.open:object",
                                    "radial.open:shortcuts",
+                                   "radial.open:item",
                                    "radial.pick",
                                    "radial.close",
                                    "targeting.confirm",
@@ -977,8 +978,9 @@ void overlay_for(Ctx &ctx, const Action &a, Phase p, bool aimed) {
         /* released with nothing highlighted: the action wheel (hold RB, the right stick steers)
          * closes; (hold A or hold RB); the shortcuts wheel (hold Menu, under the right thumb) stays
          * open for A to pick */
-        const char *key =
-            a.text == "radial.open:object" ? "wheel.action_stay_open" : "wheel.stay_open";
+        const char *key = a.text == "radial.open:object" || a.text == "radial.open:item"
+                              ? "wheel.action_stay_open"
+                              : "wheel.stay_open";
         int t = tunables::find(ctx, key);
         end = t >= 0 && tunables::value(ctx, t) == 0;
     }

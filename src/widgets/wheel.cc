@@ -7,6 +7,7 @@
 #include "cJSON.h"
 #include "config/embedded.h"
 #include "context/context.h"
+#include "focus/runtime.h"
 #include "input/bindings.h"
 #include "input/gesture.h"
 #include "overlay/drawlist.h"
@@ -64,10 +65,11 @@ constexpr int kVerbCount = int(sizeof kVerbNames / sizeof kVerbNames[0]);
 
 struct SlotDef {
     std::string label, reason, toast, badge_query, badge_text;
-    std::string icon;   /* "game:<name>" (host query icon.<name> -> fetch_icon id) or
-                           "lib:<glyph>" (our own atlas art); used when the host gives none */
-    int verb = -1;      /* object: FGP_RADIAL_* */
-    std::string action; /* shortcuts: "host:<name>" */
+    std::string icon;    /* "game:<name>" (host query icon.<name> -> fetch_icon id) or
+                            "lib:<glyph>" (our own atlas art); used when the host gives none */
+    int verb = -1;       /* object: FGP_RADIAL_* */
+    std::string verb_id; /* item: the hold_wheel verb id of the screen node */
+    std::string action;  /* shortcuts: "host:<name>" */
     int32_t action_id = -1;
     bool combat = true;
 };
@@ -114,7 +116,7 @@ struct Record { /* drill-verb measurements of one opening */
 };
 
 struct State {
-    WheelDef defs[2]; /* Object, Shortcuts */
+    WheelDef defs[3]; /* Object, Shortcuts, Item */
     std::string load_error;
 
     Kind kind = Kind::None;
@@ -124,6 +126,9 @@ struct State {
     fgp_handle target = FGP_HANDLE_NONE;
     std::string name;
     Slot slots[kSlots];
+    /* item: where the focus screen's target is (its click rect's centre), the target token */
+    int32_t ui_x = 0, ui_y = 0;
+    uint32_t ui_token = 0;
     uint64_t opened_us = 0;
     uint32_t map_generation = 0;
 
@@ -202,7 +207,14 @@ bool load_def(Ctx &ctx, const char *path, Kind kind, WheelDef *out, std::string 
             sd.badge_query = (v = str_of(b, "query")) ? v : "";
             sd.badge_text = (v = str_of(b, "text")) ? v : "";
         }
-        if (kind == Kind::Object) {
+        if (kind == Kind::Item) {
+            sd.verb_id = (v = str_of(s, "verb")) ? v : "";
+            if (sd.verb_id.empty()) {
+                *err = std::string(path) + ": slot " + kDirNames[d] + " has no verb";
+                ok = false;
+                break;
+            }
+        } else if (kind == Kind::Object) {
             sd.verb = (v = str_of(s, "verb")) ? verb_index(v) : -1;
             if (sd.verb < 0) {
                 *err = std::string(path) + ": slot " + kDirNames[d] + " has no known verb";
@@ -255,8 +267,14 @@ gesture::AimStick steer_tunable(Ctx &ctx, State &s) {
     return gesture::AimStick::Either;
 }
 
+int def_index(Kind k) {
+    return k == Kind::Object ? 0 : k == Kind::Shortcuts ? 1 : 2;
+}
+
 bool overlay_on(Ctx &ctx, Kind k) {
-    const char *id = k == Kind::Object ? "radial.object" : "radial.shortcuts";
+    const char *id = k == Kind::Object      ? "radial.object"
+                     : k == Kind::Shortcuts ? "radial.shortcuts"
+                                            : "radial.item";
     for (int c : context::overlays(ctx))
         if (std::strcmp(context::id_of(ctx, c), id) == 0)
             return true;
@@ -360,8 +378,23 @@ void fill_shortcuts(Ctx &ctx, State &s) {
     }
 }
 
+/* The item wheel: the data's slots, each offered when the focused node offers its verb. */
+void fill_item(Ctx &ctx, State &s, const focus::WheelTarget &wt) {
+    const WheelDef &def = s.defs[2];
+    for (int i = 0; i < kSlots; ++i) {
+        Slot &sl = s.slots[i];
+        sl = Slot();
+        s.drawn_icon[i].clear();
+        sl.label = def.slots[i].label;
+        data_icon(ctx, def.slots[i], sl);
+        for (const focus::WheelVerbView &v : wt.verbs)
+            if (v.id == def.slots[i].verb_id)
+                sl.enabled = v.offered;
+    }
+}
+
 const SlotDef &slot_def(State &s, int i) {
-    return s.defs[s.kind == Kind::Object ? 0 : 1].slots[i];
+    return s.defs[def_index(s.kind)].slots[i];
 }
 
 /* ---- steering ---- */
@@ -435,12 +468,19 @@ void steer(Ctx &ctx, State &s) {
 
 /* ---- open / pick / close ---- */
 
+const char *kind_name(Kind k) {
+    return k == Kind::Object      ? "object"
+           : k == Kind::Shortcuts ? "shortcuts"
+           : k == Kind::Item      ? "item"
+                                  : "";
+}
+
 void emit_record(Ctx &ctx, const Record &r) {
     cJSON *o = cJSON_CreateObject();
     if (!o)
         return;
     cJSON_AddStringToObject(o, "event", "wheel");
-    cJSON_AddStringToObject(o, "wheel", r.kind == Kind::Object ? "object" : "shortcuts");
+    cJSON_AddStringToObject(o, "wheel", kind_name(r.kind));
     cJSON_AddStringToObject(o, "result", r.result.c_str());
     cJSON_AddNumberToObject(o, "slot", r.slot);
     cJSON_AddStringToObject(o, "dir", r.slot >= 0 ? kDirNames[r.slot] : "");
@@ -470,7 +510,16 @@ void reset_aim(State &s) {
     s.stick_used.clear();
 }
 
-void open(Ctx &ctx, State &s, Kind k, const bindings::ActionEvent &e, bool held) {
+bool open(Ctx &ctx, State &s, Kind k, const bindings::ActionEvent &e, bool held) {
+    focus::WheelTarget wt;
+    if (k == Kind::Item && (!focus::wheel_target(ctx, &wt) || wt.wheel != "item")) {
+        /* no wheel on this node (or a wheel we do not have): the hold is a plain A */
+        if (!wt.wheel.empty())
+            logf(ctx, FGP_LOG_WARN, "wheel: no wheel '%s'", wt.wheel.c_str());
+        bindings::close_wheels(ctx);
+        focus::request_activate(ctx);
+        return false;
+    }
     s.kind = k;
     s.held = held;
     s.opener = e.input;
@@ -501,12 +550,19 @@ void open(Ctx &ctx, State &s, Kind k, const bindings::ActionEvent &e, bool held)
             ctx.host.query_object(ctx.host.user, s.target, &o) == 1)
             s.name.assign(o.name, strnlen(o.name, sizeof o.name));
         fill_object(ctx, s);
+    } else if (k == Kind::Item) {
+        s.name = wt.name;
+        s.ui_x = wt.rect.x + wt.rect.w / 2;
+        s.ui_y = wt.rect.y + wt.rect.h / 2;
+        s.ui_token = wt.token;
+        fill_item(ctx, s, wt);
     } else {
         fill_shortcuts(ctx, s);
     }
     ++s.opens;
-    logf(ctx, FGP_LOG_DEBUG, "wheel: %s opened by %s", k == Kind::Object ? "object" : "shortcuts",
+    logf(ctx, FGP_LOG_DEBUG, "wheel: %s opened by %s", kind_name(k),
          e.input >= 0 ? gesture::input_name(e.input) : "-");
+    return true;
 }
 
 void finish(Ctx &ctx, State &s, const char *result, int slot, int steps, bool dimmed) {
@@ -527,6 +583,7 @@ void finish(Ctx &ctx, State &s, const char *result, int slot, int steps, bool di
     s.held = false;
     s.opener = -1;
     s.target = FGP_HANDLE_NONE;
+    s.ui_token = 0;
     reset_aim(s);
 }
 
@@ -545,9 +602,21 @@ void pick(Ctx &ctx, State &s, int slot, int steps) {
         return;
     }
     Slot &sl = s.slots[slot];
-    if (!sl.enabled || sl.cmd_type == 0 || s.map_generation != ctx.host_state.map_generation) {
+    if (!sl.enabled || (s.kind != Kind::Item && sl.cmd_type == 0) ||
+        s.map_generation != ctx.host_state.map_generation) {
         ++s.cancels;
         finish(ctx, s, "dimmed", slot, steps, true);
+        return;
+    }
+    if (s.kind == Kind::Item) {
+        /* the focus runtime runs the node's verb on the target the wheel opened on */
+        if (!focus::run_wheel_verb(ctx, s.ui_token, slot_def(s, slot).verb_id)) {
+            ++s.cancels;
+            finish(ctx, s, "gone", slot, steps, false);
+            return;
+        }
+        ++s.picks;
+        finish(ctx, s, "picked", slot, steps, false);
         return;
     }
     fgp_command c;
@@ -587,6 +656,8 @@ Kind kind_of(const std::string &text) {
         return Kind::Object;
     if (text == "radial.open:shortcuts")
         return Kind::Shortcuts;
+    if (text == "radial.open:item")
+        return Kind::Item;
     return Kind::None;
 }
 
@@ -603,7 +674,8 @@ void handle(Ctx &ctx, State &s, const bindings::ActionEvent &e) {
                 close(ctx, s, "replaced");
             if (!overlay_on(ctx, k))
                 return; /* the binding layer did not open it (e.g. a guarded context) */
-            open(ctx, s, k, e, e.phase == Phase::Open);
+            if (!open(ctx, s, k, e, e.phase == Phase::Open))
+                s.kind = Kind::None;
             return;
         case Phase::Release:
             if (s.kind != k || !s.held || e.input != s.opener)
@@ -777,7 +849,7 @@ void draw(Ctx &ctx, State &s) {
         note.clear();
     else
         glyph.clear();
-    std::string name = s.kind == Kind::Object ? s.name : std::string();
+    std::string name = s.kind == Kind::Object || s.kind == Kind::Item ? s.name : std::string();
     bool name_ok = raster(ctx, *ov, kNameImage, s.name_r, name, kTextRgba);
     bool note_ok = raster(ctx, *ov, kNoteImage, s.note_r, note, amber);
     int nw = 0, nh = 0, tw = 0, th = 0;
@@ -792,6 +864,8 @@ void draw(Ctx &ctx, State &s) {
     const Layout lay = layout(sizes, base_radius, bw, bh);
 
     int cx = ctx.host_state.player_x, cy = ctx.host_state.player_y;
+    if (s.kind == Kind::Item)
+        cx = s.ui_x, cy = s.ui_y;
     if (s.kind == Kind::Object && s.target != FGP_HANDLE_NONE && ctx.host.query_object) {
         fgp_object o;
         std::memset(&o, 0, sizeof o);
@@ -903,7 +977,8 @@ void w_start(Ctx &ctx, void *p) {
     s.t_color = tunables::find(ctx, "overlay.focus_color");
     std::string err;
     if (!load_def(ctx, "wheels/object.json", Kind::Object, &s.defs[0], &err) ||
-        !load_def(ctx, "wheels/shortcuts.json", Kind::Shortcuts, &s.defs[1], &err)) {
+        !load_def(ctx, "wheels/shortcuts.json", Kind::Shortcuts, &s.defs[1], &err) ||
+        !load_def(ctx, "wheels/item.json", Kind::Item, &s.defs[2], &err)) {
         s.load_error = err;
         logf(ctx, FGP_LOG_WARN, "wheel: %s; wheels are off", err.c_str());
     }
@@ -911,7 +986,7 @@ void w_start(Ctx &ctx, void *p) {
 
 void w_tick(Ctx &ctx, void *p, uint64_t) {
     State &s = *static_cast<State *>(p);
-    if (!s.defs[0].loaded || !s.defs[1].loaded)
+    if (!s.defs[0].loaded || !s.defs[1].loaded || !s.defs[2].loaded)
         return;
     for (const bindings::ActionEvent &e : bindings::actions(ctx))
         handle(ctx, s, e);
@@ -936,7 +1011,7 @@ void w_reset(Ctx &ctx, void *p, ResetReason) {
 
 void w_dump(Ctx &, void *p, cJSON *obj) {
     State &s = *static_cast<State *>(p);
-    const char *kinds[] = {"", "object", "shortcuts"};
+    const char *kinds[] = {"", "object", "shortcuts", "item"};
     cJSON_AddBoolToObject(obj, "open", s.kind != Kind::None);
     cJSON_AddStringToObject(obj, "kind", kinds[int(s.kind)]);
     cJSON_AddStringToObject(obj, "phase", s.kind == Kind::None ? "" : s.held ? "held" : "open");

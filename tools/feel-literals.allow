@@ -17,8 +17,9 @@ src/input/bindings.cc  2       count of sticks (ls, rs)
 src/context/context.cc  64     capacity of the window list read for window-tag rules (not a timing)
 src/focus/runtime.cc   1000.0       microseconds per millisecond (unit conversion)
 src/focus/runtime.cc   31u          multiplier of a list-identity signature hash (not a timing)
-src/focus/runtime.cc   2            polls an injected adjuster step gets before its value is compared (engine mechanics: injected input shows on the next poll; not feel)
+src/focus/runtime.cc   2            polls an injected adjuster step or a held-pointer menu step gets before its effect is read (engine mechanics: injected input shows on the next poll; not feel)
 src/focus/runtime.cc   10           polls a tab's content gets to appear after the tab click before focus stays on the tab (engine mechanics; not feel)
+src/focus/runtime.cc   256          buffer size of the item wheel's target name (query_text), not a timing
 src/focus/fallback.cc  2            halving a rect or grid for its centre (geometry); buffer size of a one-digit key name
 src/focus/fallback.cc  3            rung number of the cell grid (UX §3.9 names the rungs 1-3)
 src/focus/fallback.cc  9            X steps through the digit keys 1..9 (UX §3.9)

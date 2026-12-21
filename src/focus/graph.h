@@ -157,7 +157,9 @@ struct Rule {
     bool condition = false; /* "cond:" form */
     std::string name;
     int32_t arg = 0;
-    bool arg_set = false; /* "name(n)"; else If activations pass the focused item's identity */
+    bool arg_set = false;  /* "name(n)"; else If activations pass the focused item's identity */
+    bool arg_code = false; /* "name(@code)": asked with the target's element code (list items:
+                              their slot's code; single nodes: the code their bind selects) */
     int32_t value = 0;
     uint64_t bit = 0; /* condition, when a resolver was given */
     std::string text;
@@ -176,13 +178,16 @@ enum class ActKind {
     Lib,
     Drag,
     If,
-    Focus
+    Focus,
+    Menu
 };
 const char *act_kind_name(ActKind k);
 
 struct Activation {
     ActKind kind = ActKind::None;
-    std::string arg;  /* Key: key name; Host: action; Cmd: command text; Lib: verb */
+    std::string arg;  /* Key: key name; Host: action; Cmd: command text; Lib: verb; Menu: the
+                         query giving the verb's icon index in the engine's press-and-hold menu
+                         (asked with the target's element code; < 0 = not offered) */
     int32_t key = -1; /* Key: resolved engine key (-1 = unresolved / no resolver) */
     int target = -1;  /* Click kinds: node whose element is clicked (-1 = this node); Drag: the node
                          whose element is the drop point; Focus: the node focus moves to */
@@ -317,6 +322,24 @@ struct Node {
         Rule prepare_when, restore_when; /* empty name: always */
         std::string highlight;
     } hold_menu;
+    /* Hold A on this node opens a library wheel (radial.open:item, widgets/wheel.h) whose wedges
+     * are this node's verbs, placed by data/wheels/<wheel>.json. A verb is offered while its
+     * `when` rule holds (no rule: always); picking it runs `act` on the target the wheel opened
+     * on. A Menu activation ("menu:<query>") picks the verb in the engine's own press-and-hold
+     * menu with the held pointer, using this node's hold_menu prepare / restore / highlight.
+     * name_query: host query_text naming the target (first line), asked with its element code. */
+    struct WheelVerb {
+        std::string id;
+        bool has_when = false;
+        Rule when;
+        Activation act;
+    };
+    struct HoldWheel {
+        bool on = false;
+        std::string wheel;
+        std::string name_query;
+        std::vector<WheelVerb> verbs;
+    } hold_wheel;
     std::vector<Binding> bindings;
     Glyph glyph;
     bool commit = false;

@@ -24,7 +24,8 @@
  * tertiary activations that no node on the screen wears as an always badge. Anchors place the
  * badge against the node's click rect (focus::badge_rect); ends: the arrow pair at both ends;
  * between: one RS badge between a list's two scroll controls. A badge whose action comes from a
- * hold-type slot gets the hold arc.
+ * hold-type slot gets the hold arc. While the item wheel is open on such a screen, none of these
+ * badges are drawn (the wheel draws its own).
  *
  * FALLBACK SCREENS (F01 ladder): the A badge (amber) at the top-left corner of the focused
  * control or cell.

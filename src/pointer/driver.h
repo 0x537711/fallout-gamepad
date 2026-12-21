@@ -74,6 +74,9 @@ bool release(Ctx &ctx);
 /** True while queued steps remain or a button is held. */
 bool busy(Ctx &ctx);
 
+/** True while queued steps remain (a held button alone does not count). */
+bool queued(Ctx &ctx);
+
 /** Arbiter -> driver: the real mouse took over. Drops queued steps and held buttons and marks the
  *  pointer unowned at once (before the engine's next mouse poll). */
 void abandon(Ctx &ctx);

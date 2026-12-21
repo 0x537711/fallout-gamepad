@@ -688,7 +688,9 @@ void h_tick(Ctx &ctx, void *p, uint64_t now) {
     const bool have_focus = focus::current(ctx, &fi);
 
     if (s.st.badges && alpha > 0.0f) {
-        if (have_view) {
+        if (have_view && wheel::is_open(ctx)) {
+            /* the item wheel on a focus screen draws its own glyphs; the screen's wait under it */
+        } else if (have_view) {
             Painter bp{&ctx, &s, &dl};
             bp.alpha = alpha;
             bp.k = static_cast<float>(k);

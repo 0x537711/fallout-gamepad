@@ -1,8 +1,10 @@
 # fgps v1
 # V01 on Fallout 1 in 2: the same verbs as fo2/v01-verbs.fgps on the Vault 13 fixture (two item
-# columns; D-pad down steps in reading order). Hold A = the engine's click menu (D-pad down one
-# icon, release picks); X / Y drag a list item onto Item 1 / Item 2 (X on armour: onto the Armor
-# slot, wear); X on a slot drags its item back to the list. Each verb asserts where the item went in the host JSON (engine.inv).
+# columns; D-pad down steps in reading order; the screen extends the fo2 one). Hold A = the item
+# wheel (left stick: right Unload, up Use, down Drop, left Look, picked in the engine's own click
+# menu); tap A on armour wears it; X / Y drag a list item onto Item 1 / Item 2 (X on armour: onto
+# the Armor slot, wear); X on a slot drags its item back to the list. Each verb asserts where the
+# item went in the host JSON (engine.inv).
 #   tools/fo-dev-run -g fallout1in2 -L fo1in2/v01-items -l 1 -x <this> -o <dir>   (save: harness-scripts/saves.md)
 # Fixture list in reading order: Back Pack 90, Leather Armor 1, Brass Knuckles 21, Flare 79 x2,
 # Stimpak 40 x4, 10mm JHP 29 x27, 10mm Pistol 8 x2, Knife 4; nothing equipped; active hand
@@ -51,6 +53,22 @@ step
 expect engine.inv.armor=none engine.inv.list.1=1
 # list: Leather, Back Pack, Brass Knuckles, Flare x2, Stimpak x4, JHP, Pistol x2, Knife
 
+# -- tap A on armour wears it too (the item's default); X on the slot takes it off again
+focus items
+press dpad_up 12
+step
+expect focus.identity=1
+press a
+wait 800ms
+step
+expect engine.inv.armor.pid=1 engine.inv.list.1=none engine.inv.cursor=0
+focus armor
+step
+press x
+wait 600ms
+step
+expect engine.inv.armor=none engine.inv.list.1=1
+
 # -- equip left: X drags a pistol onto Item 1
 focus items
 press dpad_up 12
@@ -63,11 +81,11 @@ wait 600ms
 step
 expect engine.inv.item1.pid=8 engine.inv.list.8=1
 
-# -- unload: hold A on Item 1, one icon down (Unload), release
+# -- unload: hold A on Item 1, the wheel's Unload (right)
 focus item1
 step
-hold_with a wait 1s then press dpad_down then wait 400ms
-wait 600ms
+hold_with a wait 500ms then stick left 1 0 300ms
+wait 1500ms
 step
 expect engine.inv.item1.pid=8 engine.inv.item1.ammo=0 engine.inv.list.29>27 engine.inv.cursor=0
 dump v01-unloaded
@@ -124,26 +142,26 @@ expect engine.inv.bags.90.21=1 engine.inv.list.21=none
 dump v01-in-bag
 # list: Knife, Leather, Flare x2, Stimpak x4, JHP, Pistol
 
-# -- use: hold A on the stimpaks, one icon down (Use), release
+# -- use: hold A on the stimpaks, the wheel's Use (up)
 focus items
 press dpad_up 12
 step
 press dpad_down 3
 step
 expect focus.identity=40
-hold_with a wait 1s then press dpad_down then wait 400ms
-wait 800ms
+hold_with a wait 500ms then stick left 0 -1 300ms
+wait 1500ms
 step
 expect screen=inventory engine.inv.list.40=3 engine.inv.cursor=0
 
-# -- drop: hold A on the flares, two icons down (Drop), release; the quantity prompt takes 1
+# -- drop: hold A on the flares, the wheel's Drop (down); the quantity prompt takes 1
 focus items
 press dpad_up 12
 step
 press dpad_down 2
 step
 expect focus.identity=79
-hold_with a wait 1s then press dpad_down 2 then wait 400ms
+hold_with a wait 500ms then stick left 0 1 300ms
 wait_until conditions=counter 5s
 step
 press a
@@ -153,18 +171,23 @@ step
 expect engine.inv.list.79=1 engine.inv.ground.79=1 engine.inv.cursor=0
 dump v01-dropped
 
-# -- look: hold A on the knife and release on the first icon (Look); nothing moves and the hand
-#    cursor comes back
+# -- the wheel held open on the knife for a screenshot; a centred release does nothing. Then
+#    look: the wheel's Look (left); nothing moves and the hand cursor comes back
 focus items
 press dpad_up 12
 step
 expect focus.identity=4
 hold a 2500ms nowait
 wait 1500ms
-expect engine.inv.cursor!=0
-dump v01-menu-held
+expect modules.wheel.open=true modules.wheel.kind=item engine.inv.cursor=0
+dump v01-wheel-held
 wait 1500ms
 step
+expect modules.wheel.open=false
+hold_with a wait 500ms then stick left -1 0 300ms
+wait 1500ms
+step
+expect modules.wheel.last.label=Look engine.inv.examine_count>=1
 expect screen=inventory engine.inv.list.4=1 engine.inv.cursor=0
 
 # -- unequip: X on Item 2 drags the Back Pack onto the list
@@ -178,8 +201,8 @@ expect engine.inv.item2=none engine.inv.list.90=1 engine.inv.bags.90.21=1
 # unload the pistol again for the reload check in the world
 focus item1
 step
-hold_with a wait 1s then press dpad_down then wait 400ms
-wait 600ms
+hold_with a wait 500ms then stick left 1 0 300ms
+wait 1500ms
 step
 expect engine.inv.item1.ammo=0 engine.inv.cursor=0
 key escape

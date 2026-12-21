@@ -95,7 +95,7 @@
 
     "rule": {
       "type": "string",
-      "description": "Host query expression: name, !name, name(arg), name OP int (== != < <= > >=), or cond:<condition>."
+      "description": "Host query expression: name, !name, name(arg), name OP int (== != < <= > >=), or cond:<condition>. arg is an integer or @code: the target's element code (list items: their slot's code; single nodes: the code their bind selects)."
     },
 
     "target": {
@@ -284,7 +284,8 @@
 
     "act_string": {
       "type": "string",
-      "pattern": "^(none|open_osk|(click|right_click|hold_click)(:[a-z][a-z0-9_]*)?|(drag|focus):[a-z][a-z0-9_]*|(key|host|cmd|lib):.+)$"
+      "pattern": "^(none|open_osk|(click|right_click|hold_click)(:[a-z][a-z0-9_]*)?|(drag|focus):[a-z][a-z0-9_]*|(key|host|cmd|lib):.+|menu:[a-z_][a-z0-9_.]*)$",
+      "description": "menu:<query>: pick a verb in the engine's own press-and-hold menu on the target as the mouse does (the node's hold_menu prepare, press and hold until the menu opens, step the held pointer to icon <query>(element code), let go there; hold_menu restore afterwards). The query answers the verb's icon index, < 0 when the menu has no such verb (then nothing happens)."
     },
 
     "activation": {
@@ -382,13 +383,35 @@
         "hold_menu": {
           "type": "object",
           "additionalProperties": false,
-          "description": "Hold A (nav.hold_menu, V01): press and hold the pointer on this node's element so the engine shows its own press-and-hold menu; up/down move the held pointer one step (pointer.menu_step_px); releasing A releases the pointer, which picks.",
+          "description": "The engine's own press-and-hold menu on this node's element: prepare / restore / highlight are also what menu: activations (item wheel verbs) use. Bound to nav.hold_menu (V01, no binding uses it any more): press and hold the pointer on this node's element so the engine shows its own press-and-hold menu; up/down move the held pointer one step (pointer.menu_step_px); releasing A releases the pointer, which picks.",
           "properties": {
             "prepare": { "$ref": "#/$defs/activation", "description": "Run before the press (e.g. right_click into the engine's menu cursor)." },
             "prepare_when": { "type": "string", "description": "Host query expression; prepare (and later restore) only run when it holds." },
             "restore": { "$ref": "#/$defs/activation", "description": "If prepare ran: run after the release, once the screen is on top again (after any prompt the picked verb opened) with the pointer idle, if restore_when holds then. Leaving the UI drops it." },
             "highlight": { "type": "string", "pattern": "^[a-z_][a-z0-9_]*$", "description": "Host query prefix giving the highlighted icon of the held menu (<p>.count, <p>.x, <p>.y, <p>.w, <p>.h, screen logical px); the button holding the menu wears its glyph there." },
             "restore_when": { "type": "string", "description": "Host query expression, asked once the screen is on top again with the pointer idle: restore runs only if it holds." }
+          }
+        },
+        "hold_wheel": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["wheel", "verbs"],
+          "description": "Hold A opens the library's item wheel on this node (radial.open:item, widgets/wheel.h): data/wheels/<wheel>.json places the verbs by id; a verb is offered while its `when` holds, others are dimmed. A pick runs the verb's activation on the target the wheel opened on, if it still has focus. Nodes bound to one element or an element list.",
+          "properties": {
+            "wheel": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$", "description": "Wheel data file id (data/wheels/<id>.json)." },
+            "name_query": { "type": "string", "pattern": "^[a-z_][a-z0-9_.]*$", "description": "Host query_text naming the target, asked with its element code; the first line is drawn in the wheel's centre." },
+            "verbs": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["do"],
+                "properties": {
+                  "when": { "$ref": "#/$defs/rule" },
+                  "do": { "$ref": "#/$defs/activation" }
+                }
+              }
+            }
           }
         },
         "osk": {

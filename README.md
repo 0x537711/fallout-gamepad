@@ -20,8 +20,9 @@ and in Fallout 1 (through Fallout 1in2), and each has automated tests in both ga
   steps a destination marker over the hexes you can afford with the AP left (the game's cursor
   shows the cost); A walks there.
 - **Every menu** is navigable by D-pad/stick with no dead corners: dialogue (with speech paging
-  and Fallout 2 party controls), barter, loot, inventory (the game's own item menu driven by the
-  pad), character editor and perks, Pip-Boy, world map (steer with the stick, step places with the
+  and Fallout 2 party controls), barter, loot, inventory (tap A wears armour or examines; hold A
+  opens an item wheel whose Look / Use / Unload / Drop are the game's own item menu, driven by the
+  pad, plus Wear, Item 1, Item 2 and Take off), character editor and perks, Pip-Boy, world map (steer with the stick, step places with the
   D-pad), save/load, options, and the rest.
 - **Glyphs, not manuals:** the focused button shows the pad button that presses it, and shortcut
   buttons always show theirs.

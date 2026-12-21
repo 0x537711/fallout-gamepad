@@ -192,6 +192,32 @@ struct HoldMenuInfo {
 };
 bool hold_menu(Ctx &ctx, HoldMenuInfo *out);
 
+/** The item wheel (hold A on a node with hold_wheel, widgets/wheel.h): what the focused node
+ *  offers right now. wheel_target() snapshots the target (screen, node, item, identity) and
+ *  evaluates every verb's `when` rule; run_wheel_verb() queues a verb for that snapshot, run at
+ *  the focus module's next tick only if the same target still has focus (else dropped, logged).
+ *  false: no graph frame, or the focused node has no hold_wheel. */
+struct WheelVerbView {
+    std::string id;
+    bool offered = false;
+};
+struct WheelTarget {
+    std::string wheel;         /* data/wheels/<wheel>.json */
+    std::string name;          /* first line of hold_wheel.name_query, "" without one */
+    fgp_rect rect{0, 0, 0, 0}; /* the target's click rect (absolute logical) */
+    std::vector<WheelVerbView> verbs;
+    uint32_t token = 0; /* pass back to run_wheel_verb */
+};
+bool wheel_target(Ctx &ctx, WheelTarget *out);
+bool run_wheel_verb(Ctx &ctx, uint32_t token, const std::string &verb);
+/** Run the focused node's A activation at the next tick, as a tap of A would (a hold of A that
+ *  opens no wheel: the node has no hold_wheel). false when there is no graph frame. */
+bool request_activate(Ctx &ctx);
+
+/** A menu: activation (the engine's press-and-hold menu, picked with the held pointer) is in
+ *  progress; the screen takes no other activation meanwhile. */
+bool menu_pick_busy(Ctx &ctx);
+
 /** "off", "graph" or "fallback". */
 const char *mode(Ctx &ctx);
 

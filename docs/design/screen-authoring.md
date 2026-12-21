@@ -194,9 +194,26 @@ centre inside the rect.
     `{"if": "inv.is_armor", "then": "drag:armor", "else": "drag:item1"}`)
   - `{"do": …, "label": "…"}` (the label is inert since the hint bar went, 2026-12-19)
 - Mark exactly one node `"commit": true` when the screen has a Done/Accept that Menu should press.
+- `hold_wheel` opens the library's item wheel on the node when A is held (the context binds A as
+  `{"tap": "nav.activate", "wheel": "radial.open:item", "aim": "left"}`): `wheel` names the
+  `data/wheels/<wheel>.json` that places the verbs, `name_query` a `query_text` asked with the
+  element code whose first line names the target in the wheel's centre, and `verbs` maps each verb
+  id to `{"when": <rule>, "do": <activation>}` (no `when`: always offered; verbs of the wheel file
+  the node does not list are dimmed). A pick runs `do` on the target the wheel opened on, if it
+  still has focus. Example (inventory list): `"wear": {"when": "inv.is_armor", "do": "drag:armor"}`.
+  A held A on a node without `hold_wheel` is a plain A.
+- `menu:<query>` (an activation) picks a verb in the engine's own press-and-hold menu on the
+  target, as the mouse does: the node's `hold_menu.prepare`, press and hold until
+  `<highlight>.count` reports the menu open, move the held pointer one `pointer.menu_step_px` at a
+  time until `<highlight>.index` equals `<query>(element code)`, release there; `hold_menu.restore`
+  once the screen is idle again. A negative `<query>` answer means the menu has no such verb
+  (nothing happens). Inventory: `"look": {"when": "inv.menu.look(@code) >= 0", "do": "menu:inv.menu.look"}`.
+- Rule arguments: `name(n)` asks with n; `name(@code)` asks with the target's element code (list
+  items: their slot's code; single nodes: the code their bind selects).
 - `hold_menu` (V01) drives an engine menu that opens while the mouse button is held on an element
-  (the inventory's Look / Use / Unload / Drop icons). The screen's context binds A as
-  `{"tap": "nav.activate", "wheel": "nav.hold_menu"}`, so a tap of A stays `activate`. At the hold
+  (the inventory's Look / Use / Unload / Drop icons). Its `prepare` / `restore` / `highlight` also
+  serve `menu:` activations. Bound to `nav.hold_menu` (no shipped binding uses it since the item
+  wheel; `{"tap": "nav.activate", "wheel": "nav.hold_menu"}` brings it back), so a tap of A stays `activate`. At the hold
   the runtime runs `prepare` (if `prepare_when` holds), then presses on the focused element and
   keeps the button down. While A is held, up and down move the held pointer by
   `pointer.menu_step_px`, and releasing A releases the button, which picks the highlighted icon.

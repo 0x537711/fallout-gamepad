@@ -363,6 +363,11 @@ bool busy(Ctx &ctx) {
     return s && (s->count > 0 || s->buttons != 0);
 }
 
+bool queued(Ctx &ctx) {
+    DriverState *s = state(ctx);
+    return s && s->count > 0;
+}
+
 void abandon(Ctx &ctx) {
     DriverState *s = state(ctx);
     if (!s)

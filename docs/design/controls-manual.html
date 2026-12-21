@@ -369,15 +369,16 @@ const CTX=[
   {i:['LT','RT'],g:'press',a:'Page their text up / down.',l:{LT:'Page text up',RT:'Page text down'}}
 ],extras:['dlshots','dlater']},
 
-{id:'inventory',name:'Inventory',sub:'No drag and drop. Each item has a main action and a short menu.',rows:[
+{id:'inventory',name:'Inventory',sub:'No drag and drop. Tap {A} for the usual thing, hold {A} for the item wheel.',rows:[
   NAV('Move the highlight.','Item list ↔ Armor, Item 1, Item 2 ↔ Done.','Move highlight'),
-  {i:['A'],g:'press',a:'The main action for this item.',d:'Weapon: equip in the active hand. Armour: wear. Ammo: load. Bag: open. Drugs and food are never used on one press; {A} opens the menu with Use highlighted.',l:'Main action'},
-  {i:['X'],g:'press',a:'Item menu.',d:'Equip in Item 1 / Item 2, Unload, Use, Drop, Examine. Only what applies is listed.',l:'Item menu'},
-  {i:['Y'],g:'press',a:'Examine.',l:'Examine'},
+  {i:['A'],g:'press',a:'Armour in the list: wear it. Anything else, and the slots: examine.',d:'The description appears in the game\'s own info panel.',l:'Wear / Examine'},
+  {i:['A'],g:'hold',t:'0.3 s',a:'Item wheel on the highlighted item or slot; the left stick picks a wedge, letting go of {A} does it.',d:'Up Use, right Unload, down Drop, left Look: the game\'s own item menu for that item, so only what that menu offers is lit (Drop on a stack asks how many). Up-left Wear (armour), down-left Item 1, down-right Item 2; on a slot, up-right Take off. Let go with the stick centred to close it with nothing done.',l:'Item wheel'},
+  {i:['X'],g:'press',a:'List: put in Item 1 (armour: wear). Slot: take off.',d:'In Item 1 it is equipped, loads the weapon held there (ammo) or goes into the bag held there.',l:'Item 1 / Take off'},
+  {i:['Y'],g:'press',a:'List: put in Item 2.',l:'Item 2'},
   {i:['LB','RB'],g:'press',a:'Jump between areas: Items → Slots → Done.',d:'On screens the bumpers always mean previous / next area or tab. Only in the world do they browse ({LB}) and open the action wheel ({RB}).',l:{LB:'Previous area',RB:'Next area'}},
   {i:['RS'],g:'move',a:'Scroll the list.',l:'Scroll list'},
   {i:['LT','RT'],g:'press',a:'Page the list up / down.',l:{LT:'Page up',RT:'Page down'}},
-  {i:['B'],g:'press',a:'Back: close the item menu, else leave the bag, else Done.',l:'Back / Done'}
+  {i:['B'],g:'press',a:'Back: close the item wheel, else leave the bag, else Done.',l:'Back / Done'}
 ],extras:['invmock','invlater']},
 
 {id:'loot',name:'Loot',sub:'Containers and bodies. Stealing uses the same screen.',rows:[
@@ -608,8 +609,8 @@ const EXTRA={
    <li>The press that started the conversation never answers the first line.</li>
    <li><span class="tag later">Later · tier 2</span> Party "Combat Control" and "Custom" screens get hand-made layouts. Until then the generic button navigation covers them.</li>
    <li><span class="tag later">Later · tier 3</span> "Tell me about" (typing a topic), where the build has it. Never needed to finish the game.</li></ul>`),
- invmock:()=>box('How the highlight moves',regions([['Items',['Stimpak ×3','{A} Equip · Pistol','Rope','Leather jacket']],['Slots',['Armor','Item 1','Item 2']],['',['{B} Done']]],'{A} Equip · Pistol')+
-   `<div class="cap">${kb('LB')} / ${kb('RB')} jump from area to area. The original's drag and drop becomes: ${kb('A')} for the usual thing, ${kb('X')} for the rest.</div>`),
+ invmock:()=>box('How the highlight moves',regions([['Items',['Stimpak ×3','{A} Examine · Pistol','Rope','Leather jacket']],['Slots',['Armor','Item 1','Item 2']],['',['{B} Done']]],'{A} Examine · Pistol')+
+   `<div class="cap">${kb('LB')} / ${kb('RB')} jump from area to area. The original's drag and drop becomes: ${kb('A')} for the usual thing (wear armour, else examine), hold ${kb('A')} for the item wheel, ${kb('X')} / ${kb('Y')} for Item 1 / Item 2.</div>`),
  invlater:()=>box('Coming later',`<ul><li><span class="tag later">Later · tier 2</span> The item description follows the highlight after half a second, so ${kb('Y')} is needed less.</li></ul><p class="cap">Opening the inventory during combat costs AP by the original rules.</p>`,'later'),
  lootmock:()=>box('How the highlight moves',regions([['Your items',['Rope','Flare ×2']],['Their items',['{A} Take · Ammo ×24','Knife','Bottle caps ×60']],['Buttons',['{LT} ◀ container ▶ {RT}','{X} Take All','{B} Done']]],'{A} Take · Ammo ×24')+
    `<div class="cap">It opens on the container's first item. After the last item is taken the highlight goes to Done.</div>`),

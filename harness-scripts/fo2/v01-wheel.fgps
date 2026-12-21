@@ -1,0 +1,184 @@
+# fgps v1
+# Item wheel (hold A in the inventory, UX §4.10) and tap A's default, on fo2/v01-combat
+# (harness-scripts/saves.md): every verb asserts where the item went in the host JSON
+# (engine.inv: hands, armour, list, bags, ground, ac, cursor, examine_count).
+#   tools/fo-dev-run -g fallout2 -L fo2/v01-combat -l 28 -x <this> -o <dir> -- --dev-load-game=28
+#   (a slot of its own, so parallel runs on slot 1 do not collide)
+# Fixture list, top to bottom: Combat Armor 17, Back Pack 90, 10mm JHP 29 x24, 10mm Pistol 8,
+# Leather Armor 1, Healing Powder 273, Fruit 71, Knife 4 x2; nothing equipped, AC 8.
+# Wheel directions (data/wheels/item.json; modules.wheel.slots[i], clockwise from up): 0 up Use,
+# 1 up-right Take off, 2 right Unload, 3 down-right Item 2, 4 down Drop, 5 down-left Item 1,
+# 6 left Look, 7 up-left Wear. Look / Use / Unload / Drop are picked in the engine's own click
+# menu with the held pointer; the others are the drags X and Y make.
+profile fo2
+timeout 280s
+wait_until host.player_tile>=0 context=world.walk 120s
+wait 2s
+expect engine.inv.armor=none engine.inv.list.17=1 engine.inv.ac=8
+key i
+wait_until conditions=inventory 15s
+step
+# the first pad press takes over from the mouse
+press dpad_down
+press dpad_up 8
+step
+expect focus=items focus.identity=17 engine.inv.cursor=0
+dump wheel-start
+
+# -- tap A on armour wears it (the drag X makes: onto the Armor slot)
+press a
+wait 800ms
+step
+expect engine.inv.armor.pid=17 engine.inv.list.17=none engine.inv.ac>8 engine.inv.cursor=0
+dump wheel-tap-worn
+
+# -- hold A on the Armor slot: the wheel shows the slot's verbs; a centred release does nothing
+focus armor
+step
+hold a 2000ms nowait
+wait 900ms
+expect modules.wheel.open=true modules.wheel.kind=item modules.wheel.name="Combat Armor"
+expect modules.wheel.slots[0].enabled=false modules.wheel.slots[1].enabled=true modules.wheel.slots[2].enabled=false
+expect modules.wheel.slots[4].enabled=true modules.wheel.slots[6].enabled=true modules.wheel.slots[7].enabled=false
+dump wheel-armor-slot
+wait 1500ms
+step
+expect modules.wheel.open=false modules.wheel.last.result=centred engine.inv.armor.pid=17
+
+# -- Take off (up-right) on the Armor slot: back to the list
+hold_with a wait 500ms then stick left 0.7 -0.7 300ms
+wait 800ms
+step
+expect modules.wheel.last.result=picked modules.wheel.last.label="Take off"
+expect engine.inv.armor=none engine.inv.list.17=1 engine.inv.ac=8
+
+# -- X on Combat Armor still drags it onto the Armor slot; X on the slot takes it off again
+focus items
+press dpad_up 8
+step
+expect focus.identity=17
+press x
+wait 800ms
+step
+expect engine.inv.armor.pid=17 engine.inv.list.17=none engine.inv.ac>8
+focus armor
+step
+press x
+wait 800ms
+step
+expect engine.inv.armor=none engine.inv.list.17=1
+
+# -- Wear (up-left) from the list
+focus items
+press dpad_up 8
+step
+expect focus.identity=17
+hold a 2000ms nowait
+wait 900ms
+expect modules.wheel.kind=item modules.wheel.slots[7].enabled=true modules.wheel.slots[2].enabled=false
+expect modules.wheel.slots[5].enabled=true modules.wheel.slots[3].enabled=true modules.wheel.slots[1].enabled=false
+wait 1500ms
+step
+hold_with a wait 500ms then stick left -0.7 -0.7 300ms
+wait 800ms
+step
+expect modules.wheel.last.label=Wear engine.inv.armor.pid=17 engine.inv.list.17=none engine.inv.ac>8
+# list: Back Pack, JHP, Pistol, Leather, Powder, Fruit, Knife x2
+
+# -- Item 1 (down-left): the pistol into the left hand
+press dpad_up 8
+step
+press dpad_down 2
+step
+expect focus.identity=8
+hold_with a wait 500ms then stick left -0.7 0.7 300ms
+wait 800ms
+step
+expect modules.wheel.last.label="Item 1" engine.inv.item1.pid=8 engine.inv.list.8=none
+dump wheel-item1
+
+# -- Unload (right) on Item 1: the engine's menu verb, then the hand cursor comes back
+focus item1
+step
+expect engine.inv.item1.ammo>0
+hold_with a wait 500ms then stick left 1 0 300ms
+wait 1500ms
+step
+expect modules.wheel.last.label=Unload engine.inv.item1.pid=8 engine.inv.item1.ammo=0
+expect engine.inv.list.29>24 engine.inv.cursor=0
+dump wheel-unloaded
+
+# -- Look (left) on the JHP: the engine examines it
+focus items
+press dpad_up 8
+step
+press dpad_down
+step
+expect focus.identity=29 engine.inv.examine_count=0
+hold_with a wait 500ms then stick left -1 0 300ms
+wait 1500ms
+step
+expect modules.wheel.last.label=Look engine.inv.examine_count>=1 engine.inv.list.29>24 engine.inv.cursor=0
+dump wheel-look
+
+# -- Use (up) on the Healing Powder, a drug: the engine takes it
+press dpad_up 8
+step
+press dpad_down 3
+step
+expect focus.identity=273
+hold_with a wait 500ms then stick left 0 -1 300ms
+wait 1500ms
+step
+expect modules.wheel.last.label=Use engine.inv.list.273=none engine.inv.cursor=0
+dump wheel-used
+# list: Back Pack, JHP, Leather, Fruit, Knife x2
+
+# -- Drop (down) on the knives, a stack of two: the engine asks how many
+press dpad_up 8
+step
+press dpad_down 4
+step
+expect focus.identity=4 engine.inv.list.4=2
+hold_with a wait 500ms then stick left 0 1 300ms
+wait_until conditions=counter 5s
+wait 500ms
+step
+dump wheel-drop-prompt
+# Y: all, then A on Done
+press y
+wait 300ms
+press a
+wait_until conditions=!counter 5s
+wait 1s
+step
+expect screen=inventory engine.inv.list.4=none engine.inv.ground.4=2 engine.inv.cursor=0
+dump wheel-dropped
+
+# -- Item 2 (down-right): the Back Pack into the right hand; Take off on Item 2 puts it back
+press dpad_up 8
+step
+expect focus.identity=90
+hold_with a wait 500ms then stick left 0.7 0.7 300ms
+wait 800ms
+step
+expect modules.wheel.last.label="Item 2" engine.inv.item2.pid=90 engine.inv.list.90=none
+focus item2
+step
+hold_with a wait 500ms then stick left 0.7 -0.7 300ms
+wait 800ms
+step
+expect engine.inv.item2=none engine.inv.list.90=1
+
+# -- tap A on a non-armour item still examines
+focus items
+press dpad_up 8
+step
+expect focus.identity=90
+press a
+wait 800ms
+step
+expect engine.inv.examine_count>=2 engine.inv.list.90=1 engine.inv.item2=none engine.inv.cursor=0
+key escape
+wait_until conditions=!inventory 10s
+exit

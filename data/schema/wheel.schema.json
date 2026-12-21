@@ -1,14 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/0x537711/fallout-gamepad/data/schema/wheel.schema.json",
-  "title": "fallout-gamepad wheel slots (data/wheels/object.json, data/wheels/shortcuts.json)",
-  "description": "The eight fixed directions of one wheel (architecture §3.14, UX §2.4, §2.5). object.json places the verbs the host reports (query_object_actions, fgp_radial_item.slot) by verb; shortcuts.json gives each direction a host action. Every direction appears exactly once.",
+  "title": "fallout-gamepad wheel slots (data/wheels/object.json, data/wheels/shortcuts.json, data/wheels/item.json)",
+  "description": "The eight fixed directions of one wheel (architecture §3.14, UX §2.4, §2.5). object.json places the verbs the host reports (query_object_actions, fgp_radial_item.slot) by verb; shortcuts.json gives each direction a host action; item.json places the verbs of a focus-graph node's hold_wheel (screen files) by verb id. Every direction appears exactly once.",
   "type": "object",
   "required": ["wheel", "slots"],
   "properties": {
     "$schema": { "type": "string" },
     "about": { "type": "string" },
-    "wheel": { "enum": ["object", "shortcuts"] },
+    "wheel": { "enum": ["object", "shortcuts", "item"] },
     "slots": {
       "type": "array",
       "minItems": 8,
@@ -26,8 +26,9 @@
         "dir": { "$ref": "#/$defs/dir" },
         "label": { "type": "string", "description": "Word shown in the wedge (object wheel: used when the host reports no label, i.e. a dimmed verb)" },
         "verb": {
-          "enum": ["default", "use_item_on", "use_skill_on", "look", "push", "rotate", "approach", "extra"],
-          "description": "object.json: the fgp_radial_item.slot verb placed here"
+          "type": "string",
+          "pattern": "^[a-z0-9_]+$",
+          "description": "object.json: the fgp_radial_item.slot verb placed here (default, use_item_on, use_skill_on, look, push, rotate, approach, extra); item.json: a hold_wheel verb id of the screen node the wheel opens on"
         },
         "action": { "type": "string", "pattern": "^host:[a-z0-9_]+$", "description": "shortcuts.json: the host action run on a pick" },
         "combat": { "type": "boolean", "description": "shortcuts.json: false = dimmed while in combat (default true)" },

@@ -54,8 +54,13 @@
     "review": { "inputs": {} },
     "barter": { "doc": "Menu = Offer (nav.commit).", "inputs": {} },
     "inventory": {
-      "doc": "V01: a tap of A is nav.activate as everywhere; holding A holds the engine's own item menu (nav.hold_menu: the graph's hold_menu node field), the release picks.",
-      "inputs": { "a": { "tap": "nav.activate", "wheel": "nav.hold_menu" } }
+      "doc": "A tap of A is nav.activate as everywhere (the item's default: wear armour, else examine). Holding A opens the item wheel (radial.open:item: the focused node's hold_wheel verbs, the left stick steers, releasing A over a wedge picks; UX §4.10). The older hold-A binding, nav.hold_menu (hold the engine's own item menu with the pointer), is still implemented but no longer bound.",
+      "inputs": {
+        "a": {
+          "tap": "nav.activate", "wheel": "radial.open:item", "aim": "left", "threshold": "hold.action_wheel_ms",
+          "variants": { "tunable": "hold.radial_mode", "toggle": { "tap": "nav.activate", "wheel": "radial.open:item", "aim": "left", "threshold": "hold.action_wheel_ms", "toggle": true } }
+        }
+      }
     },
     "loot": { "doc": "X = Take All (nav.secondary).", "inputs": {} },
     "counter": { "doc": "X minimum, Y all, LT/RT -10/+10: the graph's secondary/tertiary/page actions.", "inputs": {} },
@@ -267,6 +272,18 @@
       "inputs": {
         "a": "radial.pick",
         "b": "radial.close"
+      }
+    },
+    "radial.item": {
+      "doc": "Item wheel on a focus screen (hold A on an inventory item or slot, UX §4.10): the left stick steers; releasing A over a wedge picks, releasing it with the stick centred closes with nothing done (wheel.action_stay_open). It sits on ui, so everything the wheel does not use is blocked here. In toggle mode A picks.",
+      "sticks": { "ls": "wheel", "rs": "off" },
+      "inputs": {
+        "a": "radial.pick",
+        "b": "radial.close",
+        "x": "none", "y": "none", "lb": "none", "rb": "none", "lt": "none", "rt": "none",
+        "menu": "none", "view": "none",
+        "dpad_up": "none", "dpad_down": "none", "dpad_left": "none", "dpad_right": "none",
+        "ls_up": "none", "ls_down": "none", "ls_left": "none", "ls_right": "none"
       }
     },
     "radial.shortcuts": {

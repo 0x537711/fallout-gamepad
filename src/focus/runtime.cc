@@ -144,6 +144,38 @@ struct HoldMenuSt {
     int32_t dy = 0;       /* where the held pointer is now, relative to the press */
 };
 
+/* A menu: activation (item wheel verb): the engine's press-and-hold menu, opened with the held
+   pointer, stepped to the verb's icon and released there (menu_pick_tick). */
+struct MenuPickSt {
+    bool active = false;
+    bool opened = false;     /* the engine reported its menu open */
+    bool cancelling = false; /* timed out: heading for the last icon (Cancel) */
+    const Screen *screen = nullptr;
+    size_t depth = 0;
+    int node = -1;
+    int32_t x = 0, y = 0, dy = 0; /* press point; the held pointer's offset from it */
+    int32_t target = 0;           /* icon index to release on */
+    std::string hl;               /* hold_menu.highlight query prefix (.count, .index) */
+    uint64_t deadline_us = 0;
+    int settle = 0; /* ticks left before the index is read again after a move */
+};
+
+/* The target an item wheel opened on (wheel_target) and the verb picked there (run_wheel_verb). */
+struct WheelSrc {
+    bool set = false;
+    const Screen *screen = nullptr;
+    size_t depth = 0;
+    int node = -1, item = -1;
+    int32_t identity = -1;
+    uint32_t token = 0;
+    std::string pending;   /* verb id to run at the next tick */
+    bool activate = false; /* request_activate: the focused node's A at the next tick */
+};
+
+/* Ticks a menu step gets before the engine's highlighted icon is read again (the engine reads
+   the moved pointer on its next poll). Mechanics, not feel. */
+constexpr int kMenuStepSettleTicks = 2;
+
 struct State {
     uint32_t graph_gen = 0;
     std::vector<Frame> stack;
@@ -164,6 +196,9 @@ struct State {
     std::string osk_screen, osk_node;
     TextInput text_input; /* the engine's text entry (FGP_N_TEXT_INPUT_BEGIN / END) */
     HoldMenuSt hm;
+    MenuPickSt mp;
+    WheelSrc wheel;
+    uint32_t wheel_tokens = 0;
     bool scroll_failed = false; /* the last request_scroll found no control or the true end */
 };
 
@@ -333,7 +368,11 @@ public:
     void keep_valid();
     void rehome();
     bool eval_rule(const Rule &r, int32_t arg);
-    bool eval_rule(const Rule &r) { return eval_rule(r, r.arg); }
+    bool eval_rule(const Rule &r) {
+        return eval_rule(r, r.arg_code && !st.stack.empty() ? rule_arg(r, cur()) : r.arg);
+    }
+    bool target_code(Tgt t, int32_t *out);
+    int32_t rule_arg(const Rule &r, Tgt t);
 
     /* ---- actions ---- */
     void handle(const std::string &a, bindings::Phase p);
@@ -355,6 +394,9 @@ public:
     void guards();
     void hold_menu(bindings::Phase p);
     void hold_menu_tick();
+    void start_menu_pick(const Activation &a, Tgt t);
+    void menu_pick_tick();
+    void run_pending_wheel_verb();
     void flush_ops();
     void draw();
 };
@@ -364,6 +406,8 @@ public:
 void Rt::leave_all() {
     osk_end(true);
     st.hm = HoldMenuSt(); /* out of the UI: no menu is held, nothing to restore */
+    st.mp = MenuPickSt();
+    st.wheel = WheelSrc();
     st.stack.clear();
     st.live_ok = false;
     st.ops.clear();
@@ -791,6 +835,40 @@ bool Rt::eval_rule(const Rule &r, int32_t arg) {
     return false;
 }
 
+/* The element code of a target: list items their slot's code (the range slot), single element
+   nodes the code their bind selects. */
+bool Rt::target_code(Tgt t, int32_t *out) {
+    const int ri = res_at(t);
+    if (ri < 0)
+        return false;
+    const Resolved &r = L.res[static_cast<size_t>(ri)];
+    if (r.item >= 0) {
+        *out = r.identity;
+        return r.identity >= 0;
+    }
+    for (const CodeMatch &c : node(t.node).bind.element.codes)
+        if (c.set && c.lo >= 0) {
+            *out = c.lo;
+            return true;
+        }
+    return false;
+}
+
+/* The argument a rule is asked with on target t: (@code) the element code, (n) n, else the
+   item's identity on lists (item_key, else its element code) and 0 off them. */
+int32_t Rt::rule_arg(const Rule &r, Tgt t) {
+    if (r.arg_code) {
+        int32_t c = -1;
+        return target_code(t, &c) ? c : -1;
+    }
+    if (!r.arg_set && t.item >= 0) {
+        const int ri = res_at(t);
+        if (ri >= 0)
+            return L.ids[static_cast<size_t>(ri)];
+    }
+    return r.arg;
+}
+
 void Rt::remember() {
     Frame &f = top();
     if (f.node < 0)
@@ -1067,16 +1145,14 @@ bool Rt::act(const Activation &a, Tgt t) {
         /* library-drawn screens (widgets/libscreens.h): handled here, never by the engine */
         return libscreens::run(ctx, a.arg);
     case ActKind::If: {
-        /* the item's identity (item_key, else its element code) when the rule names no arg */
-        int32_t arg = a.rule.arg;
-        if (!a.rule.arg_set && t.item >= 0) {
-            const int ri = res_at(t);
-            if (ri >= 0)
-                arg = L.ids[static_cast<size_t>(ri)];
-        }
-        const Activation &b = a.seq[eval_rule(a.rule, arg) ? 0 : 1];
+        /* the item's identity (item_key, else its element code) when the rule names no arg;
+           (@code): the target's element code */
+        const Activation &b = a.seq[eval_rule(a.rule, rule_arg(a.rule, t)) ? 0 : 1];
         return act(b, t);
     }
+    case ActKind::Menu:
+        start_menu_pick(a, t);
+        return true;
     case ActKind::Seq: {
         bool any = false;
         for (const Activation &s : a.seq)
@@ -1409,6 +1485,10 @@ void Rt::handle(const std::string &a, bindings::Phase p) {
         hold_menu(p);
         return;
     }
+    if (st.mp.active) {
+        logf(ctx, FGP_LOG_DEBUG, "focus: '%s' ignored (engine menu pick in progress)", a.c_str());
+        return;
+    }
     if (st.hm.held) {
         /* the engine's held menu has the pad: up/down step the held pointer, nothing else */
         if (a == "nav.up" || a == "nav.down") {
@@ -1527,7 +1607,7 @@ void Rt::hold_menu(bindings::Phase p) {
     if (p != bindings::Phase::Open && p != bindings::Phase::Enter)
         return;
     Frame &f = top();
-    if (ctx.now_us < f.entry_until || ctx.now_us < f.reply_until)
+    if (ctx.now_us < f.entry_until || ctx.now_us < f.reply_until || st.mp.active)
         return;
     const Node &n = node(f.node);
     if (!n.hold_menu.on) {
@@ -1566,7 +1646,7 @@ void Rt::hold_menu_tick() {
     /* A prompt the verb opened (the quantity box) may replace the screen's frame for a while:
        wait until the screen is on top again. Leaving the UI (leave_all) drops the restore. */
     if (st.stack.empty() || top().screen != hm.screen || !st.ops.empty() || pointer::busy(ctx) ||
-        top().node < 0)
+        top().node < 0 || st.mp.active)
         return;
     if (hm.node >= static_cast<int>(scr().nodes.size()))
         return;
@@ -1575,6 +1655,157 @@ void Rt::hold_menu_tick() {
     /* restore_when false once the engine is idle: it already left the prepared state */
     if (n.hold_menu.restore_when.name.empty() || eval_rule(n.hold_menu.restore_when))
         act(n.hold_menu.restore, cur());
+}
+
+/* menu:<query> (an item wheel verb): the verb is icon <query>(element code) of the engine's own
+   press-and-hold menu on the target. As the mouse does it: the node's hold_menu prepare (to the
+   arrow cursor), press and hold on the element until the engine opens its menu, move the held
+   pointer one step at a time until the engine highlights that icon, let go there. The engine
+   then runs the verb itself (a Drop of a stack asks for the quantity first), and the hold_menu
+   restore runs once the screen is idle again (hold_menu_tick). */
+void Rt::start_menu_pick(const Activation &a, Tgt t) {
+    if (st.mp.active || st.hm.held) {
+        logf(ctx, FGP_LOG_DEBUG, "focus: menu:%s ignored (a menu is already in use)",
+             a.arg.c_str());
+        return;
+    }
+    const int ri = res_at(t);
+    int32_t code = -1, index = -1;
+    if (ri < 0 || !target_code(t, &code)) {
+        logf(ctx, FGP_LOG_DEBUG, "focus: menu:%s target not on screen", a.arg.c_str());
+        return;
+    }
+    if (!ctx.host.query_int ||
+        ctx.host.query_int(ctx.host.user, a.arg.c_str(), code, &index) != 1 || index < 0) {
+        logf(ctx, FGP_LOG_INFO, "focus: menu:%s: the engine's menu has no such verb for %d",
+             a.arg.c_str(), code);
+        return;
+    }
+    const Node &n = node(t.node);
+    if (n.hold_menu.highlight.empty()) {
+        warn_once("menu:" + n.id, "menu: on '" + n.id + "' needs its hold_menu.highlight query");
+        return;
+    }
+    const bool prep =
+        n.hold_menu.prepare.kind != ActKind::None &&
+        (n.hold_menu.prepare_when.name.empty() || eval_rule(n.hold_menu.prepare_when));
+    if (prep)
+        act(n.hold_menu.prepare, t);
+    MenuPickSt &mp = st.mp;
+    mp = MenuPickSt();
+    mp.active = true;
+    mp.screen = top().screen;
+    mp.depth = st.stack.size();
+    mp.node = t.node;
+    mp.target = index;
+    mp.hl = n.hold_menu.highlight;
+    mp.deadline_us = ctx.now_us + static_cast<uint64_t>(
+                                      tunables::get(ctx, "pointer.menu_timeout_ms", 0) * kUsPerMs);
+    rect_center(L.res[static_cast<size_t>(ri)].rect, &mp.x, &mp.y);
+    st.ops.push_back(PtrOp{Op::Press, mp.x, mp.y});
+    /* the restore afterwards is the held menu's (hold_menu_tick) */
+    HoldMenuSt &hm = st.hm;
+    hm = HoldMenuSt();
+    hm.restore = prep;
+    hm.screen = mp.screen;
+    hm.depth = mp.depth;
+    hm.node = t.node;
+    hm.x = mp.x;
+    hm.y = mp.y;
+    logf(ctx, FGP_LOG_DEBUG, "focus: menu:%s on '%s' (%d): icon %d", a.arg.c_str(), n.id.c_str(),
+         code, index);
+}
+
+void Rt::menu_pick_tick() {
+    MenuPickSt &mp = st.mp;
+    if (!mp.active)
+        return;
+    if (pointer::input_mode(ctx) != pointer::InputMode::Pad) {
+        mp = MenuPickSt(); /* the mouse took over and dropped the held button */
+        return;
+    }
+    if (!st.ops.empty() || pointer::queued(ctx))
+        return; /* the press or the last move is still on its way */
+    if (mp.settle > 0) {
+        --mp.settle;
+        return;
+    }
+    int32_t count = 0, index = -1;
+    if (!ctx.host.query_int ||
+        ctx.host.query_int(ctx.host.user, (mp.hl + ".count").c_str(), 0, &count) != 1)
+        count = 0;
+    if (count > 0 && ctx.host.query_int(ctx.host.user, (mp.hl + ".index").c_str(), 0, &index) != 1)
+        index = -1;
+    const bool late = ctx.now_us >= mp.deadline_us;
+    if (count <= 0 || index < 0) {
+        if (!late && !mp.opened)
+            return; /* the engine opens its menu once the press has been held a while */
+        logf(ctx, FGP_LOG_WARN, "focus: engine menu %s; letting go",
+             mp.opened ? "closed or unreadable" : "did not open");
+        st.ops.push_back(PtrOp{Op::Release, 0, 0});
+        mp.active = false;
+        return;
+    }
+    mp.opened = true;
+    if (late && !mp.cancelling) {
+        logf(ctx, FGP_LOG_WARN, "focus: engine menu stuck on icon %d of %d (wanted %d); cancelling",
+             index, count, mp.target);
+        mp.cancelling = true;
+        mp.target = count - 1; /* the last icon is Cancel */
+        mp.deadline_us =
+            ctx.now_us +
+            static_cast<uint64_t>(tunables::get(ctx, "pointer.menu_timeout_ms", 0) * kUsPerMs);
+    } else if (late) {
+        st.ops.push_back(PtrOp{Op::Release, 0, 0});
+        mp.active = false;
+        return;
+    }
+    if (index == mp.target) {
+        st.ops.push_back(PtrOp{Op::Release, 0, 0});
+        mp.active = false;
+        logf(ctx, FGP_LOG_DEBUG, "focus: engine menu released on icon %d", index);
+        return;
+    }
+    const int32_t step = static_cast<int32_t>(tunables::get(ctx, "pointer.menu_step_px", 0));
+    mp.dy += index < mp.target ? step : -step;
+    st.ops.push_back(PtrOp{Op::Move, mp.x, mp.y + mp.dy});
+    mp.settle = kMenuStepSettleTicks;
+}
+
+/* The verb an item wheel picked (run_wheel_verb), on the target it opened on: still focused,
+   same identity, still offered. */
+void Rt::run_pending_wheel_verb() {
+    WheelSrc &w = st.wheel;
+    if (w.activate) {
+        w.activate = false;
+        if (ctx.now_us >= top().entry_until && ctx.now_us >= top().reply_until)
+            act(node(top().node).activate, cur());
+    }
+    if (w.pending.empty())
+        return;
+    const std::string verb = w.pending;
+    w.pending.clear();
+    Frame &f = top();
+    if (!w.set || f.screen != w.screen || st.stack.size() != w.depth || f.node != w.node ||
+        f.item != w.item || f.identity != w.identity || f.node < 0) {
+        logf(ctx, FGP_LOG_INFO, "focus: wheel verb '%s' dropped (the target changed)",
+             verb.c_str());
+        return;
+    }
+    for (const Node::WheelVerb &v : node(f.node).hold_wheel.verbs) {
+        if (v.id != verb)
+            continue;
+        if (v.has_when && !eval_rule(v.when, rule_arg(v.when, cur()))) {
+            logf(ctx, FGP_LOG_INFO, "focus: wheel verb '%s' no longer offered", verb.c_str());
+            return;
+        }
+        logf(ctx, FGP_LOG_DEBUG, "focus: wheel verb '%s' on '%s'", verb.c_str(),
+             node(f.node).id.c_str());
+        act(v.act, cur());
+        return;
+    }
+    logf(ctx, FGP_LOG_INFO, "focus: wheel verb '%s' unknown on '%s'", verb.c_str(),
+         node(f.node).id.c_str());
 }
 
 void Rt::guards() {
@@ -1750,6 +1981,10 @@ void Rt::tick() {
     const bool stack_changed = sync_stack(graphs(ctx));
     if (stack_changed) {
         st.ops.clear();
+        if (st.mp.active) {
+            st.mp = MenuPickSt();
+            pointer::release(ctx); /* never leave the button held */
+        }
         /* Entering the UI goes with a base-context change, which already released everything
            (and a second release would hold the left stick again). */
         if (was != Mode::Off && !context::base_changed_this_tick(ctx))
@@ -1834,6 +2069,8 @@ void Rt::tick() {
                 break;
             handle(e.action->name, e.phase);
         }
+    if (!st.stack.empty() && top().node >= 0 && !st.hm.restore && !st.mp.active)
+        run_pending_wheel_verb();
     hold_menu_tick();
     if (!st.stack.empty()) {
         /* a module's scroll request, once no click is in flight (its effect must be visible
@@ -1846,6 +2083,8 @@ void Rt::tick() {
                 !try_scroll(n, rf.request_scroll_dir, false, rf.request_scroll_clicks);
         }
     }
+    flush_ops();
+    menu_pick_tick();
     flush_ops();
     draw();
 }
@@ -1879,8 +2118,9 @@ void rt_notify(Ctx &, void *p, fgp_notify_kind kind, int32_t a, const fgp_rect *
 void rt_reset(Ctx &, void *p, ResetReason why) {
     State &st = *static_cast<State *>(p);
     st.ops.clear();
-    st.hm.held = false; /* a reset releases every button; a pending restore stays (a prompt the
-                           picked verb opened is a context change) */
+    st.hm.held = false;   /* a reset releases every button; a pending restore stays (a prompt the
+                             picked verb opened is a context change) */
+    st.mp = MenuPickSt(); /* the held button is gone: a menu pick cannot go on */
     if (why == ResetReason::RecoveryChord && !st.stack.empty())
         st.stack.back().entered = false; /* back to the entry node */
 }
@@ -2053,6 +2293,75 @@ bool hold_menu(Ctx &ctx, HoldMenuInfo *out) {
     out->screen = st->hm.screen;
     out->node = st->hm.node;
     return true;
+}
+
+bool wheel_target(Ctx &ctx, WheelTarget *out) {
+    *out = WheelTarget();
+    State *st = state(ctx);
+    if (!st || st->mode != Mode::Graph || st->stack.empty() || !st->live_ok ||
+        !st->stack.back().screen || st->mp.active || st->hm.held || st->hm.restore)
+        return false;
+    Rt rt(ctx, *st);
+    const Frame &f = rt.top();
+    if (f.node < 0)
+        return false;
+    const Node &n = rt.node(f.node);
+    const int ri = rt.res_at(rt.cur());
+    if (!n.hold_wheel.on || ri < 0)
+        return false;
+    out->wheel = n.hold_wheel.wheel;
+    out->rect = st->live.res[static_cast<size_t>(ri)].rect;
+    int32_t code = -1;
+    if (!n.hold_wheel.name_query.empty() && ctx.host.query_text &&
+        rt.target_code(rt.cur(), &code)) {
+        char buf[256];
+        if (ctx.host.query_text(ctx.host.user, n.hold_wheel.name_query.c_str(), code, buf,
+                                static_cast<int32_t>(sizeof buf)) == 1) {
+            buf[sizeof buf - 1] = 0;
+            out->name = buf;
+            const size_t nl = out->name.find('\n');
+            if (nl != std::string::npos)
+                out->name.resize(nl);
+        }
+    }
+    for (const Node::WheelVerb &v : n.hold_wheel.verbs) {
+        WheelVerbView vv;
+        vv.id = v.id;
+        vv.offered = !v.has_when || rt.eval_rule(v.when, rt.rule_arg(v.when, rt.cur()));
+        out->verbs.push_back(vv);
+    }
+    WheelSrc &w = st->wheel;
+    w = WheelSrc();
+    w.set = true;
+    w.screen = f.screen;
+    w.depth = st->stack.size();
+    w.node = f.node;
+    w.item = f.item;
+    w.identity = f.identity;
+    w.token = ++st->wheel_tokens;
+    out->token = w.token;
+    return true;
+}
+
+bool run_wheel_verb(Ctx &ctx, uint32_t token, const std::string &verb) {
+    State *st = state(ctx);
+    if (!st || !st->wheel.set || st->wheel.token != token || verb.empty())
+        return false;
+    st->wheel.pending = verb;
+    return true;
+}
+
+bool request_activate(Ctx &ctx) {
+    State *st = state(ctx);
+    if (!st || st->mode != Mode::Graph || st->stack.empty())
+        return false;
+    st->wheel.activate = true;
+    return true;
+}
+
+bool menu_pick_busy(Ctx &ctx) {
+    State *st = state(ctx);
+    return st && (st->mp.active || (st->hm.restore && !st->hm.held));
 }
 
 const char *mode(Ctx &ctx) {

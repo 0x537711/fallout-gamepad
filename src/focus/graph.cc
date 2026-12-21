@@ -154,6 +154,8 @@ const char *act_kind_name(ActKind k) {
         return "if";
     case ActKind::Focus:
         return "focus";
+    case ActKind::Menu:
+        return "menu";
     }
     return "?";
 }
@@ -464,9 +466,12 @@ bool parse_rule(const char *s, Rule *out, std::string *err) {
     }
     if (i < t.size() && t[i] == '(') {
         size_t close = t.find(')', i);
-        if (close == std::string::npos || out->condition ||
-            !parse_int(t.c_str() + i + 1, close - i - 1, &out->arg)) {
-            *err = "malformed argument, expected name(<int>)";
+        if (close != std::string::npos && !out->condition &&
+            t.compare(i, close - i + 1, "(@code)") == 0) {
+            out->arg_code = true;
+        } else if (close == std::string::npos || out->condition ||
+                   !parse_int(t.c_str() + i + 1, close - i - 1, &out->arg)) {
+            *err = "malformed argument, expected name(<int>) or name(@code)";
             return false;
         }
         out->arg_set = true;
@@ -1100,7 +1105,8 @@ bool Compiler::parse_act_string(const char *s, Activation *out) {
     static const Prefixed prefixed[] = {{"key:", ActKind::Key},
                                         {"host:", ActKind::Host},
                                         {"cmd:", ActKind::Cmd},
-                                        {"lib:", ActKind::Lib}};
+                                        {"lib:", ActKind::Lib},
+                                        {"menu:", ActKind::Menu}};
     for (const Prefixed &p : prefixed) {
         if (!starts_with(s, p.prefix))
             continue;
@@ -1122,8 +1128,8 @@ bool Compiler::parse_act_string(const char *s, Activation *out) {
     }
     error(DiagCode::BadValue,
           "unknown activation '%s' (click[:node], right_click[:node], hold_click[:node], "
-          "drag:<node>, focus:<node>, key:<k>, host:<a>, cmd:<c>, lib:<v>, open_osk, none, or an "
-          "array for a "
+          "drag:<node>, focus:<node>, key:<k>, host:<a>, cmd:<c>, lib:<v>, menu:<query>, open_osk, "
+          "none, or an array for a "
           "sequence)",
           s);
     return false;
@@ -1490,7 +1496,8 @@ void Compiler::parse_node(const cJSON *v, Node &n, int self) {
         "type",     "item_type",   "bind",      "focus_rect",     "edges",    "asym",
         "fallback", "activate",    "secondary", "tertiary",       "on_focus", "bindings",
         "glyph",    "commit",      "label",     "empty_fallback", "item_key", "inc",
-        "dec",      "value_query", "osk",       "hold_menu",      "describe", nullptr};
+        "dec",      "value_query", "osk",       "hold_menu",      "describe", "hold_wheel",
+        nullptr};
     check_keys(v, keys);
 
     std::string type;
@@ -1650,6 +1657,44 @@ void Compiler::parse_node(const cJSON *v, Node &n, int self) {
             get_string(hm, "highlight", false, &n.hold_menu.highlight);
             if (!n.focusable() || eff == NodeType::Adjuster || eff == NodeType::Info)
                 error(DiagCode::BadValue, "hold_menu needs a clickable focus stop");
+        }
+    }
+    if (const cJSON *hw = member(v, "hold_wheel", false)) {
+        Scope sh(*this, "hold_wheel");
+        if (expect_object(hw)) {
+            static const char *const wkeys[] = {"wheel", "name_query", "verbs", nullptr};
+            check_keys(hw, wkeys);
+            n.hold_wheel.on = true;
+            get_string(hw, "wheel", true, &n.hold_wheel.wheel);
+            get_string(hw, "name_query", false, &n.hold_wheel.name_query);
+            const cJSON *vs = member(hw, "verbs", true);
+            if (vs) {
+                Scope sv(*this, "verbs");
+                if (expect_object(vs)) {
+                    for (const cJSON *m = vs->child; m; m = m->next) {
+                        Scope sm(*this, m->string);
+                        if (!expect_object(m))
+                            continue;
+                        static const char *const vkeys[] = {"when", "do", nullptr};
+                        check_keys(m, vkeys);
+                        Node::WheelVerb wv;
+                        wv.id = m->string;
+                        if (const cJSON *r = member(m, "when", false)) {
+                            Scope sr(*this, "when");
+                            wv.has_when = parse_rule_value(r, &wv.when);
+                        }
+                        const cJSON *d = member(m, "do", true);
+                        if (!d)
+                            continue;
+                        Scope sd(*this, "do");
+                        if (parse_activation(d, &wv.act))
+                            n.hold_wheel.verbs.push_back(std::move(wv));
+                    }
+                }
+            }
+            if (!n.focusable() || eff == NodeType::Adjuster || eff == NodeType::Info ||
+                n.bind.kind != BindKind::Element)
+                error(DiagCode::BadValue, "hold_wheel needs a focus stop bound to an element");
         }
     }
     if (const cJSON *g = member(v, "glyph", false)) {

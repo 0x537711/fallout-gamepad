@@ -9,6 +9,13 @@
  *              `radial.open:object`: hold A (the left stick steers) or hold RB (the right stick
  *              steers), the same slots either way; the x-wheel preset opens it on tap X.
  *   shortcuts  the shortcuts wheel around the player (hold Menu), steered by `wheel.steer`.
+ *   item       the item wheel on a focus screen (hold A on an inventory item or slot,
+ *              `radial.open:item`, the left stick steers): its wedges are the focused node's
+ *              hold_wheel verbs (focus::wheel_target) placed by data/wheels/item.json; a pick
+ *              hands the verb back to the focus runtime (focus::run_wheel_verb), which runs it
+ *              on the target the wheel opened on. A node without hold_wheel opens nothing: the
+ *              hold runs its A activation instead (focus::request_activate). Centred on the
+ *              target's click rect.
  *
  * Opening, closing and the left-stick gate belong to the binding layer (bindings.cc pushes and
  * pops the radial.object / radial.shortcuts overlays). This module follows those events:
@@ -69,7 +76,7 @@
 namespace fgp {
 namespace wheel {
 
-enum class Kind { None, Object, Shortcuts };
+enum class Kind { None, Object, Shortcuts, Item };
 
 /** The eight directions, clockwise from up; slot i points at i * 45 degrees. */
 constexpr int kSlots = 8;

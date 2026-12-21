@@ -1,0 +1,15 @@
+{
+  "$schema": "../schema/wheel.schema.json",
+  "about": "Item wheel slots (hold A on an inventory item or slot, UX §4.10): which verb sits in which direction. The verbs are the focused node's hold_wheel verbs in the screen file (data/screens/<profile>/inventory.json): the engine's own click-menu verbs (Look, Use, Unload, Drop, picked in that menu with the held pointer) and its drag targets (Wear, Item 1, Item 2, Take off). A verb the node does not offer for this item is dimmed, not removed. `icon` as in object.json. Data: CC0.",
+  "wheel": "item",
+  "slots": [
+    { "dir": "up", "verb": "use", "label": "Use", "icon": "game:use", "reason": "Cannot be used" },
+    { "dir": "up_right", "verb": "take_off", "label": "Take off", "reason": "Not equipped" },
+    { "dir": "right", "verb": "unload", "label": "Unload", "icon": "game:unload", "reason": "Nothing to unload" },
+    { "dir": "down_right", "verb": "item2", "label": "Item 2", "reason": "Already there" },
+    { "dir": "down", "verb": "drop", "label": "Drop", "icon": "game:drop", "reason": "Cannot be dropped here" },
+    { "dir": "down_left", "verb": "item1", "label": "Item 1", "reason": "Already there" },
+    { "dir": "left", "verb": "look", "label": "Look", "icon": "game:look", "reason": "Nothing to look at" },
+    { "dir": "up_left", "verb": "wear", "label": "Wear", "reason": "Not armour" }
+  ]
+}

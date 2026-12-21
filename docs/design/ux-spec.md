@@ -420,6 +420,7 @@ These hold on every screen unless its section in §4 says otherwise.
 | `world.look` | the active world context | LT is held: the right stick pans; everything else is inherited |
 | `world.select` | the active world context | LB is held (browse): the right stick chooses a thing; face buttons and RB are ignored except B |
 | `radial.object`, `radial.shortcuts` | `global` | A wheel is open (the action wheel from hold A or hold RB; the shortcuts wheel from hold Menu) |
+| `radial.item` | `ui` | The inventory's item wheel is open (hold A, §4.10); everything but the left stick, A and B is blocked, and the focus screen stays live underneath |
 | `ui` | `global` | Base of every focus screen (§2.6) |
 | One per screen in §4 (`mainmenu`, `charselect`, `editor`, `perk`, `options`, `prefs`, `saveload`, `dialog`, `review`, `barter`, `inventory`, `loot`, `counter`, `itempicker`, `skilldex`, `calledshot`, `pipboy`, `automap`, `worldmap`, `townmap`, `elevator`, `dbox`, `osk`) | `ui` | That screen is on top |
 | `movie`, `slides`, `death`, `credits` | `global` | Non-interactive sequences (§4.21) |
@@ -932,23 +933,17 @@ Regions in LB/RB order: Items → Slots → Done.
 | Item 2 slot | edge | Item 1 | Done |
 | Done | edge | Item 2 | edge |
 
-**Verbs replace drag and drop.** A does the labelled primary action. X opens the full verb menu, a small wrapping list beside the item.
+**Verbs replace drag and drop.** Every verb is done through the engine's own UI, exactly as the mouse does it: its click menu (press and hold on the item with the arrow cursor) or a drag onto its slots.
 
-| Focus | A (primary) | X menu |
-|---|---|---|
-| Weapon or tool in the list | Equip in the active hand (the old item returns to the list) | Equip in Item 1, Equip in Item 2, Unload, Use, Drop, Examine |
-| Armour in the list | Wear | Drop, Examine |
-| Ammunition | Load into <weapon> when a compatible weapon is equipped; else opens the menu | Load into Item 1 / Item 2, Drop, Examine |
-| Drug, food, book, other usable | Opens the menu with Use highlighted (never used with one press) | Use, Drop, Examine |
-| Explosive | Opens the menu | Use (opens the timer, §4.13), Drop, Examine |
-| Bag or backpack | Open (its contents replace the list; B returns) | Put item in…, Drop, Examine |
-| Anything else | Examine | Drop, Examine |
-| An equipment slot with an item | Unequip to the list | Move to other hand, Unload, Use, Drop, Examine |
-| An empty slot | Nothing; no A badge | — |
+| Focus | Tap A | Hold A: item wheel | X | Y |
+|---|---|---|---|---|
+| Armour in the list | Wear (the drag onto the Armor slot) | Look, Drop; Wear; Item 1, Item 2 | Wear | Item 2 |
+| Anything else in the list | Examine (the description appears in the original info panel) | Look, Use, Unload, Drop as the engine's menu offers them for the item; Item 1, Item 2 | Item 1 (equip, load the weapon held there, put into the bag held there) | Item 2 |
+| An equipment slot with an item | Examine | Look, Use, Unload, Drop as the engine's menu offers them; Take off | Take off (onto the list) | Examine |
 
-- Verbs that do not apply are left out, not dimmed, so the menu is short. Drop on a stack opens the quantity prompt.
-- **Bindings:** Y examines (the description appears in the original info panel). RS scrolls; LT/RT page. B closes the verb menu if open, leaves a bag if inside one, otherwise is Done.
-- **Glyphs:** A beside the focused row, with X and Y beside it when the row has them; B on Done; RS on the scroll arrows.
+- **Item wheel** (hold A past `hold.action_wheel_ms`; `data/wheels/item.json`): up Use, right Unload, down Drop, left Look, up-left Wear, down-left Item 1, down-right Item 2, up-right Take off. The left stick steers; letting go of A over a wedge picks, a centred release closes with nothing done (`wheel.action_stay_open`), B closes. Verbs the item does not have are dimmed, not removed. Look / Use / Unload / Drop are exactly the engine's click menu for that item (`inventoryWindowOpenContextMenu`: query `inv.menu.<verb>`) and are picked in that menu with the held pointer, so Drop on a stack gets the engine's quantity prompt. Wear / Item 1 / Item 2 / Take off are the drags X and Y make.
+- **Bindings:** RS scrolls; LT/RT page. B closes the wheel if open, leaves a bag if inside one, otherwise is Done.
+- **Glyphs:** A beside the focused row, with X and Y beside it when the row has them; B on Done; RS on the scroll arrows. The wheel draws its own glyphs.
 - **Edge cases:** opening the inventory in combat costs AP by the original rules; the screen title area shows the cost paid. Tier 2: the description follows focus after a 500 ms dwell, as BG3's tooltip does (a setting).
 
 ### 4.11 Item picker ("Use item on…")

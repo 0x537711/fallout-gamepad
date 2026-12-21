@@ -15,6 +15,7 @@
     { "id": "world.select", "overlay": true, "pushed_by": ["select.browse"], "doc": "LB held (browse): the right stick chooses a thing by direction; face buttons ignored except B" },
     { "id": "radial.object", "parent": "global", "overlay": true, "pushed_by": ["radial.open:object"], "doc": "Action wheel open (hold A or hold RB, UX §2.4)" },
     { "id": "radial.shortcuts", "parent": "global", "overlay": true, "pushed_by": ["radial.open:shortcuts"], "doc": "Shortcuts wheel open (hold Menu, UX §2.5)" },
+    { "id": "radial.item", "parent": "ui", "overlay": true, "pushed_by": ["radial.open:item"], "doc": "Item wheel open on a focus screen (hold A on an inventory item, UX §4.10): sits on ui so the focus screen stays live underneath; its bindings block the rest" },
 
     { "id": "ui", "parent": "global", "doc": "Base of every focus screen (UX §2.6)", "requires": ["nav.activate", "nav.back"] },
     { "id": "mainmenu", "parent": "ui", "doc": "UX §4.1" },
