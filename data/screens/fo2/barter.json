@@ -1,5 +1,5 @@
 {
-  "$comment": "Barter, UX §4.8. Matched on the barter game mode and the modal background window (320,70 640x480), but not while the quantity prompt is open: the engine keeps the barter mode under it (ScopedGameMode adds counter), its window is modal too, and barter sorts before quantity, so without !counter barter would claim the prompt's window. The four item lists are region_lists over the occupied rows (inv.rows.*, so an empty table or inventory has no focus stop and the chain reads Your inventory, Offer, Talk, Their inventory as in the spec); the slot buttons are ignored for that reason. A moves an item by dragging it onto the other side (the engine's own drag and drop; drop zones are virtual nodes placed from the Offer button): inventory to its own table, table back to its inventory. Stacks open the quantity prompt at 1. Offer and Talk are the dialogue window's red buttons (code_up m and t). Menu is Offer (commit), B is Talk. Trading is never completed by the walk script.",
+  "$comment": "Barter, UX §4.8. Matched on the barter game mode and the modal background window (320,70 640x480), but not while the quantity prompt is open: the engine keeps the barter mode under it (ScopedGameMode adds counter), its window is modal too, and barter sorts before quantity, so without !counter barter would claim the prompt's window. The four item lists are region_lists over the occupied rows (inv.rows.*, so an empty table or inventory has no focus stop and the chain reads Your inventory, Offer, Talk, Their inventory as in the spec); the slot buttons are ignored for that reason. A moves an item by dragging it onto the other side (the engine's own drag and drop; drop zones are virtual nodes placed from the Offer button): inventory to its own table, table back to its inventory. Stacks open the quantity prompt at 1. Offer and Talk are the dialogue window's red buttons (code_up m and t). Menu is Offer (commit), B is Talk. Trading is never completed by the walk script. Badge words (activation labels, drawn beside the focused node's badges): A Offer on your inventory, Take back on your table, Ask for on theirs, Put back on their table; Offer (Menu) and Talk (B) name their buttons and the shortcut each wears.",
   "screen": "barter",
   "context": "barter",
   "match": {
@@ -45,7 +45,10 @@
         "left": "edge",
         "right": "your_offer@nearest"
       },
-      "activate": "drag:your_offer_drop",
+      "activate": {
+        "do": "drag:your_offer_drop",
+        "label": "Offer"
+      },
       "glyph": {
         "anchor": "left_outer",
         "focus": "nav.activate"
@@ -106,7 +109,10 @@
         "left": "your_inv@memory",
         "right": "their_offer@nearest"
       },
-      "activate": "drag:your_inv_drop",
+      "activate": {
+        "do": "drag:your_inv_drop",
+        "label": "Take back"
+      },
       "glyph": {
         "anchor": "left_outer",
         "focus": "nav.activate"
@@ -164,7 +170,10 @@
         "left": "your_offer@nearest",
         "right": "their_inv@memory"
       },
-      "activate": "drag:their_inv_drop",
+      "activate": {
+        "do": "drag:their_inv_drop",
+        "label": "Put back"
+      },
       "glyph": {
         "anchor": "left_outer",
         "focus": "nav.activate"
@@ -222,7 +231,10 @@
         "left": "their_offer@nearest",
         "right": "edge"
       },
-      "activate": "drag:their_offer_drop",
+      "activate": {
+        "do": "drag:their_offer_drop",
+        "label": "Ask for"
+      },
       "glyph": {
         "anchor": "left_outer",
         "focus": "nav.activate"
@@ -285,7 +297,11 @@
       },
       "asym": [
         "left"
-      ]
+      ],
+      "activate": {
+        "do": "click",
+        "label": "Offer"
+      }
     },
     "talk": {
       "type": "button",
@@ -316,7 +332,11 @@
       },
       "asym": [
         "right"
-      ]
+      ],
+      "activate": {
+        "do": "click",
+        "label": "Talk"
+      }
     },
     "your_inv_drop": {
       "bind": {

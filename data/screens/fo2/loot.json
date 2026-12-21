@@ -1,5 +1,5 @@
 {
-  "$comment": "Loot and steal, UX §4.9. One graph for both: steal is the same window and engine loop minus the Take All button (the node is then absent: Done's left edge bumps, and X does nothing). Matched on the loot game mode and the modal inventory window (371,122 537x376 in 1280x720 logical), but not while the quantity prompt is open (!counter: the loot mode stays set under the prompt and its modal window would otherwise be claimed by loot, which sorts before quantity). The two lists are region_lists whose row counts come from the engine (inv.rows.yours / inv.rows.theirs) so focus never stops on an empty slot; the slot buttons (code_enter 1000.. and 2000..) are ignored for that reason. Moving an item is a drag in the engine (press on the slot, release over the other pane), so A is drag:<drop zone>; the drop zones are virtual nodes placed from the Done button. A stack opens the engine's quantity prompt; the engine starts it at all of the stack when the pad dragged it and this is looting (stealing starts at 1). X is Take All, B is Done. Prev/Next container arrows (stacked corpses) are KEY_PAGE_UP/DOWN buttons that only exist then; they were not in the snapshot, so they are bound but unverified live.",
+  "$comment": "Loot and steal, UX §4.9. One graph for both: steal is the same window and engine loop minus the Take All button (the node is then absent: Done's left edge bumps, and X does nothing). Matched on the loot game mode and the modal inventory window (371,122 537x376 in 1280x720 logical), but not while the quantity prompt is open (!counter: the loot mode stays set under the prompt and its modal window would otherwise be claimed by loot, which sorts before quantity). The two lists are region_lists whose row counts come from the engine (inv.rows.yours / inv.rows.theirs) so focus never stops on an empty slot; the slot buttons (code_enter 1000.. and 2000..) are ignored for that reason. Moving an item is a drag in the engine (press on the slot, release over the other pane), so A is drag:<drop zone>; the drop zones are virtual nodes placed from the Done button. A stack opens the engine's quantity prompt; the engine starts it at all of the stack when the pad dragged it and this is looting (stealing starts at 1). X is Take All, B is Done. Prev/Next container arrows (stacked corpses) are KEY_PAGE_UP/DOWN buttons that only exist then; they were not in the snapshot, so they are bound but unverified live. Badge words (activation labels, drawn beside the focused node's badges): A Take on their items, A Put on yours (it is a plant when stealing); the buttons' A and the shortcut they wear say the same word (Take All with X, Done with B, Previous / Next with LB / RB).",
   "screen": "loot",
   "context": "loot",
   "match": {
@@ -42,7 +42,10 @@
         "left": "edge",
         "right": "yours_b@nearest"
       },
-      "activate": "drag:theirs_drop",
+      "activate": {
+        "do": "drag:theirs_drop",
+        "label": "Put"
+      },
       "glyph": {
         "anchor": "left_outer",
         "focus": "nav.activate"
@@ -80,7 +83,10 @@
         "left": "yours@nearest",
         "right": "theirs@nearest"
       },
-      "activate": "drag:theirs_drop",
+      "activate": {
+        "do": "drag:theirs_drop",
+        "label": "Put"
+      },
       "glyph": {
         "anchor": "left_outer",
         "focus": "nav.activate"
@@ -119,7 +125,10 @@
         "left": "theirs@nearest",
         "right": "edge"
       },
-      "activate": "drag:yours_drop",
+      "activate": {
+        "do": "drag:yours_drop",
+        "label": "Take"
+      },
       "glyph": {
         "anchor": "left_outer",
         "focus": "nav.activate"
@@ -179,7 +188,10 @@
         "left": "yours@nearest",
         "right": "theirs_b@nearest"
       },
-      "activate": "drag:yours_drop",
+      "activate": {
+        "do": "drag:yours_drop",
+        "label": "Take"
+      },
       "glyph": {
         "anchor": "left_outer",
         "focus": "nav.activate"
@@ -233,7 +245,11 @@
       "asym": [
         "up"
       ],
-      "secondary": "click:take_all"
+      "secondary": "click:take_all",
+      "activate": {
+        "do": "click",
+        "label": "Previous"
+      }
     },
     "next": {
       "type": "button",
@@ -257,7 +273,11 @@
       "asym": [
         "up"
       ],
-      "secondary": "click:take_all"
+      "secondary": "click:take_all",
+      "activate": {
+        "do": "click",
+        "label": "Next"
+      }
     },
     "take_all": {
       "type": "button",
@@ -281,8 +301,14 @@
         "left": "next",
         "right": "done"
       },
-      "activate": "click",
-      "secondary": "click",
+      "activate": {
+        "do": "click",
+        "label": "Take All"
+      },
+      "secondary": {
+        "do": "click",
+        "label": "Take All"
+      },
       "glyph": {
         "anchor": "on_button",
         "always": "nav.secondary"
@@ -317,7 +343,11 @@
       "asym": [
         "up"
       ],
-      "secondary": "click:take_all"
+      "secondary": "click:take_all",
+      "activate": {
+        "do": "click",
+        "label": "Done"
+      }
     },
     "yours_drop": {
       "bind": {

@@ -57,6 +57,17 @@ wait_until conditions=barter 15s
 wait 2s
 step
 snapshot ui barter
+# Badge words (fo2 barter.json activation labels, inherited by extends)
+expect focus=their_inv
+wait 300ms
+expect modules.hud.focus_labels="a Ask for"
+focus offer
+step
+wait 300ms
+expect modules.hud.focus_labels="a Offer, menu Offer"
+dump barter-words-offer
+focus their_inv
+step
 walk_graph report=barter-walk.json frames=on activate=none
 # One of their items on their offer table (the second row is a single item; the first a stack that would
 # open the quantity prompt), walk again with a populated table, then B (Talk) returns it. Offer is never pressed.

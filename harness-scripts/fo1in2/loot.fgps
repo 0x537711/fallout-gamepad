@@ -36,5 +36,15 @@ wait 2s
 step
 snapshot ui loot
 expect focus=theirs
+# Badge words (fo2 loot.json activation labels, inherited by extends)
+wait 300ms
+expect modules.hud.focus_labels="a Take"
+focus yours_b
+step
+wait 300ms
+expect modules.hud.focus_labels="a Put"
+dump loot-words-yours-b
+focus theirs
+step
 walk_graph report=loot-walk.json frames=on activate=none
 exit

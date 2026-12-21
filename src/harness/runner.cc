@@ -39,6 +39,8 @@ namespace {
 constexpr uint64_t kDefaultTimeoutUs = 240ull * 1000000; /* below fo-dev-run's 300 s default */
 constexpr uint64_t kWatchdogUs = 10ull * 1000000;        /* slack for input and host actions */
 constexpr int kDefaultStepPolls = 2;
+/* dump: how long the next command waits for the frame that carries the dump's PNG */
+constexpr uint64_t kDumpFrameWaitUs = 2ull * 1000000;
 constexpr size_t kMaxShownValue = 200;
 
 /* Predicate aliases: short names for state-JSON paths. Modules that own these sections fill
@@ -144,6 +146,7 @@ struct Runner {
     const char *status = "idle";
     int dump_seq = 0;
     bool warned_no_dir = false;
+    uint32_t dump_frame = 0; /* sdl2 overlay frame count when the dump's PNG was asked for */
 };
 
 Runner *state(Ctx &ctx);
@@ -730,7 +733,21 @@ Res exec_input(Ctx &ctx, Runner &r, const Command &c) {
     return Res::Done;
 }
 
+/* The host fills a capture_frame request at its next presented frame (the sdl2 overlay hook),
+   not now. Until then the dump holds the script: otherwise the next command (a key that closes
+   the screen, say) may act first, and the PNG shows a later screen than the dump's JSON. Hosts
+   without the overlay hook (no frame ever counted) are not waited for. */
 Res exec_dump(Ctx &ctx, Runner &r, const Command &c) {
+    if (r.iter > 0) {
+        if (ctx.sdl2_render.frames != r.dump_frame)
+            return Res::Done;
+        if (ctx.now_us - r.cmd_start_us < kDumpFrameWaitUs) {
+            r.last_why = "waiting for a presented frame (the dump's PNG)";
+            return Res::Block;
+        }
+        warn(ctx, r, &c, "no frame presented for the PNG yet: it may show a later screen");
+        return Res::Done;
+    }
     const std::string name = c.name.empty() ? fmt("dump-%02d", ++r.dump_seq) : c.name;
     if (!have_dump_dir(ctx, r, &c))
         return Res::Done;
@@ -754,9 +771,14 @@ Res exec_dump(Ctx &ctx, Runner &r, const Command &c) {
     }
     if (ctx.host.capture_frame) {
         const std::string png = name + ".png";
-        if (ctx.host.capture_frame(ctx.host.user, out_path(ctx, png).c_str(), 1))
+        if (ctx.host.capture_frame(ctx.host.user, out_path(ctx, png).c_str(), 1)) {
             r.files.push_back(png);
-        else
+            if (ctx.sdl2_render.frames > 0) {
+                r.iter = 1;
+                r.dump_frame = ctx.sdl2_render.frames;
+                return Res::Block;
+            }
+        } else
             warn(ctx, r, &c, "capture_frame refused " + png);
     } else {
         warn(ctx, r, &c, "host has no capture_frame: no PNG");

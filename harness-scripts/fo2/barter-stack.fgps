@@ -9,7 +9,8 @@
 #   their table back with All (Y, Done); your table back cancelled (B): nothing moves.
 # Fixture save fo2/klamath-barter (harness-scripts/saves.md), slot 1:
 #   fo-dev-run -g fallout2 -L fo2/klamath-barter -l 1 -x <this> -o <dir>
-# Talk (B on the barter screen) closes it at the end; Offer is never pressed, so nothing is traded.
+# In the first prompt focus walks All, Done, Cancel, Done and back to the value, checking that
+# the prompt stays in front with the frame on it. Talk (B on the barter screen) closes it at the end; Offer is never pressed, so nothing is traded.
 profile fo2
 timeout 280s
 wait_until screen=mainmenu 90s
@@ -71,6 +72,33 @@ step
 dump stack-theirs-prompt
 snapshot ui stack-theirs-prompt
 expect screen=counter modules.focus.screen=quantity focus=value focus.value=1
+# All -> Done -> Cancel -> Done -> value without pressing anything: the prompt stays the front
+# window (focus.window.z=0) and each focus frame lies on it (focus_inside). The PNGs show the
+# prompt with the frame on each button (dump waits for the presented frame; before it did, a
+# dump followed at once by a key could show the screen after that key, which once looked like
+# Done hiding the prompt).
+press dpad_down
+step
+expect focus=all modules.focus.window.z=0 modules.focus.window.focus_inside=true
+expect modules.hud.focus_labels="a All, x One, y All"
+dump stack-prompt-all
+press dpad_down
+step
+expect focus=done screen=counter modules.focus.window.z=0 modules.focus.window.focus_inside=true
+expect modules.hud.focus_labels="a Done, x One"
+dump stack-prompt-done
+press dpad_down
+step
+expect focus=cancel screen=counter modules.focus.window.z=0 modules.focus.window.focus_inside=true
+expect modules.hud.focus_labels="a Cancel, b Cancel"
+dump stack-prompt-cancel
+press dpad_up
+step
+expect focus=done screen=counter modules.focus.window.z=0 modules.focus.window.focus_inside=true
+dump stack-prompt-done-again
+press dpad_up
+step
+expect focus=value focus.value=1 screen=counter modules.focus.window.z=0
 press dpad_right
 wait_until focus.value=2 3s
 press a
@@ -83,6 +111,8 @@ expect modules.focus.screen=barter engine.barter.their_offer.79=2 engine.barter.
 focus your_inv
 step
 expect focus=your_inv
+wait 300ms
+expect modules.hud.focus_labels="a Offer"
 press a
 wait_until conditions=counter 10s
 step
@@ -102,6 +132,8 @@ expect modules.focus.screen=barter engine.barter.your_offer.40=3 engine.inv.list
 focus their_offer
 step
 expect focus=their_offer
+wait 300ms
+expect modules.hud.focus_labels="a Put back"
 press a
 wait_until conditions=counter 10s
 step
@@ -117,6 +149,9 @@ expect modules.focus.screen=barter engine.barter.theirs.79=3
 focus your_offer
 step
 expect focus=your_offer
+wait 300ms
+expect modules.hud.focus_labels="a Take back"
+dump stack-words-your-offer
 press a
 wait_until conditions=counter 10s
 step

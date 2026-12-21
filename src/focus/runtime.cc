@@ -2146,6 +2146,28 @@ void rt_dump(Ctx &ctx, void *p, cJSON *obj) {
         cJSON_AddItemToObject(obj, "rect", rect_json(fi.rect));
         cJSON_AddItemToObject(obj, "focus_rect", rect_json(fi.focus));
     }
+    /* The focused screen's engine window as last enumerated: z 0 is the top-most window, so a
+       script can check that the screen it is focused on is the one in front and that the frame
+       lies on it (focus_inside). */
+    if (st.mode == Mode::Graph && !st.stack.empty()) {
+        const std::vector<UiWindow> &wins = st.live.ui.windows;
+        for (size_t i = 0; i < wins.size(); ++i) {
+            if (wins[i].win.window_id != st.stack.back().window_id)
+                continue;
+            const fgp_rect &wr = wins[i].win.rect;
+            cJSON *w = cJSON_AddObjectToObject(obj, "window");
+            cJSON_AddNumberToObject(w, "id", wins[i].win.window_id);
+            cJSON_AddItemToObject(w, "rect", rect_json(wr));
+            cJSON_AddNumberToObject(w, "z", static_cast<double>(i));
+            cJSON_AddBoolToObject(w, "hidden", wins[i].hidden());
+            if (has)
+                cJSON_AddBoolToObject(w, "focus_inside",
+                                      fi.focus.x >= wr.x && fi.focus.y >= wr.y &&
+                                          fi.focus.x + fi.focus.w <= wr.x + wr.w &&
+                                          fi.focus.y + fi.focus.h <= wr.y + wr.h);
+            break;
+        }
+    }
     cJSON *stack = cJSON_AddArrayToObject(obj, "stack");
     for (const Frame &f : st.stack) {
         cJSON *o = cJSON_CreateObject();

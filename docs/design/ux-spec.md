@@ -896,7 +896,7 @@ Regions in LB/RB order: Your inventory → Your offer → Their offer → Their 
 An empty offer table is replaced in the ←/→ chain by the button under it. With nothing on the table the row reads: Your inventory ↔ Offer ↔ Talk ↔ Their inventory, so both buttons are one press away. Offer's or Talk's ↑ is then the inventory on that side. An empty inventory is skipped the same way.
 
 - **Bindings:** A on an inventory item moves it to that side's offer; a stack opens the quantity prompt starting at 1. A on an offered item returns it. X is the item menu (Move all, Move some…, Examine). Y examines. **Menu is Offer.** **B is Talk**, back to the conversation; the original returns the tabled items.
-- **Glyphs:** Menu on Offer, B on Talk, A beside the focused item, RS on each scroll arrow pair.
+- **Glyphs:** Menu on Offer, B on Talk, A beside the focused item, RS on each scroll arrow pair. With words (2026-12-21, as the inventory): the focused item shows "A Offer" in your inventory, "A Take back" on your table, "A Ask for" in theirs, "A Put back" on their table; focused Offer shows "A Offer, Menu Offer", Talk "A Talk, B Talk".
 - **Edge cases:** the trader's answer appears in the reply area as in the original. A refused offer leaves everything in place and focus where it was. Party-member trading uses the same graph.
 
 ### 4.9 Loot and steal
@@ -915,7 +915,7 @@ Regions in LB/RB order: Your items → Their items → Buttons.
 | Done | same | Take All | edge |
 
 - **Bindings:** A moves the focused item to the other side; a stack opens the quantity prompt **starting at the full amount**, so A, A takes it all. **X is Take All.** Y examines. LT/RT are Previous / Next container when the original shows those arrows; otherwise they page the list. B is Done.
-- **Glyphs:** X on Take All, B on Done, LT/RT on the container arrows, A beside the focused item.
+- **Glyphs:** X on Take All, B on Done, LT/RT on the container arrows, A beside the focused item. With words (2026-12-21, as the inventory): "A Take" on their items, "A Put" on yours; focused Take All shows "A Take All, X Take All", Done "A Done, B Done", the arrows "A Previous" / "A Next" with their trigger.
 - **Steal:** the same graph without Take All. The quantity prompt starts at 1, since each item is a separate risk. If the player is caught the screen closes itself; held and repeated presses are suppressed so a mashed A does nothing in the world.
 - **Edge cases:** over the weight limit gives the original message and focus stays put. After the last item is taken, focus moves to Done.
 

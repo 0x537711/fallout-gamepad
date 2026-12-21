@@ -55,6 +55,24 @@ wait 2s
 step
 snapshot ui barter
 dump barter-open
+# Badge words (barter.json activation labels).
+focus their_inv
+step
+wait 300ms
+expect modules.hud.focus_labels="a Ask for"
+dump barter-words-their-inv
+focus offer
+step
+wait 300ms
+expect modules.hud.focus_labels="a Offer, menu Offer"
+dump barter-words-offer
+focus talk
+step
+wait 300ms
+expect modules.hud.focus_labels="a Talk, b Talk"
+dump barter-words-talk
+focus their_inv
+step
 walk_graph report=barter-walk.json frames=on activate=none
 # Put one of their items on their offer table (A is the engine's drag; the second row is a single
 # item, the first a stack of Flares that would open the quantity prompt: barter-stack.fgps covers

@@ -18,5 +18,22 @@ wait 1s
 step
 snapshot ui loot
 expect focus=theirs
+# Badge words (loot.json activation labels): the focused item and each button say what A and
+# the shortcut the button wears do.
+wait 300ms
+expect modules.hud.focus_labels="a Take"
+dump loot-words-theirs
+focus take_all
+step
+wait 300ms
+expect modules.hud.focus_labels="a Take All, x Take All"
+dump loot-words-take-all
+focus done
+step
+wait 300ms
+expect modules.hud.focus_labels="a Done, b Done"
+dump loot-words-done
+focus theirs
+step
 walk_graph report=loot-walk.json frames=on activate=none
 exit

@@ -31,7 +31,10 @@
  * the item wheel, with the hold arc) are drawn instead as a small legend, one "[glyph] word" per
  * row, outside the node on its right (its left when the screen edge is closer), so it covers no
  * neighbouring list row. Words use the overlay's own font (overlay/ttf.h) at
- * overlay.badge_label_px, sharp at the window's resolution. Always badges stay where they are.
+ * overlay.badge_label_px, sharp at the window's resolution. The shortcut the focused button
+ * itself wears (B on Done, Menu on Offer, X on Take All) joins its legend with its own word, or
+ * the button's when it has none (it does what the button does; a wordless A takes the shortcut's
+ * word); other nodes' always badges stay where they are.
  * State JSON focus_labels: "a Wear, x Wear, y Item 2, a(hold) Actions".
  *
  * A badge whose action comes from a

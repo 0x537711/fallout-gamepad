@@ -197,7 +197,9 @@ centre inside the rect.
     2026-12-21; the hint bar it once fed went on 2026-12-19). Inside an `if`, label the
     branches: the word follows the branch the rule picks for the focused item. When any of the
     focused node's badges has a word, they are all drawn as a small legend beside the node
-    instead of at the glyph anchor (overlay/hud.h). `hold_wheel.label` names the held A.
+    instead of at the glyph anchor (overlay/hud.h). `hold_wheel.label` names the held A. A
+    focused button's own always badge joins the legend with the button's word (Done: "A Done,
+    B Done"), so labelling a button's `activate` names its shortcut too.
 - Mark exactly one node `"commit": true` when the screen has a Done/Accept that Menu should press.
 - `hold_wheel` opens the library's item wheel on the node when A is held (the context binds A as
   `{"tap": "nav.activate", "wheel": "radial.open:item", "aim": "left"}`): `wheel` names the

@@ -46,6 +46,9 @@
  *   key NAME [down|up]        engine logical key via host->inject_key (default: down then up)
  *   host ACTION               FGP_CMD_HOST_ACTION at the next safe point
  *   dump [NAME]               NAME.state.json, NAME.host.json and NAME.png into the dump dir
+ *                             (the PNG is the next frame the host presents: the script waits
+ *                             for it, up to 2 s, so the next command cannot change the screen
+ *                             first)
  *   snapshot ui NAME          fgp_debug_dump_screen -> NAME.snapshot.json
  *   snapshot scene NAME       fgp_debug_dump_scene -> NAME.scene.json
  *   step [N]                  block until input is drained and the screen is stable for N polls

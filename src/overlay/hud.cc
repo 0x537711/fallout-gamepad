@@ -587,14 +587,6 @@ void paint_badges(Ctx &ctx, State &s, Painter &p, const focus::LiveView &lv,
             badge_at(b, "arrow_right", focus::Anchor::RightOuter, r.rect, -g.dx, g.dy, tint, false);
             continue;
         }
-        int always_right = -1;
-        std::string always_gl;
-        if (!g.always.empty()) {
-            always_gl = badge_glyph(ctx, scr, g.always);
-            if (!always_gl.empty())
-                always_right = badge_at(b, always_gl, g.anchor, r.rect, g.dx, g.dy, s.st.badge,
-                                        hold_slot(ctx, g.always));
-        }
         /* focused, a button that only wears its shortcut still shows A beside it (owner rule:
            A next to the focused button) */
         const std::string focus_action = focus::focus_badge_action(n);
@@ -626,11 +618,30 @@ void paint_badges(Ctx &ctx, State &s, Painter &p, const focus::LiveView &lv,
                 add("nav.tertiary", focus::badge_label(ctx, "nav.tertiary"), false);
             if (n.hold_wheel.on)
                 add("radial.open:" + n.hold_wheel.wheel, focus::badge_label(ctx, "hold"), true);
+            /* the shortcut the button wears (B on Done, Menu on Offer, X on Take All) joins the
+               legend instead of sitting on the button: its own word when it is one of the
+               node's activations, else the button's (it does what the button does) */
+            if (!g.always.empty() && g.always != focus_action) {
+                std::string w = focus::badge_label(ctx, g.always);
+                if (w.empty())
+                    w = focus::badge_label(ctx, focus_action);
+                else if (!rows.empty() && rows.front().label.empty())
+                    rows.front().label = w; /* A presses the button that shortcut stands for */
+                add(g.always, w, hold_slot(ctx, g.always));
+            }
             if (any) {
                 legend_rect = r.rect;
                 legend = std::move(rows);
                 continue;
             }
+        }
+        int always_right = -1;
+        std::string always_gl;
+        if (!g.always.empty()) {
+            always_gl = badge_glyph(ctx, scr, g.always);
+            if (!always_gl.empty())
+                always_right = badge_at(b, always_gl, g.anchor, r.rect, g.dx, g.dy, s.st.badge,
+                                        hold_slot(ctx, g.always));
         }
         if (focused && !focus_action.empty()) {
             const std::string gl = badge_glyph(ctx, scr, focus_action);
