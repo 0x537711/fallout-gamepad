@@ -1,0 +1,132 @@
+# fgps v1
+# Barter with stacks (UX 4.8 + 4.13), Fallout 2: A on a stacked row drags it, the engine opens the
+# quantity prompt over the barter window, and the pad focus must be on that prompt (regression: the
+# barter graph used to claim the prompt's window, so the focus badge sat below the barter window and
+# the prompt could not be used). Moves both ways through the prompt and checks the counts in the
+# host JSON (engine.barter: the two tables and the barterer's inventory; engine.inv.list: yours):
+#   their Flares (pid 79) x3, row 0: 2 onto their table (A, right, Done);
+#   your Stimpaks (pid 40) x5, row 0: 3 onto your table (A, right x2, Done);
+#   their table back with All (Y, Done); your table back cancelled (B): nothing moves.
+# Fixture save fo2/klamath-barter (harness-scripts/saves.md), slot 1:
+#   fo-dev-run -g fallout2 -L fo2/klamath-barter -l 1 -x <this> -o <dir>
+# Talk (B on the barter screen) closes it at the end; Offer is never pressed, so nothing is traded.
+profile fo2
+timeout 280s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+press dpad_up
+wait 5 polls
+move_to 23291 run
+wait_until host.player_moving=true 3s
+wait_until host.player_moving=false 40s
+wait 1s
+press b
+wait_until modules.world_focus.name=Door 5s
+press a
+wait 4s
+move_to 22678 walk
+wait_until host.player_moving=true 5s
+wait_until host.player_moving=false 40s
+wait_until modules.world_focus.name=Maida 5s
+press a
+wait_until conditions=dialog 60s
+wait 4s
+press dpad_down 2
+wait 3 polls
+press a
+wait 4s
+press dpad_up 2
+wait 3 polls
+press a
+wait_until conditions=barter 15s
+wait 2s
+step
+dump stack-open
+expect engine.inv.list.40=5 engine.barter.theirs.79=3
+# Theirs -> their table: 2 of 3 Flares.
+focus their_inv
+step
+expect focus=their_inv
+press a
+wait_until conditions=counter 10s
+step
+dump stack-theirs-prompt
+snapshot ui stack-theirs-prompt
+expect screen=counter modules.focus.screen=quantity focus=value focus.value=1
+press dpad_right
+wait_until focus.value=2 3s
+press a
+wait_until conditions=!counter 10s
+wait 1s
+step
+dump stack-theirs-moved
+expect modules.focus.screen=barter engine.barter.their_offer.79=2 engine.barter.theirs.79=1
+# Yours -> your table: 3 of 5 Stimpaks.
+focus your_inv
+step
+expect focus=your_inv
+press a
+wait_until conditions=counter 10s
+step
+dump stack-yours-prompt
+expect modules.focus.screen=quantity focus=value focus.value=1
+press dpad_right
+wait_until focus.value=2 3s
+press dpad_right
+wait_until focus.value=3 3s
+press a
+wait_until conditions=!counter 10s
+wait 1s
+step
+dump stack-yours-moved
+expect modules.focus.screen=barter engine.barter.your_offer.40=3 engine.inv.list.40=2
+# Their table -> theirs with All (Y): both Flares go back.
+focus their_offer
+step
+expect focus=their_offer
+press a
+wait_until conditions=counter 10s
+step
+expect modules.focus.screen=quantity focus=value focus.value=1
+press y
+wait_until focus.value=2 3s
+press a
+wait_until conditions=!counter 10s
+wait 1s
+step
+expect modules.focus.screen=barter engine.barter.theirs.79=3
+# Your table -> yours, cancelled with B: the 3 Stimpaks stay on the table.
+focus your_offer
+step
+expect focus=your_offer
+press a
+wait_until conditions=counter 10s
+step
+expect modules.focus.screen=quantity focus=value focus.value=1
+press b
+wait_until conditions=!counter 10s
+wait 1s
+step
+dump stack-cancelled
+expect modules.focus.screen=barter engine.barter.your_offer.40=3 engine.inv.list.40=2
+press b
+wait_until conditions=!barter 15s
+exit

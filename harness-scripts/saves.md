@@ -89,6 +89,16 @@ the game dir (`-g fallout2-a01`) whose sfall config starts on `kladwtwn.map`, wi
 `~/Games/fo-ce-dev/saves/fo2/klamath-downtown`. A private game dir also keeps parallel runs from
 colliding on `data/savegame/SLOT01`.
 
+## `fo2/klamath-barter` (barter stacks)
+
+`fo2/klamath-downtown` plus 5 Stimpaks (pid 40), the player's only item: the fixture of
+`fo2/barter-stack.fgps` (load from slot 1), which needs a stack on the player's side as well as
+Maida's (her Flares, pid 79, x3, are her first row). Made with a one-off patch in the engine build
+(not committed): under `FGP_DEV_GIVE="40:5"`, `gamepadAdapterSafePoint` once creates the items
+(`objectCreateWithProtoId` + `itemAdd` on `gDude`) when the player is on a map. The run loaded
+`fo2/klamath-downtown` into slot 1, quick saved (F6) into slot 2 (arrow down in the picker,
+description "bart"), and `SLOT02` was moved to `~/Games/fo-ce-dev/saves/fo2/klamath-barter`.
+
 ## `fo2/u01-klamath`, `fo1in2/u01-casino` (U01)
 
 Fixtures of `{fo2,fo1in2}/u01-use-on.fgps` (load with `-l 21 -- --dev-load-game=21`). Both carry a

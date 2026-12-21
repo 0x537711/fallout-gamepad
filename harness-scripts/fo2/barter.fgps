@@ -57,8 +57,9 @@ snapshot ui barter
 dump barter-open
 walk_graph report=barter-walk.json frames=on activate=none
 # Put one of their items on their offer table (A is the engine's drag; the second row is a single
-# item, the first a stack of dynamite that would open the quantity prompt), walk again with a
-# populated table, then B (Talk) closes the screen and the tabled item goes back. Offer is never pressed.
+# item, the first a stack of Flares that would open the quantity prompt: barter-stack.fgps covers
+# that), walk again with a populated table, then B (Talk) closes the screen and the tabled item
+# goes back. Offer is never pressed.
 focus their_inv
 press dpad_down
 wait 3 polls

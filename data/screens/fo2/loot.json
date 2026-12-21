@@ -1,10 +1,11 @@
 {
-  "$comment": "Loot and steal, UX §4.9. One graph for both: steal is the same window and engine loop minus the Take All button (the node is then absent: Done's left edge bumps, and X does nothing). Matched on the loot game mode and the modal inventory window (371,122 537x376 in 1280x720 logical). The two lists are region_lists whose row counts come from the engine (inv.rows.yours / inv.rows.theirs) so focus never stops on an empty slot; the slot buttons (code_enter 1000.. and 2000..) are ignored for that reason. Moving an item is a drag in the engine (press on the slot, release over the other pane), so A is drag:<drop zone>; the drop zones are virtual nodes placed from the Done button. A stack opens the engine's quantity prompt; the engine starts it at all of the stack when the pad dragged it and this is looting (stealing starts at 1). X is Take All, B is Done. Prev/Next container arrows (stacked corpses) are KEY_PAGE_UP/DOWN buttons that only exist then; they were not in the snapshot, so they are bound but unverified live.",
+  "$comment": "Loot and steal, UX §4.9. One graph for both: steal is the same window and engine loop minus the Take All button (the node is then absent: Done's left edge bumps, and X does nothing). Matched on the loot game mode and the modal inventory window (371,122 537x376 in 1280x720 logical), but not while the quantity prompt is open (!counter: the loot mode stays set under the prompt and its modal window would otherwise be claimed by loot, which sorts before quantity). The two lists are region_lists whose row counts come from the engine (inv.rows.yours / inv.rows.theirs) so focus never stops on an empty slot; the slot buttons (code_enter 1000.. and 2000..) are ignored for that reason. Moving an item is a drag in the engine (press on the slot, release over the other pane), so A is drag:<drop zone>; the drop zones are virtual nodes placed from the Done button. A stack opens the engine's quantity prompt; the engine starts it at all of the stack when the pad dragged it and this is looting (stealing starts at 1). X is Take All, B is Done. Prev/Next container arrows (stacked corpses) are KEY_PAGE_UP/DOWN buttons that only exist then; they were not in the snapshot, so they are bound but unverified live.",
   "screen": "loot",
   "context": "loot",
   "match": {
     "conditions": [
-      "loot"
+      "loot",
+      "!counter"
     ],
     "modal": true
   },
