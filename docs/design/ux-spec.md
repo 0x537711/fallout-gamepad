@@ -1,6 +1,6 @@
 # fallout-gamepad — UX specification
 
-Status: design draft v4.2 (2026-12-19; changes are listed in the [revision history](#revision-history)). Owner: the architect (the UX role was folded into it). Companion to [`architecture.md`](architecture.md) (checked against its v5). A visual summary for review, written as a player manual, is in [`controls-manual.html`](controls-manual.html). Where the two differ, or this document needs something the architecture does not yet have, it is listed in [Appendix A](#appendix-a-alignment-with-architecture).
+Status: design draft v4.3 (2026-12-21; changes are listed in the [revision history](#revision-history)). Owner: the architect (the UX role was folded into it). Companion to [`architecture.md`](architecture.md) (checked against its v5). A visual summary for review, written as a player manual, is in [`controls-manual.html`](controls-manual.html). Where the two differ, or this document needs something the architecture does not yet have, it is listed in [Appendix A](#appendix-a-alignment-with-architecture).
 
 Scope: Fallout 2 and Fallout 1 (through Fallout 1in2 / Et Tu) on the fallout2-ce engine. Primary targets are a Linux desktop with an Xbox-style pad, and the Steam Deck.
 
@@ -13,14 +13,14 @@ Clean-room note: this spec was written from the behavioural research notes in `r
 | Topic | Decision |
 |---|---|
 | Reference model | **Baldur's Gate 3's controller scheme**, adapted. §1.2 says where we follow it and where we deviate. |
-| No cursor | **Nothing in this design is a pointer, and nothing may grow into one.** No virtual mouse, no free marker that selects things. Things are selected by stepping through them or by pointing the right stick at them while LB is held, and the selection shows only as the normal highlight in the world (§4.3). §5.4 audits what is left that names a place rather than a thing. |
+| No cursor | **Nothing in this design is a pointer, and nothing may grow into one.** No virtual mouse, no free marker that selects things. Things are selected by stepping through them or by pointing the right stick at them, and the selection shows only as the normal highlight in the world (§4.3). §5.4 audits what is left that names a place rather than a thing. |
 | Exploration | **Direct control.** The left stick walks the character. The best interactable ahead is focused automatically; tap A does its default action; hold A (or hold RB) opens the action wheel. |
-| Choosing a thing | **D-pad ←/→** step to the previous / next thing. **Hold LB** (browse) and point the right stick: the thing lying that way on screen from the character lights up (the nearest when several lie the same way), and letting go of LB keeps it. Nothing else is drawn. |
-| Right stick | **Idle in the world** unless a button is held: LB (browse), RB (steer the action wheel) or LT (camera). In menus it scrolls. |
+| Choosing a thing | **D-pad ←/→** step to the previous / next thing. **Push the right stick** (browse, no button): the thing lying that way on screen from the character lights up (the nearest when several lie the same way), and letting the stick centre keeps it. Nothing else is drawn. |
+| Right stick | **Browses things in the world** by a bare push (owner, 2026-12-21); while RB is held it steers the action wheel instead. In menus it scrolls. |
 | Who judges feel | **The owner, by playing.** Agents verify only mechanical properties and hand over measurements and tunable settings (§8.2). |
-| Combat | D-pad ←/→ and browsing (hold LB) choose the target; hold A or RB opens the action wheel on it, as in exploration. RT attacks it when it is a living critter (on anything else RT does nothing); hold RT is an aimed shot. The left stick chooses a destination hex among the hexes the character can reach, and A walks there. Hold Y ends the turn. |
+| Combat | D-pad ←/→ and browsing (the right stick) choose the target; hold A or RB opens the action wheel on it, as in exploration. RT attacks it when it is a living critter (on anything else RT does nothing); hold RT is an aimed shot. The left stick chooses a destination hex among the hexes the character can reach, and A walks there. Hold Y ends the turn. |
 | Menus | **Declared focus graphs on every screen.** Every element has four defined neighbours. Geometric nearest-button navigation exists only for unmapped and mod screens. LB/RB switch tabs and regions there. |
-| Camera | Follows the character by itself. **Hold LT** turns the right stick into the camera; tap LT recentres. |
+| Camera | Follows the character by itself. **Hold LT** turns the **left** stick into the camera (the character stands still meanwhile); tap LT recentres. |
 | Wheels | Two real wheel menus: the **action wheel** (the original action menu's verbs for the focused thing; **hold A** and steer with the left stick, or **hold RB** and steer with the right stick; release picks) and the **shortcuts wheel** (hold Menu: screens, rest, quick save/load). |
 | Back | **B backs out exactly one level**, everywhere. It never closes two things and never discards work without asking. |
 | Glyphs | Glyph badges **next to the focused control** and on every button with its own shortcut; in the world, "[A] <verb>" beside the focused thing's name. No list of bindings anywhere (owner decision 2026-12-19, §6.2). |
@@ -37,15 +37,15 @@ The left stick always moves the player's **subject**, and the subject is always 
 
 | Situation | Left stick | How a thing is chosen | Confirm |
 |---|---|---|---|
-| Exploration (stick-walk, the default) | Walks the character (steers the action wheel while A is held) | Automatic focus on the thing ahead; D-pad ←/→; hold LB and point the right stick | A |
-| Combat, player's turn | Moves the destination hex (reachable hexes only) | D-pad ←/→; hold LB and point | A = walk, RT = attack |
-| "Use item/skill on…" and attack targeting | Nothing | D-pad ←/→ among the legal targets, "Self" first; hold LB and point | A (RT also attacks) |
+| Exploration (stick-walk, the default) | Walks the character (steers the action wheel while A is held; pans the camera while LT is held) | Automatic focus on the thing ahead; D-pad ←/→; push the right stick | A |
+| Combat, player's turn | Moves the destination hex (reachable hexes only) | D-pad ←/→; push the right stick | A = walk, RT = attack |
+| "Use item/skill on…" and attack targeting | Nothing | D-pad ←/→ among the legal targets, "Self" first; push the right stick | A (RT also attacks) |
 | World map | Steers the party directly | D-pad ←/→ and the location list choose a known place | A = travel / enter |
 | Any menu or screen | Moves the focus frame | Focus graph | A |
 
-**The right stick has no job of its own in the world.** It does something only while a button is held: with LB it chooses a thing by direction, with RB it opens and steers the action wheel, with LT it pans the camera, and while the shortcuts wheel is open it can steer it. In menus it scrolls the focused list or text.
+**The right stick chooses things in the world** (owner, 2026-12-21; it was idle unless LB was held before). A bare push highlights the thing lying that way and letting it centre keeps it (§4.3). While RB is held it steers the action wheel instead, and while the shortcuts wheel is open it can steer that. In menus it scrolls the focused list or text.
 
-The camera needs no stick of its own, because it follows the subject. To look around, **hold LT**.
+The camera needs no stick of its own, because it follows the subject. To look around, **hold LT**: the left stick pans instead of walking.
 
 Five rules hold everywhere:
 
@@ -84,7 +84,7 @@ Two things are not in those tables and are stated here from play experience, so 
 |---|---|
 | Direct character control in exploration | Left stick walks (§1.3). |
 | "Interact with the highlighted thing" on A | Same. One focused object, always outlined and labelled. |
-| Holding a button shows world information | **Hold LT** is look-around: every interactable on screen is outlined and named (Survey) while the right stick pans. |
+| Holding a button shows world information | **Hold LT** is look-around: every interactable on screen is outlined and named (Survey) while the left stick pans. |
 | Target stepping on D-pad left / right | **Same buttons.** D-pad ←/→ step to the previous / next thing in exploration and the previous / next hostile in combat. Free aim is never required. |
 | A shortcut wheel for screens and resting | Hold Menu (§2.5). |
 | Context menu on X in inventory screens | X opens the item's verb menu in inventory, loot and barter. |
@@ -100,7 +100,7 @@ Two things are not in those tables and are stated here from play experience, so 
 |---|---|---|
 | Direct stick movement in combat | Destination hex, then A | Fallout charges AP per hex and there is no undo. Walking by stick would spend AP by accident. The destination is limited to hexes the character can reach and shows the cost first. |
 | Context menu on X in the world; hold A is active search | **Hold A (or hold RB) is the action wheel**; X is Reload | Hold-click is the original game's own gesture for the action menu, so veterans already know it; RB is the same wheel for a free right thumb. Fallout's verb set is small and fixed (at most seven), which suits a wheel better than BG3's long context lists. X follows the 3D Fallouts. |
-| Active search list on hold A | D-pad stepping, browsing on hold LB, and Survey (hold LT); a Nearby list only as a tier 3 extra | Fallout screens hold far fewer interactables than a BG3 scene. Stepping or pointing at the thing is faster than reading a list, and it keeps the eyes on the world. |
+| Active search list on hold A | D-pad stepping, browsing with the right stick, and Survey (hold LT); a Nearby list only as a tier 3 extra | Fallout screens hold far fewer interactables than a BG3 scene. Stepping or pointing at the thing is faster than reading a list, and it keeps the eyes on the world. |
 | Many customisable action radials on LB/RB | No customisable wheels. RT uses the active hand; D-pad ↑/↓ swap hands and fire modes; Skilldex is its own screen. **LB browses things; RB opens the action wheel** | Fallout has two hand slots and eight skills, not dozens of spells. Fixed buttons are faster and need no setup. The bumpers sit under the index fingers, so they can be held while the right thumb points. |
 | Shortcut radial on RT, party on LT | Shortcuts wheel on **hold Menu**; RT is attack / use active item; LT is the camera hold | There is no party-management layer to bind. The right trigger as the weapon trigger matches every later Fallout. LT is the owner's choice for the camera switch. |
 | Left-stick click toggles a free selection cursor that also works on UI | No cursor and no toggle | Owner decisions: no virtual cursor or anything that behaves like one, and no stick clicks. Stepping and the held selections do the cursor's job. |
@@ -161,7 +161,7 @@ A crash, a map-bounds violation or a stuck state is a defect to fix before the o
 | Build | The engine fork with the library, stick-walk enabled, run normally on the owner's machine with a real pad; Fallout 2 and Fallout 1in2 |
 | Settings | The tunables file with every `walk.*`, `camera.*`, `select.*`, `cycle.*`, `focus.*` and `ambient.*` value, reloaded when the file changes, and the same values on a *Tuning* page in Controller settings so they can be changed mid-game. Two or three named presets for the walk values (for example short, medium and long look-ahead) to compare |
 | Data in hand | The mechanical report above, and the overshoot and latency numbers for each preset |
-| Things to try | 1. Straight lines in all eight screen directions, walking and running. 2. Through a doorway and round a corner without stopping. 3. Stop next to a chosen object. 4. A circle round an NPC. 5. Along a wall and into a wall. 6. A crowded interior. 7. Up to a map edge and an exit grid. 8. Choosing things while walking: the automatic focus; D-pad ←/→ for the previous / next thing; hold LB and point the right stick, with only the in-world highlight showing; then hold A (left stick) or hold RB (right stick) for the action wheel. 9. Quick reversals. 10. The same in Fallout 1in2 (Shady Sands) |
+| Things to try | 1. Straight lines in all eight screen directions, walking and running. 2. Through a doorway and round a corner without stopping. 3. Stop next to a chosen object. 4. A circle round an NPC. 5. Along a wall and into a wall. 6. A crowded interior. 7. Up to a map edge and an exit grid. 8. Choosing things while walking: the automatic focus; D-pad ←/→ for the previous / next thing; push the right stick, with only the in-world highlight showing; then hold A (left stick) or hold RB (right stick) for the action wheel. 9. Quick reversals. 10. The same in Fallout 1in2 (Shady Sands) |
 | Outcome | **Done (2026-12-19): accepted, ship as default with current values.** Later tuning of the values is still the owner's |
 
 **Hex steps.** Wherever a hex is chosen (the combat destination), the choice moves from hex to hex in the direction pushed; nothing glides between hexes and nothing warps on release (§4.4). v2 used a gliding marker here; v3 steps, as part of keeping every remaining marker from behaving like a pointer.
@@ -221,9 +221,9 @@ On Nintendo-layout pads confirm stays on the bottom button and glyphs show that 
 | Hold-to-confirm | A progress ring fills beside the glyph; the action fires when it completes. Releasing early cancels and does nothing. | End turn 400 ms; end combat 400 ms; enter combat 600 ms |
 | Action wheel (hold A, hold RB) | Opens at the hold threshold (A: `hold.action_wheel_ms`; a shorter press is tap A, the default action. RB: tap RB does nothing). Hold A: the **left** stick steers and the character stops walking. Hold RB: the **right** stick steers. Releasing the button over a highlighted wedge picks it; releasing with the stick centred closes the wheel and does nothing (§2.4) | Hold 300 ms; wedge deadzone 0.5; highlight latches 120 ms after the stick drops below it, so letting go of stick and button together still picks |
 | Shortcuts wheel (hold Menu) | Opens at the hold threshold. Steered with either stick. Releasing Menu over a highlighted wedge picks it. Released with nothing highlighted, it stays open so the right thumb can move from Menu to the right stick; then A picks and B closes (§2.5) | As above |
-| Browse (hold LB) | From the moment LB is down, the right stick chooses a thing by direction; releasing LB keeps it; releasing with the stick centred changes nothing (§4.3). LB has no tap meaning in the world. | §4.3 config |
+| Browse (right stick) | A push past `select.engage` starts it; the right stick chooses a thing by direction; letting the stick centre keeps the highlighted thing (or the one within `select.latch_ms`); B while pointing changes nothing (§4.3). One browse per push. LB has no meaning in the world. | §4.3 config |
 | RT hold | Longer than face buttons, because triggers are naturally pulled and held. | 450 ms |
-| LT hold / tap | Held: camera mode, from the moment the trigger engages. Released within the tap time without panning: recentre. | Tap < 300 ms |
+| LT hold / tap | Held: camera mode, from the moment the trigger engages; the left stick pans, and after the release it walks again only once it has been centred. Released within the tap time without panning: recentre. | Tap < 300 ms |
 
 | Navigation repeat | Focus moves repeat while held. Activations never repeat. | 350 ms delay, then 120 ms, then 60 ms after 1 s |
 | Adjuster repeat | Value changes repeat faster. | 350 ms delay, then 80 ms |
@@ -234,9 +234,9 @@ On Nintendo-layout pads confirm stays on the bottom button and glyphs show that 
 
 Every number in this table is a starting value. The owner sets the final ones by playing (§8.2). All thresholds scale with one *Hold time* setting (0.5× to 2×). §7 lists the toggle alternatives.
 
-**Held modes.** Two, and each changes only what the right stick does: **LT** (it pans the camera) and **LB** (it chooses a thing). None of them gives any button a second meaning. Only one can be active: the first one held keeps the stick until it is released, and a second is ignored. Hold RB is not a held mode but the action wheel; while any of the three holds the right stick, the others are ignored until it is released.
+**Held modes.** One by default: **LT**, which changes only what the left stick does (it pans the camera instead of walking). It gives no button a second meaning. Browsing needs no held mode since v4.3: the bare right stick browses. Hold RB is not a held mode but the action wheel; while RB (or Menu's shortcuts wheel) is held, a push of the right stick steers the wheel and does not browse, and a browse already under way is dropped with nothing chosen. (A layer may still bind `select.browse` as a held mode on a button; the code for it is kept.)
 
-**Stick clicks.** L3 and R3 are unbound. The rule behind it, which also binds remapping and every screen: **a stick's click is never used while that same stick is steering something**, because pressing a stick that is being pushed moves it. The left stick always steers something (the character, a destination, the focus), so L3 can never be bound. While hold A has the action wheel open the left stick steers the wheel, so L3 stays unbound there too. R3 may be given an optional binding in the world only, and it is ignored while LT, LB, RB or a wheel has the right stick. Audit: §5.4.
+**Stick clicks.** L3 and R3 are unbound. The rule behind it, which also binds remapping and every screen: **a stick's click is never used while that same stick is steering something**, because pressing a stick that is being pushed moves it. The left stick always steers something (the character, a destination, the focus), so L3 can never be bound. While hold A has the action wheel open the left stick steers the wheel, so L3 stays unbound there too. Since the right stick browses in the world (v4.3), R3 cannot be bound there either with the default stick roles; a layer that sets the world's right stick to `off` may bind it, and it is then ignored while a held mode, RB or a wheel has the stick. Audit: §5.4.
 
 **Chords.** None in play. One recovery chord: **hold View + Menu for 1 s** releases every synthetic input, resets focus to the current screen's entry node and shows the active context in a toast. While both are down, neither button's own tap or hold fires. It exists so a bug can never trap a player; it is listed in the help screen and never needed otherwise.
 
@@ -246,14 +246,14 @@ Exploration and combat share one table on purpose: combat can start at any momen
 
 | Input | Gesture | Action id | Exploration | Combat, player's turn |
 |---|---|---|---|---|
-| LS | analog | `world.move` / `dest.move` | Walk/run. While hold A has the action wheel open: steers the wheel, and the character does not walk | Move the destination hex among the hexes the character can reach (§4.4); steers the wheel while hold A has it open |
-| RS | — | — | **Nothing by itself.** See hold LB, hold RB and hold LT below | Same |
-| LB + RS | held mode | `select.browse` | **Browse:** choose a thing by direction from the character, over everything on screen (the reach is a tunable). The thing lying that way on screen lights up (the nearest when several lie the same way); release LB to keep it; release with the stick centred to change nothing (§4.3) | Same, over every target |
+| LS | analog | `world.move` / `dest.move` | Walk/run. While hold A has the action wheel open: steers the wheel; while LT is held: pans the camera. The character does not walk in either case | Move the destination hex among the hexes the character can reach (§4.4); steers the wheel while hold A has it open; pans while LT is held |
+| RS | analog | stick role `select` | **Browse:** choose a thing by direction from the character, over everything on screen (the reach is a tunable). The thing lying that way on screen lights up (the nearest when several lie the same way); let the stick centre to keep it; B while pointing changes nothing (§4.3) | Same, over every target |
+| LB | — | — | **Nothing** (free since v4.3) | Nothing |
 | RB + RS | hold, wheel | `radial.open:object` | **Action wheel** for the focused thing, steered with the right stick; releasing RB picks the highlighted verb, releasing with the stick centred does nothing (§2.4). With no focus: the wheel for yourself | Same |
 | RB | tap | — | Nothing (see the note below) | Nothing |
-| LT + RS | held mode | `camera.look` | Look around: RS pans the camera, every interactable is outlined and named. LS still walks; the camera does not follow while LT is held | Same |
+| LT + LS | held mode | `camera.look` | Look around: LS pans the camera, every interactable is outlined and named. The character does not walk while LT is held; RS still browses | Same (the destination hex does not move while LT is held) |
 | LT | tap | `camera.center` | Centre the camera on the player now | Centre the camera on the player and clear the destination |
-| D-pad ← / → | press, repeats | `target.prev` / `target.next` | Previous / next thing, in a stable order starting from the current focus (§4.3) | Previous / next hostile, nearest first; after the last hostile, everything else that can be targeted |
+| D-pad ← / → | press, repeats | `target.prev` / `target.next` | Previous / next thing, in a stable order starting from the current focus (§4.3). While the right stick points: previous / next group of things (only with `select.max_slots` set) | Previous / next hostile, nearest first; after the last hostile, everything else that can be targeted |
 | A | tap | `world.interact` | Default action on the focus: talk, use, open, pick up, search, leave | With a destination shown: walk there (AP cost on the destination tag). Otherwise the default action on the focused thing; nothing on a hostile |
 | A | hold | `radial.open:object` | Action wheel for the focus, steered with the **left** stick; walking stops; releasing A picks, releasing with the stick centred does nothing (§2.4). With no focus: the wheel for **yourself** | Same, on the focused target (never on the destination hex) |
 | B | press | `world.cancel` | Stop walking; drop a chosen focus (automatic focus resumes) | Clear the destination; if none, clear the target; stop a move in progress |
@@ -274,9 +274,9 @@ Exploration and combat share one table on purpose: combat can start at any momen
 Notes:
 
 - **What changed for the D-pad and View in v3.** D-pad ←/→ now step through things, so swap hands and attack mode moved to D-pad ↑/↓. Inventory, the most used screen, moved to View; Skilldex and the Automap are on the shortcuts wheel (Skilldex is also the action wheel's "Use skill on…"). These homes were decided by the owner (§9, B).
-- **Bumpers in the world and in menus.** In the world LB browses (a held mode) and RB holds the action wheel; neither has a tap meaning. On screens they keep the universal menu meaning, previous / next tab or region (§2.6). The two never meet, because a screen always replaces the world context while it is open.
+- **Bumpers in the world and in menus.** In the world LB does nothing (free since v4.3) and RB holds the action wheel; neither has a tap meaning. On screens they keep the universal menu meaning, previous / next tab or region (§2.6). The two never meet, because a screen always replaces the world context while it is open.
 - **Tap RB does nothing.** It could have repeated tap A's default action, but then every hold of RB let go a little too early would act on the focus, which is exactly the accident the wheel exists to avoid. Tap A already does the default action.
-- **Not the player's turn** (`combat.wait`): only the camera (hold LT, tap LT), choosing a thing (D-pad ←/→, hold LB), Y tap (look) and Menu respond. The action wheel does not open (nothing could be done with it). A toast says "Enemy turn".
+- **Not the player's turn** (`combat.wait`): only the camera (hold LT, tap LT), choosing a thing (D-pad ←/→, the right stick), Y tap (look) and Menu respond. The action wheel does not open (nothing could be done with it). A toast says "Enemy turn".
 - **Attack mode toast.** A mode change is silent in the original. Here it always shows a toast beside the item button, because firing a burst by mistake is costly.
 - **Sneak on hold D-pad ↓** mirrors BG3's hold-to-hide and keeps it off the stick click.
 - **Attacking a non-hostile** always asks "Attack <name>? They are not hostile." with focus on No. A setting turns the prompt off.
@@ -417,8 +417,8 @@ These hold on every screen unless its section in §4 says otherwise.
 | `combat.wait` | `global` | Someone else's turn |
 | `targeting.attack` | `world` | Exploration after RT with a weapon (§4.4). The left stick does nothing |
 | `targeting.use` | `world` | The game is waiting for a target for an item or skill (§4.5). The left stick does nothing |
-| `world.look` | the active world context | LT is held: the right stick pans; everything else is inherited |
-| `world.select` | the active world context | LB is held (browse): the right stick chooses a thing; face buttons and RB are ignored except B |
+| `world.look` | the active world context | LT is held: the left stick pans (v4.3); everything else is inherited |
+| `world.select` | the active world context | A layer-bound held `select.browse` is held (not bound by default since v4.3: the bare right stick browses in the world contexts): the right stick chooses a thing; face buttons and RB are ignored except B |
 | `radial.object`, `radial.shortcuts` | `global` | A wheel is open (the action wheel from hold A or hold RB; the shortcuts wheel from hold Menu) |
 | `radial.item` | `ui` | The inventory's item wheel is open (hold A, §4.10); everything but the left stick, A and B is blocked, and the focus screen stays live underneath |
 | `ui` | `global` | Base of every focus screen (§2.6) |
@@ -651,7 +651,7 @@ Regions in LB/RB order: SPECIAL → Level → Folder → Status → Skills → F
 
 ### 4.3 Exploration
 
-- **Model:** stick-walk (§1.3) and one world focus, set automatically, by stepping or by browsing (hold LB). No focus graph; the interface bar is driven by direct bindings. **Tier:** MVP.
+- **Model:** stick-walk (§1.3) and one world focus, set automatically, by stepping or by browsing (the right stick). No focus graph; the interface bar is driven by direct bindings. **Tier:** MVP.
 
 **One focus, three ways to set it.** There is exactly one focused thing at a time. It always has the native outline and a name label, and "[A] <verb>" beside the label says what A will do to it.
 
@@ -659,7 +659,7 @@ Regions in LB/RB order: SPECIAL → Level → Folder → Status → Skills → F
 |---|---|---|
 | Automatic | None; it follows walking | The starting point: the thing the character is heading for is focused without any input |
 | Step | D-pad ← / → | Previous / next thing. Needs no aim and reaches **every** thing on screen |
-| Browse | Hold LB, point the right stick | Everything on screen, by direction from the character |
+| Browse | Push the right stick | Everything on screen, by direction from the character |
 
 Acting on the focus is separate: tap A for the default action, hold A or hold RB for the action wheel (§2.4).
 
@@ -679,25 +679,25 @@ A thing chosen by stepping or by browsing is the **chosen focus**: the automatic
 | Feedback | The normal highlight moves. While stepping, the name label also shows the place in the list ("3 / 7") |
 | What it never does | Act. Stepping only moves the focus (§1.1, rules 2 and 3) |
 
-**Browse (hold LB).** The right stick does nothing in the world until LB is held. **No wheel, ring, markers or panel are drawn.** The thing that corresponds to the stick's direction is highlighted in the world with the normal focus highlight, and moving the stick moves the highlight from thing to thing. There is one browse mode (owner decision): v3's separate "near" (RB) and "screen" (LB) selections are merged into it.
+**Browse (the right stick).** Since v4.3 (owner, 2026-12-21) a bare push of the right stick browses; no button is held. **No wheel, ring, markers or panel are drawn.** The thing that corresponds to the stick's direction is highlighted in the world with the normal focus highlight, and moving the stick moves the highlight from thing to thing. There is one browse mode (owner decision): v3's separate "near" (RB) and "screen" (LB) selections are merged into it.
 
 | Aspect | Rule |
 |---|---|
-| Which things | Every candidate on screen, within `select.radius_hexes` of the character (0, the default, means no limit: the whole screen). The set is fixed when LB goes down; a thing that disappears drops out |
+| Which things | Every candidate on screen, within `select.radius_hexes` of the character (0, the default, means no limit: the whole screen). The set is fixed when the push starts the browse; a thing that disappears drops out |
 | Origin | The character as seen on screen: the same kind of point as the candidates' hot points (the middle of its sprite, 3/5 of the way down), **also when the camera has been panned and the character is off screen** (directions are always "from the character"). Without the character's sprite, its hex centre; only with no player position at all the centre of the view |
 | The rule the player can predict | **Push the stick the way the thing lies from the character, as seen on screen.** Every candidate has a bearing: the screen angle (pixels, so stick-up is screen-up whatever the hex grid's skew) from the origin to the candidate's hot point (a visible pixel of its sprite around its middle; exit grids: their hex centre). The highlighted thing is the candidate whose bearing is closest to the stick's. Directions are never moved, spread or reassigned. Sprite size plays no part |
 | Ties | Candidates whose bearings are within `select.tie_deg` (3°) of the closest one count as tied, and the **nearest** of them (screen distance, then hex distance) wins. So a near thing off to the side never beats a far thing straight down the stick unless the two lie within the tie band; a thing exactly behind a nearer one (an item under a critter) is reached with the D-pad steps |
 | How far off the stick may be | If no candidate lies within 45° of the stick's direction, nothing is highlighted ("Nothing that way" is in the state dump only; nothing is drawn). The stick never selects something behind it |
-| Too many things | All candidates at once by default (`select.max_slots` = 0), so the far thing in the stick's direction is always in play. With `select.max_slots` set, at most that many, the nearest first, and **D-pad → / ← while LB is held** changes to the next / previous group ("1–12 of 31" in the state dump only) |
+| Too many things | All candidates at once by default (`select.max_slots` = 0), so the far thing in the stick's direction is always in play. With `select.max_slots` set, at most that many, the nearest first, and **D-pad → / ← while the stick points** changes to the next / previous group ("1–12 of 31" in the state dump only) |
 | Stability | The stick must pass the engage threshold to highlight anything and fall below the lower release threshold to let go (no flicker at the edge). Moving from thing A to thing B needs the stick to be closer to B's direction by a margin (6°, capped at half the angle between A and B so a stick held on B's bearing always reaches it), so the highlight does not chatter at a boundary. The stick's angle is smoothed over 40 ms, so a flick is judged where it ends. Things or the character moving never change the highlight: directions are re-read only when the stick itself moves |
-| Release | Releasing LB makes the highlighted thing the chosen focus. If the stick is back at centre, the highlight has already returned to the thing that was focused before, and releasing **changes nothing**. (A stick let go within 120 ms of LB still counts as pointing, so releasing both together keeps the choice) |
-| Cancel | B while LB is held: the focus returns to what it was, and LB is ignored until released |
-| While held | The left stick still walks. A, X, Y, RB and RT are ignored, so nothing can act on a highlight that is still moving. LT is ignored until LB is released |
+| Release | Letting the stick centre (below the release threshold) makes the highlighted thing the chosen focus; the thing highlighted within 120 ms (`select.latch_ms`) before still counts, so the spring-back does not lose it. Pointing where nothing lies (no highlight) and letting go **changes nothing**. Each push is one browse: a stick held pushed after it ended (by B, or a wheel taking the stick) starts nothing until it has centred |
+| Cancel | B while the stick points: the focus returns to what it was |
+| While pointing | The left stick still walks. A and RT do nothing, so nothing can act on a highlight that is still moving. Holding RB (or Menu) gives the right stick to the wheel: a browse under way is dropped with nothing chosen |
 | Feedback | Only the world highlight: outline, name label and "[A] <verb>" beside it. No hint line |
-| Nothing to choose | LB gives a bump and a toast: "Nothing here" |
+| Nothing to choose | The push gives a bump and a toast: "Nothing here" (once per push) |
 | One or two things | The same rule: push towards the thing. There is no shortcut for a single candidate, so the gesture always means the same |
 
-**How this differs from v2's right-stick picker, which is removed.** In v2 a bare push of the right stick picked something at any time, with a scoring cone, same-direction stepping and pins. The stick behaved like a pointing device that was always on, and the owner judged that the scheme was "creeping back into a cursor design". Since v3 the stick does nothing until LB is held; there is one rule (closest direction, nearer first); the highlight is live while LB is held, so the player sees the result before committing; and D-pad stepping is a complete path that needs no direction at all.
+**How this differs from v2's right-stick picker, which is removed.** In v2 a bare push of the right stick picked something at any time, with a scoring cone, same-direction stepping and pins. The stick behaved like a pointing device that was always on, and the owner judged that the scheme was "creeping back into a cursor design". From v3 to v4.2 the stick did nothing until LB was held. In v4.3 the owner asked for the bare stick to browse again (2026-12-21), keeping v3's rule: one rule (closest direction, nearer first, no cone, no pins), a live highlight so the player sees the result before the stick centres, and D-pad stepping as a complete path that needs no direction at all.
 
 **Chosen focus.** A focus set by stepping or by browsing stays until another choice, until B, until the thing is gone or off screen, or until the character has walked 5 hexes since choosing **and** the thing is beyond the automatic focus radius. Then the automatic focus resumes.
 
@@ -759,7 +759,7 @@ The same rules serve combat (candidates: targets, §4.4) and use-on targeting (l
 | Situation | Behaviour |
 |---|---|
 | Normal | The camera follows the subject: the character in exploration, inside a central dead box; the destination hex in combat, scrolling only as far as needed to keep it in view |
-| LT held | Following stops. The right stick pans, speed following deflection, within the map's scroll limits. The left stick still walks (or moves the destination), and the camera stays exactly where the player put it. Every candidate is outlined and named (Survey) |
+| LT held | Following stops. The left stick pans (v4.3), speed following deflection, within the map's scroll limits. The character does not walk (nor the destination move) meanwhile; after LT is released the left stick walks again once it has centred. The camera stays exactly where the player put it. Every candidate is outlined and named (Survey) |
 | LT released | The camera **stays put**. It returns only when the subject next moves: with the character's next step it eases back to follow over about 400 ms (at once, if the character is already walking); in combat, the next destination step scrolls just enough to show it |
 | LT tapped | Recentre on the player now (in combat this also clears the destination) |
 | Subject off screen | An arrow at the screen edge points to the character (or the destination), so the player is never lost after panning away |
@@ -778,7 +778,7 @@ Configuration: `camera.pan_speed` (1.0 screen heights/s), `camera.recenter_ms` (
 | Closed door ahead | Walking stops at it; it takes focus; A opens. Locked: the native message; hold A ↓ gives Skilldex for Lockpick; hold A → gives the item picker for a key or crowbar. |
 | Party member blocking a doorway | Focus them; hold A, up-right is Push (Fallout 2 engine, so also in Fallout 1in2). |
 | Tiny ground item | Stepping reaches it; so does pointing with RB held; hold LT shows where it is. No pixel hunting. |
-| Two things in the same direction (an item under a critter, lockers in a row) | D-pad stepping separates them. With LB held the nearest owns the direction and the others neighbouring slices, and a small roll of the stick moves between them. |
+| Two things in the same direction (an item under a critter, lockers in a row) | D-pad stepping separates them. While browsing the nearest owns the direction and the others neighbouring slices, and a small roll of the stick moves between them. |
 | Nothing on screen to choose | A does nothing and no A badge is drawn. Stepping or a bumper gives a bump and says "Nothing nearby". |
 | Hostile visible before combat | Outlined red, listed first when cycling. A does nothing to it; RT is the item button (with a weapon: combat starts, then RT attacks it). |
 | Combat starts while walking | Walking stops. No destination is shown until the left stick is pushed again. Held inputs are ignored until released. Light rumble. |
@@ -794,7 +794,7 @@ Configuration: `camera.pan_speed` (1.0 screen heights/s), `camera.recenter_ms` (
 | Element | Rule |
 |---|---|
 | Target list | Everything on screen that can be targeted, in three groups: living, conscious hostiles, nearest first; then other critters; then attackable or usable objects (doors, containers, corpses). The first selection each turn is the last target attacked if still valid, else the nearest hostile in line of sight |
-| Choosing a target | **D-pad ←/→** step through the list; a tick and a short "Others" label mark the step from the last hostile into the other groups. **Hold LB** and point the right stick to choose by direction (§4.3). Hold A or RB opens the action wheel on the chosen target. All of these only select; nothing fires |
+| Choosing a target | **D-pad ←/→** step through the list; a tick and a short "Others" label mark the step from the last hostile into the other groups. **Push the right stick** to choose by direction (§4.3). Hold A or RB opens the action wheel on the chosen target. All of these only select; nothing fires |
 | Target panel | Beside the target: name, hit chance, AP cost of the current mode, and "blocked" or "out of range" when the engine says so. Outline colour and bracket shape differ for hostile, neutral and party (§7) |
 | Attack | RT tap. The engine's own attack runs, so AP, ammo, range and refusals are unchanged. A target that died or moved out of sight is never silently replaced: the press is dropped and the panel shows the new selection |
 | Aimed shot | Hold RT. If the weapon or mode cannot aim, the engine's refusal message is shown. Otherwise §4.6 |
@@ -833,7 +833,7 @@ Configuration: `camera.pan_speed` (1.0 screen heights/s), `camera.recenter_ms` (
 |---|---|
 | Candidate list | Legal targets for this item or skill, nearest first, on screen. **Self is always first** for First Aid, Doctor and usable items. Lockpick: doors and containers. Steal: critters, then containers. Repair and Science: usable scenery and critters. Traps: doors, containers, scenery, ground items. Any other item: all exploration candidates, plus scenery the adapter reports as scripted. |
 | First selection | The current exploration focus if it is a legal target; else Self where Self is listed; else the nearest. |
-| Choosing | D-pad ←/→ in order, or hold LB and point (§4.3). Only things in the list can be targeted. If play finds a legal target that the list misses, the list rule is corrected; no free marker is added (§5.4) |
+| Choosing | D-pad ←/→ in order, or push the right stick (§4.3). Only things in the list can be targeted. If play finds a legal target that the list misses, the list rule is corrected; no free marker is added (§5.4) |
 | Confirm | A. One attempt per press. The context then ends, as in the original. |
 | Cancel | B, at no cost. |
 | Repeat | Tier 2: after a skill use, Skilldex remembers the skill, and the action wheel's ↓ wedge on the same object reads "Lockpick again"; picking it skips Skilldex. Still one attempt per pick. |
@@ -1136,11 +1136,11 @@ Every way the original games use the mouse, and its gamepad path. No row relies 
 | Click a hex to walk there | Walk with LS |
 | Shift-click to run | Push the stick past 0.75; *Always run* option |
 | Walk to one exact hex | Hold Y to enter combat mode, choose the destination hex, A; hold Y to leave |
-| Click an object for its default action | Walk up to it (automatic focus), or step to it with D-pad ←/→, or hold LB and point; then A |
+| Click an object for its default action | Walk up to it (automatic focus), or step to it with D-pad ←/→, or point the right stick at it; then A |
 | Hold-click for the action menu | Hold A (left stick steers) or hold RB (right stick steers): action wheel |
 | Hover to read a name | The focus tag shows it |
 | Binoculars / Look | Y, or the action wheel's ← wedge |
-| Reach an item under a critter, on a shelf, behind a wall, wall-mounted | D-pad ←/→ step through every thing on screen. With LB held, things in one direction own neighbouring slices, the nearest in the middle. Candidates come from the object list, not pixels |
+| Reach an item under a critter, on a shelf, behind a wall, wall-mounted | D-pad ←/→ step through every thing on screen. While browsing, things in one direction own neighbouring slices, the nearest in the middle. Candidates come from the object list, not pixels |
 | Find tiny ground items by pixel hunting | Hold LT: every interactable is outlined and named |
 | Use an item on an object | Hold A → "Use item on…" → item picker (§4.11). Or equip it, RT, choose the target (§4.5) |
 | Use a skill on an object or person | Hold A ↓ "Use skill on…" → Skilldex. Or Skilldex from the shortcuts wheel, pick the skill, choose the target (§4.5) |
@@ -1173,9 +1173,9 @@ Every way the original games use the mouse, and its gamepad path. No row relies 
 | Original mouse interaction | Gamepad path |
 |---|---|
 | Hover a hex to see the AP cost, click to move | LS chooses the destination hex, which shows the cost (T2: and the path); A walks |
-| Click a critter with the crosshair | D-pad ←/→, or hold LB and point, to choose; RT attacks |
+| Click a critter with the crosshair | D-pad ←/→, or point the right stick, to choose; RT attacks |
 | Hover a critter for the hit chance | Target panel |
-| Target something that is not a hostile (neutral, party member, door) | Step past the last hostile with D-pad →, or point with LB held; RT (with the non-hostile prompt) on a critter. Doors are not attacked with the pad (the native crosshair click can still) |
+| Target something that is not a hostile (neutral, party member, door) | Step past the last hostile with D-pad →, or point the right stick; RT (with the non-hostile prompt) on a critter. Doors are not attacked with the pad (the native crosshair click can still) |
 | Aimed shot: cycle to an aimed mode, click, pick a body part | Hold RT, pick the part (§4.6) |
 | Change fire mode | D-pad ↓ |
 | Throw a grenade, spear or rock at a critter | Select the target, RT, in the weapon's throw mode |
@@ -1243,7 +1243,7 @@ No row needs a pointer. The cell grid is coarse, so a mod screen that depends on
 
 | Context | Left stick steers | Right stick steers | L3 | R3 |
 |---|---|---|---|---|
-| Exploration, combat, targeting | The character or the destination hex, always | Nothing, or the camera / browsing / the action wheel (RB) | Unbound; cannot be bound | Unbound; an optional binding is allowed and is ignored while the stick is in use |
+| Exploration, combat, targeting | The character or the destination hex; the camera while LT is held | Browsing; the action wheel while RB is held | Unbound; cannot be bound | Unbound; cannot be bound with the default stick roles (a layer that sets the right stick `off` may bind it) |
 | Action and shortcuts wheels | The wheel (while the button is held) | The wheel (once the button is released) | Unbound | Unbound |
 | Every menu and screen (§4), the fallback ladder | The focus | Scrolling | Unbound; cannot be bound | Unbound; cannot be bound |
 | World map | The party | The map, with LT | Unbound; cannot be bound | Unbound; cannot be bound |
@@ -1367,7 +1367,7 @@ Everything here lives in Controller settings (Options, Y) and is stored in the u
 | **Remapping** | Rebind any action in any context | — | T2 screen; MVP by editing the user file. Conflicts are shown and must be resolved before leaving. *Reset to defaults* per context. Confirm, Back and Options cannot be left unbound |
 | | Swap confirm / cancel | Off | Positional A/B swap, glyphs follow |
 | | Presets | Default | Default, Southpaw (below) |
-| **Left-handed** | Southpaw | Off | A full mirror of the two-handed controls: walking and the destination hex on RS; browsing, the action wheel on hold LB (the mirrored RB), the camera and scrolling on LS; bumpers and triggers swap sides. The stick-click rule (§2.2) follows the swap |
+| **Left-handed** | Southpaw | Off | A full mirror of the two-handed controls: walking, the destination hex and the camera pan (hold the mirrored LT, i.e. RT) on RS; browsing and scrolling on LS, the action wheel on hold LB (the mirrored RB); bumpers and triggers swap sides. The stick-click rule (§2.2) follows the swap |
 | | Mirror bumpers | Off | LB↔RB, independent of Southpaw |
 | **Browse** | LB | Hold | Or toggle: a press starts it, a second press keeps the highlighted thing, B cancels |
 | | Selection tuning | §4.3 defaults | Near radius, direction tolerance and slice width are exposed as three sliders; the rest stay in the config file |
@@ -1376,7 +1376,7 @@ Everything here lives in Controller settings (Options, Y) and is stored in the u
 | | Outer deadzone | 0.97 | 0.80–1.00, for worn sticks that no longer reach the edge |
 | | Destination step rate (combat) | 12 hexes/s at full push | 4–20 |
 | | Stick response curve (destination, map steering) | 1.8 | 1.0 (linear) – 3.0 |
-| | Camera pan speed (LT + RS) | 1.0 | 0.4–2.5 |
+| | Camera pan speed (LT + LS) | 1.0 | 0.4–2.5 |
 | | Run threshold | 0.75 | 0.4–0.95; *Always run* on/off |
 | | Invert camera X / Y | Off | |
 | **Triggers** | Engage / release threshold | 0.35 / 0.20 | For hair triggers and digital triggers |
@@ -1497,7 +1497,7 @@ Agents use the same list differently: each task also gets a harness script that 
 | 19 | Lower the combat speed and turn subtitles on | Preferences |
 | 20 | Stand on one exact marked hex | Hold Y combat mode and the destination hex |
 | 21 | Without moving, look around the map to find the exit, then walk to it | LT camera, return on moving; LB (browse, paging) to choose something far away |
-| 22 | While walking past a row of people, talk to one chosen beforehand without stopping first | Choosing while moving (LB held, or stepping) |
+| 22 | While walking past a row of people, talk to one chosen beforehand without stopping first | Choosing while moving (the right stick, or stepping) |
 
 ### 8.4 Choosing things: audit and drills
 
@@ -1538,7 +1538,7 @@ Sparse and Row are also run while walking. The drill reports, per scene, per met
 |---|---|
 | Automatic focus already right when A is pressed, Sparse | around 60–70% |
 | Median D-pad presses to reach the target, Sparse and Fight | 1–2 |
-| First highlight right with LB held, Sparse and Row | around 80–90% |
+| First highlight right with the right stick, Sparse and Row | around 80–90% |
 | Mean inputs to focus the target, Crowd | about 3 |
 | A on the wrong thing | 1–2% of trials |
 | Re-choose rate in free play | under about 15% |
@@ -1616,7 +1616,7 @@ The MVP is released when every mechanical gate passes and the owner signs off. T
 
 ### Decided (owner, 2026-12-19)
 
-- **A. Choosing a thing and the action wheel** (was question 7). One browse mode: **hold LB** and point the right stick; nearer things win in the same direction; the reach is a tunable (§4.3). The **action wheel** opens on **hold A** (steered with the left stick; walking stops) or **hold RB** (steered with the right stick), one wheel with the same slots and labels; releasing the button picks, releasing it with the stick centred does nothing (§2.4). Tap A is the default action; tap RB does nothing. The same holds in combat on the player's turn. v3's separate near (RB) and screen (LB) selections are gone.
+- **A. Choosing a thing and the action wheel** (was question 7). One browse mode: **hold LB** and point the right stick (**v4.3, 2026-12-21: no LB, a bare push of the right stick browses; hold LT pans with the left stick**); nearer things win in the same direction; the reach is a tunable (§4.3). The **action wheel** opens on **hold A** (steered with the left stick; walking stops) or **hold RB** (steered with the right stick), one wheel with the same slots and labels; releasing the button picks, releasing it with the stick centred does nothing (§2.4). Tap A is the default action; tap RB does nothing. The same holds in combat on the player's turn. v3's separate near (RB) and screen (LB) selections are gone.
 - **B. Where the global shortcuts live** (was question 8). The shortcuts wheel on hold Menu with all eight entries; View = Inventory; D-pad ↑ swap hands; D-pad ↓ attack mode, hold ↓ Sneak (§2.5).
 
 ### Decide in batch 4 (combat and world map)
@@ -1690,7 +1690,7 @@ The coordinator ruled on the five substantive ones in this spec's favour; they a
 | 14 | Overlay may draw in letterbox and pillarbox margins | §6.2 |
 | 15 | Double-input handling: flap detector; ignore mouse motion that coincides with stick deflection | §6.5 |
 | 16 | Telemetry: pointer-fallback and fallback-ladder rates as defined in §8.1 | §8.1 |
-| 17 | **Removed in v3:** the right-stick picker. **v4:** one **browse** mode (`select.browse`, hold LB): while LB is held the right stick maps to candidates by screen direction from the character (closest bearing from the character on screen, the nearest winning among bearings within a small tie band, a maximum angle, optional paging by distance on the D-pad, a boundary margin, a release latch, a reach radius where 0 = the whole screen). It draws nothing but the focus highlight. Every value is in the tunables file | §4.3 |
+| 17 | **Removed in v3:** the right-stick picker. **v4:** one **browse** mode (`select.browse`, hold LB; **v4.3: the bare right stick, no LB**): while browsing the right stick maps to candidates by screen direction from the character (closest bearing from the character on screen, the nearest winning among bearings within a small tie band, a maximum angle, optional paging by distance on the D-pad, a boundary margin, a release latch, a reach radius where 0 = the whole screen). It draws nothing but the focus highlight. Every value is in the tunables file | §4.3 |
 | 18 | **Automatic focus** rules: switch margin and time, never overriding a chosen focus, and the press guard | §4.3 |
 | 19 | **Camera hold** (`camera.look` while LT is held, `camera.center` on a tap): the right stick's role switches to pan only while held; follow is suspended; return eases in on the subject's next move; an off-screen arrow for the subject | §4.3 |
 | 20 | Survey (highlight and label all candidates) tied to the camera hold | §4.3 |
@@ -1713,6 +1713,13 @@ The coordinator ruled on the five substantive ones in this spec's favour; they a
 - The Nearby list in MVP form; animation-speed control; a "cruise" heading lock on the world map.
 
 ## Revision history
+
+**v4.3 (2026-12-21), sticks swap jobs under LT; the bare right stick browses**
+
+- Owner request: "make LS move the camera instead of RS. Also, RS should not need any combo button to browse the targetables." Hold LT now pans with the **left** stick (`world.look` gives LS the `pan` role); the character does not walk (nor the combat destination move) while LT is held, and after LT is released the left stick walks again only once it has centred (camera.cc `leave_look` gates it).
+- The right stick has the `select` role in `world`, `combat.turn`, `combat.wait` and both targeting contexts: a bare push browses (world/focus.cc `stick_browse`), letting it centre chooses, B while pointing cancels, the D-pad pages while it points, and RB/Menu held take the stick for their wheel. The default LB binding (`select.browse`) is removed, so **LB is free in the world**; the `world.select` overlay and `select.browse` stay for layers that bind it.
+- Consequence for stick clicks: R3 can no longer be bound in the world with the default roles (§2.2, §5.4).
+- The choose-audit (offline and live) and the world harness scripts drive browsing by the bare stick; the centred-release gate is now "B while pointing changes nothing".
 
 **v4.2 (2026-12-19), no hint bar**
 

@@ -2,7 +2,7 @@
 # P01 live smoke on the Arroyo village fixture save (harness-scripts/saves.md):
 #   tools/fo-dev-run -g fallout2 -L fo2/arroyo-village -l 21 \
 #       -x harness-scripts/fo2/world-focus.fgps -o /tmp/fgp/p01 -- --dev-load-game=21
-# D-pad stepping and LB browse change the focused handle and the engine outline (state JSON
+# D-pad stepping and the bare right-stick browse change the focused handle and the engine outline (state JSON
 # world_focus.*; shown_style 1 = FGP_HL_FOCUS set through set_object_highlight; the PNGs show the
 # outline). The scene dump is the choose-audit fixture scenes/fo2/arroyo-village.json.
 profile fo2
@@ -33,8 +33,8 @@ expect world_focus.step.pos=2 world_focus.counts.wraps=0
 expect world_focus.name=Pot
 dump p01-step-back
 
-# browse: LB held, point up, release both together -> that thing is the chosen focus
-hold_with lb stick right 0.0 -1.0 400ms
+# browse: push the right stick up (no button), let it centre -> that thing is the chosen focus
+stick right 0.0 -1.0 400ms
 wait 3 polls
 expect world_focus.source=browse world_focus.counts.browse_choices=1 world_focus.shown_style=1
 expect world_focus.browse.active=false
@@ -43,23 +43,29 @@ expect world_focus.browse.active=false
 expect "world_focus.name=Arroyo Elder" "world_focus.shown_name=Arroyo Elder"
 dump p01-browse-up
 # point down: another thing
-hold_with lb stick right 0.0 1.0 400ms
+stick right 0.0 1.0 400ms
 wait 3 polls
 expect world_focus.source=browse world_focus.counts.browse_choices=2 world_focus.shown_style=1
 expect world_focus.name=Feargus world_focus.shown_name=Feargus
 dump p01-browse-down
-# centred release: nothing changes
+# LB is free in the world: holding it browses nothing and changes nothing
 hold lb 400ms
 wait 3 polls
-expect world_focus.counts.browses=3 world_focus.counts.browse_choices=2 world_focus.source=browse
+expect world_focus.counts.browses=2 world_focus.counts.browse_choices=2 world_focus.source=browse
 expect world_focus.name=Feargus
-# B while LB is held: nothing chosen
-hold_with lb stick right -1.0 0.0 300ms then press b then wait 200ms
-wait 3 polls
-expect world_focus.counts.browses=4 world_focus.counts.browse_choices=2 world_focus.name=Feargus
+# B while the stick points: nothing chosen
+stick right -1.0 0.0 500ms nowait
+wait 200ms
+expect world_focus.browse.active=true
+press b
+wait 500ms
+expect world_focus.counts.browses=3 world_focus.counts.browse_choices=2 world_focus.name=Feargus
 # all 19 things on one page (select.max_slots 0): the D-pad only bumps; point right -> the
 # Arroyo Villager at the right edge of the screen (92 deg), not the nearer things up-right
-hold_with lb press dpad_right then stick right 1.0 0.0 400ms
+stick right 1.0 0.0 500ms nowait
+wait 150ms
+press dpad_right
+wait 500ms
 wait 3 polls
 expect world_focus.counts.browse_choices=3 world_focus.source=browse world_focus.shown_style=1
 expect world_focus.browse.active=false world_focus.handle=0x10

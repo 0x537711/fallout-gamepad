@@ -27,8 +27,8 @@ namespace w = world;
 
 namespace {
 
-constexpr uint64_t kHoldLongUs = 600ull * 1000000; /* LB "held": ended by script::clear */
-constexpr int kBrowseStartPolls = 30;              /* LB down -> browsing, at most */
+constexpr uint64_t kHoldLongUs = 600ull * 1000000; /* stick "held": ended by script::clear */
+constexpr int kBrowseStartPolls = 30;              /* stick pushed -> browsing, at most */
 constexpr int kMaxPages = 16;
 constexpr int kSweepSteps = 360;
 constexpr uint64_t kSettleSlackUs = 200000;
@@ -237,8 +237,9 @@ void LiveAudit::plan(Ctx &ctx) {
     });
 }
 
-/* One browse page: LB down, page presses, the 360 degree sweep, the still check, a centred
- * release. Inserts the next page while there is one. */
+/* One browse page: the right stick pushed (a bare push starts browsing), page presses, the 360
+ * degree sweep, the still check, B while pointing (changes nothing). Inserts the next page while
+ * there is one. */
 LiveAudit::Step LiveAudit::page_step(int pi) {
     return [this, pi](Ctx &c) {
         why_ = "choose_audit: pointing sweep, page " + std::to_string(pi + 1);
@@ -248,7 +249,7 @@ LiveAudit::Step LiveAudit::page_step(int pi) {
         const int sweep0 = 3, still0 = sweep0 + kSweepSteps + settle_polls;
         if (counter_ == 0) {
             mark_h_ = info.handle; /* F0 */
-            device::script::hold(c, FGP_BTN_LSHOULDER, kHoldLongUs);
+            stick_deg(c, 0, kHoldLongUs);
             mark_poll_ = polls_;
             counter_ = 1;
             return false;
@@ -257,7 +258,7 @@ LiveAudit::Step LiveAudit::page_step(int pi) {
             if (!info.browsing) {
                 if (polls_ - mark_poll_ > uint32_t(kBrowseStartPolls)) {
                     if (!set_now(c).empty())
-                        add(fail_drawn_, "browsing never started (LB held)");
+                        add(fail_drawn_, "browsing never started (right stick pushed)");
                     device::script::clear(c);
                     return true;
                 }
@@ -291,7 +292,7 @@ LiveAudit::Step LiveAudit::page_step(int pi) {
             return false;
         }
         if (counter_ == 2) {                      /* page presses, one poll apart */
-            if (device::script::pending(c) > 1) { /* LB is one */
+            if (device::script::pending(c) > 1) { /* the stick is one */
                 mark_poll_ = polls_;
                 return false;
             }
@@ -337,15 +338,26 @@ LiveAudit::Step LiveAudit::page_step(int pi) {
         }
         if (counter_ == still0 + 2) {
             if (info.shown != mark_h2_) {
-                add(fail_still_, "browse highlight changed with LB held and the stick still: " +
+                add(fail_still_, "browse highlight changed with the stick still: " +
                                      name(mark_h2_) + " -> " + name(info.shown));
                 mark_h2_ = info.shown;
             }
             if (c.now_us - mark_us_ < kBrowseStillUs)
                 return false;
-            /* centre the stick, then let LB go after the latch */
-            device::script::clear(c);
-            device::script::hold(c, FGP_BTN_LSHOULDER, uint64_t(p.latch_ms * 1000) + 100000);
+            /* B while the stick still points: the browse ends with nothing chosen */
+            device::script::press(c, FGP_BTN_EAST);
+            mark_poll_ = polls_;
+            counter_++;
+            return false;
+        }
+        if (counter_ == still0 + 3) {
+            if (device::script::pending(c) > 1) { /* the stick is one */
+                mark_poll_ = polls_;
+                return false;
+            }
+            if (polls_ - mark_poll_ < 2)
+                return false;
+            device::script::clear(c); /* then the stick centres */
             mark_poll_ = polls_;
             counter_++;
             return false;
@@ -357,7 +369,7 @@ LiveAudit::Step LiveAudit::page_step(int pi) {
         if (polls_ - mark_poll_ < uint32_t(kAuditInputPolls))
             return false;
         if (w::focus::info(c).handle != mark_h_)
-            add(fail_hl_, "a centred release changed the focus: " + name(mark_h_) + " -> " +
+            add(fail_hl_, "B while pointing changed the focus: " + name(mark_h_) + " -> " +
                               name(w::focus::info(c).handle));
         if (pi + 1 < page_count_ && pi + 1 < kMaxPages) {
             insert(settle());
@@ -367,11 +379,11 @@ LiveAudit::Step LiveAudit::page_step(int pi) {
     };
 }
 
-/* LB + point at h's bearing (on whatever page it is at this LB down) + release both:
- * h must become the focus. */
+/* Push the right stick (a bare push starts browsing), point at h's bearing (on whatever page it
+ * is), let the stick centre: h must become the focus. */
 LiveAudit::Step LiveAudit::choose_step(fgp_handle h) {
     return [this, h](Ctx &cc) {
-        why_ = "choose_audit: LB + point at " + name(h);
+        why_ = "choose_audit: point at " + name(h);
         const w::sel::Params p = w::sel::params(cc);
         const int settle_polls = std::max(8, int(5 * p.smooth_ms / 16) + 1);
         if (counter_ == 0) {
@@ -380,7 +392,7 @@ LiveAudit::Step LiveAudit::choose_step(fgp_handle h) {
                 add(notes_, "choose: " + name(h) + " left the set; not tried");
                 return true;
             }
-            device::script::hold(cc, FGP_BTN_LSHOULDER, kHoldLongUs);
+            stick_deg(cc, 0, kHoldLongUs);
             mark_poll_ = polls_;
             counter_ = 1;
             return false;
@@ -404,7 +416,7 @@ LiveAudit::Step LiveAudit::choose_step(fgp_handle h) {
                     }
             if (pg < 0) {
                 device::script::clear(cc);
-                add(notes_, "choose: " + name(h) + " not on any page at LB down");
+                add(notes_, "choose: " + name(h) + " not on any page when browsing began");
                 return true;
             }
             ++chosen_tried_;
@@ -440,12 +452,13 @@ LiveAudit::Step LiveAudit::choose_step(fgp_handle h) {
                 const w::focus::Info fi = w::focus::info(cc);
                 const std::vector<w::sel::Page> pages = w::focus::browse_pages(cc);
                 char b[200];
-                std::snprintf(
-                    b, sizeof b, " (page %d of %d at LB down, pointed %.0f deg; page %d of %d and ",
-                    pg_ + 1, pg_count_, deg_, w::focus::browse_page(cc) + 1, int(pages.size()));
+                std::snprintf(b, sizeof b,
+                              " (page %d of %d at the push, pointed %.0f deg; page %d of %d and ",
+                              pg_ + 1, pg_count_, deg_, w::focus::browse_page(cc) + 1,
+                              int(pages.size()));
                 choose_ctx_ = b + name(fi.browse_highlight) + " highlighted before the release)";
             }
-            device::script::clear(cc); /* LB and the stick let go together */
+            device::script::clear(cc); /* the stick lets go */
             mark_poll_ = polls_;
             counter_ = 4;
             return false;
@@ -456,8 +469,7 @@ LiveAudit::Step LiveAudit::choose_step(fgp_handle h) {
         if (got == h)
             ++chosen_ok_;
         else
-            add(fail_point_,
-                "LB + point at " + name(h) + " + release chose " + name(got) + choose_ctx_);
+            add(fail_point_, "point at " + name(h) + " + centre chose " + name(got) + choose_ctx_);
         return true;
     };
 }

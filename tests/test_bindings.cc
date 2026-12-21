@@ -262,25 +262,22 @@ TEST_CASE("bindings: world held modes and wheels push and pop overlays") {
     r.pad.axes[FGP_AXIS_LT] = 1.0f;
     r.tick();
     CHECK(r.top() == "world.look");
-    CHECK(bd::stick_role(*r.ctx, bd::Stick::Right) == bd::Role::Pan);
-    CHECK(bd::stick_role(*r.ctx, bd::Stick::Left) == bd::Role::Walk);
+    /* owner, 2026-12-21: the left stick pans, the right stick keeps browsing */
+    CHECK(bd::stick_role(*r.ctx, bd::Stick::Left) == bd::Role::Pan);
+    CHECK(bd::stick_role(*r.ctx, bd::Stick::Right) == bd::Role::Select);
     r.pad.axes[FGP_AXIS_LT] = 0;
     r.tick();
     CHECK(r.top() == "world.walk");
     CHECK(contains(r.take_actions(), "camera.center/tap"));
 
-    /* LB held: world.select (browse); A and RB are ignored there, B cancels the bumper */
+    /* the bare right stick browses; LB is free in the world */
+    CHECK(bd::stick_role(*r.ctx, bd::Stick::Right) == bd::Role::Select);
+    CHECK(bd::lookup(*r.ctx, FGP_BTN_LSHOULDER) == nullptr);
     r.down(FGP_BTN_LSHOULDER);
-    r.tick();
-    CHECK(r.top() == "world.select");
-    CHECK(bd::lookup(*r.ctx, FGP_BTN_SOUTH) == nullptr);
-    CHECK(bd::lookup(*r.ctx, FGP_BTN_RSHOULDER) == nullptr);
-    r.click(FGP_BTN_EAST);
     r.tick();
     CHECK(r.top() == "world.walk");
     auto acts = r.take_actions();
-    CHECK(contains(acts, "select.cancel/press"));
-    CHECK(contains(acts, "select.browse/cancel"));
+    CHECK(acts.empty());
     r.up(FGP_BTN_LSHOULDER);
     r.tick();
 
@@ -433,7 +430,7 @@ TEST_CASE("bindings: toggle variants follow the hold.*_mode tunables") {
 TEST_CASE("bindings: stick clicks") {
     SUBCASE("L3 is never bindable; R3 only where the right stick is idle") {
         Rig r({R"({"bindings":{"contexts":{
-            "world":   {"inputs":{"l3":"host:options","r3":"host:inventory"}},
+            "world":   {"sticks":{"rs":"off"},"inputs":{"l3":"host:options","r3":"host:inventory"}},
             "ui":      {"inputs":{"r3":"nav.commit"}},
             "options": {"inputs":{"l3":"none"}} }}})"});
         r.fh.state.player_tile = 120;
@@ -448,12 +445,12 @@ TEST_CASE("bindings: stick clicks") {
         /* R3 works while the right stick is idle ... */
         r.click(FGP_BTN_RSTICK);
         CHECK(bd::queued_commands(*r.ctx) == 1);
-        /* ... and is ignored while a held mode owns it */
-        r.down(FGP_BTN_LSHOULDER);
+        /* ... and is ignored while a held mode is on (hold LT) */
+        r.pad.axes[FGP_AXIS_LT] = 1.0f;
         r.tick();
         r.click(FGP_BTN_RSTICK);
         CHECK(bd::queued_commands(*r.ctx) == 1);
-        r.up(FGP_BTN_LSHOULDER);
+        r.pad.axes[FGP_AXIS_LT] = 0;
         r.tick();
         /* the ui R3 entry was refused: nothing bound on screens */
         r.fh.screen_tag = "options";
@@ -542,12 +539,15 @@ TEST_CASE("bindings: southpaw preset swaps sticks, bumpers and triggers") {
     CHECK(x > 0.5f);
     r.pad.axes[FGP_AXIS_RX] = 0;
     r.tick();
-    /* physical RB is the logical LB: browsing */
-    r.down(FGP_BTN_RSHOULDER);
+    /* the physical left stick browses */
+    r.pad.axes[FGP_AXIS_LX] = 0.8f;
     r.tick();
-    CHECK(contains(r.take_actions(), "select.browse/enter"));
-    r.up(FGP_BTN_RSHOULDER);
+    CHECK(bd::stick(*r.ctx, bd::Role::Select, &x, &y));
+    CHECK(x > 0.5f);
+    r.pad.axes[FGP_AXIS_LX] = 0;
     r.tick();
+    /* physical LB is the logical RB: the action wheel (aimed with the physical left stick) */
+    CHECK(bd::lookup(*r.ctx, FGP_BTN_RSHOULDER) != nullptr);
     /* in menus the physical right stick moves the focus */
     r.fh.screen_tag = "mainmenu";
     r.tick();

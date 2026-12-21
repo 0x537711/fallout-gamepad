@@ -4,7 +4,7 @@
 # walks only when the critter is 9 or more hexes away or the line to it is blocked; nearer, the
 # dialogue opens where the player stands. Fixture save fo2/arroyo-village (harness-scripts/saves.md):
 #   fo-dev-run -g fallout2 -L fo2/arroyo-village -l 21 -x <this> -o <dir> -- --dev-load-game=21
-# The LB + right-stick browse picks by true screen bearing from the player (select.h "THE RULE"),
+# The right-stick browse picks by true screen bearing from the player (select.h "THE RULE"),
 # so the stick must point at the villager's bearing, not just "left": a Pot lies 5 deg and
 # 3 deg off it. Bearings from the scene dump (clockwise from screen-up, player hot point to
 # hot point): near 264.4 deg (stick -0.9953,0.0975), far 267.1 deg (stick -0.9986,0.0541;
@@ -23,7 +23,7 @@ move_to @192,0
 wait_until engine.walk.moving=false 10s
 wait 1s
 expect host.player_tile=21111
-hold_with lb stick right -0.9953 0.0975 300ms
+stick right -0.9953 0.0975 300ms
 step
 expect world_focus.name="Arroyo Villager"
 press a
@@ -44,7 +44,7 @@ move_to @192,0
 wait_until engine.walk.moving=false 10s
 wait 1s
 expect host.player_tile=21705
-hold_with lb stick right -0.9986 0.0541 300ms
+stick right -0.9986 0.0541 300ms
 step
 expect world_focus.name="Arroyo Villager"
 press a

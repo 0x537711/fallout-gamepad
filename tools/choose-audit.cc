@@ -19,12 +19,12 @@
  *              of the set exactly once per round (interactable; targets in combat scenes)
  *   pointing   on every browse page, the right stick swept through 360 degrees in 1 degree
  *              steps at full deflection highlights every candidate in scope; and for every
- *              candidate, LB + point at its assigned direction + release both together makes
- *              it the focus
+ *              candidate, pointing the bare right stick at its direction and letting it
+ *              centre makes it the focus
  *   highlight  on every tick outside browsing exactly the focus is outlined and it is what an
- *              A press acts on; while browsing at most one thing is outlined; a centred release
+ *              A press acts on; while browsing at most one thing is outlined; B while pointing
  *              changes nothing
- *   still      with no input for 60 s the focus never changes; with LB held and the stick still
+ *   still      with no input for 60 s the focus never changes; with the right stick held still
  *              for 2 s the highlight never changes
  *   drawn      while browsing the draw list holds only the world focus module's label and hint
  *              line (counted on the draw list, not pixels)
@@ -464,7 +464,7 @@ void audit_pointing(Audit &a, const std::vector<fgp_handle> &want) {
     for (size_t pi = 0; pi < pages.size(); ++pi) {
         a.settle();
         const fgp_handle f0 = w::focus::info(*a.ctx).handle;
-        a.pad.buttons |= 1u << FGP_BTN_LSHOULDER;
+        a.stick(0, 1.0f); /* a bare push of the right stick starts the browse */
         a.run(2);
         for (size_t k = 0; k < pi; ++k)
             a.click(FGP_BTN_DPAD_RIGHT);
@@ -488,13 +488,12 @@ void audit_pointing(Audit &a, const std::vector<fgp_handle> &want) {
                 }
             }
         }
-        /* centred release: nothing changes */
+        /* B while pointing, then centring: nothing changes */
+        a.click(FGP_BTN_EAST);
         a.centre();
         a.run(int(p.latch_ms * 1000 / kTickUs) + 3);
-        a.pad.buttons &= ~(1u << FGP_BTN_LSHOULDER);
-        a.run(2);
         if (w::focus::info(*a.ctx).handle != f0)
-            Audit::add(a.fail_hl, "a centred release changed the focus");
+            Audit::add(a.fail_hl, "B while pointing changed the focus");
     }
     std::set<fgp_handle> shadowed; /* behind a nearer thing within select.tie_deg: D-pad only */
     for (const w::sel::Page &pg : pages)
@@ -508,25 +507,23 @@ void audit_pointing(Audit &a, const std::vector<fgp_handle> &want) {
         if (in_scope && !reached.count(h) && !shadowed.count(h))
             Audit::add(a.fail_point, "sweep never highlights " + a.name(h));
     }
-    /* engage / release: point at each candidate's direction, release both together */
+    /* engage / release: point at each candidate's direction, let the stick centre */
     for (size_t pi = 0; pi < pages.size(); ++pi)
         for (const w::sel::Slot &s : pages[pi]) {
             if (s.shadowed)
                 continue; /* pointing at its bearing highlights the nearer thing, by the rule */
             a.settle();
-            a.pad.buttons |= 1u << FGP_BTN_LSHOULDER;
+            a.stick(s.deg, 1.0f);
             a.run(2);
             for (size_t k = 0; k < pi; ++k)
                 a.click(FGP_BTN_DPAD_RIGHT);
-            a.stick(s.deg, 1.0f);
             a.run(settle_ticks);
             a.centre();
-            a.pad.buttons &= ~(1u << FGP_BTN_LSHOULDER);
             a.run(2);
             const w::focus::Info i = w::focus::info(*a.ctx);
             if (i.handle != s.handle)
-                Audit::add(a.fail_point, "LB + point at " + a.name(s.handle) + " + release chose " +
-                                             a.name(i.handle));
+                Audit::add(a.fail_point,
+                           "point at " + a.name(s.handle) + " + centre chose " + a.name(i.handle));
         }
 }
 

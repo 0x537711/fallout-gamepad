@@ -1,9 +1,9 @@
 # fgps v1
-# Browse bearing check (LB + right stick, select.h "THE RULE") on the Arroyo village fixture save
+# Browse bearing check (bare right stick, select.h "THE RULE") on the Arroyo village fixture save
 # (harness-scripts/saves.md):
 #   tools/fo-dev-run -g fallout2 -L fo2/arroyo-village -l 21 \
 #       -x harness-scripts/fo2/browse-bearing.fgps -o /tmp/fgp/bb -- --dev-load-game=21
-# One fresh LB hold per stick direction (8, clockwise from screen-up), released together with the
+# One fresh right-stick push per stick direction (8, clockwise from screen-up), released together with the
 # stick: the chosen focus must be the thing the rule names from the scene dump (the candidate
 # whose screen bearing from the player's ground point to its sprite base is closest to the stick,
 # within select.max_angle_deg; near-ties within select.tie_deg to the nearest).
@@ -20,35 +20,35 @@ press dpad_up                      # pad mode (the engine cursor hides)
 wait_until world_focus.set_count>=10 10s
 snapshot scene bb-scene
 dump bb-start
-hold_with lb stick right 0.0 -1.0 400ms
+stick right 0.0 -1.0 400ms
 wait 3 polls
 dump bb-n
 expect world_focus.source=browse world_focus.handle=0x3
-hold_with lb stick right 0.7071 -0.7071 400ms
+stick right 0.7071 -0.7071 400ms
 wait 3 polls
 dump bb-ne
 expect world_focus.source=browse world_focus.handle=0x4
-hold_with lb stick right 1.0 0.0 400ms
+stick right 1.0 0.0 400ms
 wait 3 polls
 dump bb-e
 expect world_focus.source=browse world_focus.handle=0x10
-hold_with lb stick right 0.7071 0.7071 400ms
+stick right 0.7071 0.7071 400ms
 wait 3 polls
 dump bb-se
 expect world_focus.source=browse world_focus.handle=0x13
-hold_with lb stick right 0.0 1.0 400ms
+stick right 0.0 1.0 400ms
 wait 3 polls
 dump bb-s
 expect world_focus.source=browse world_focus.handle=0xd
-hold_with lb stick right -0.7071 0.7071 400ms
+stick right -0.7071 0.7071 400ms
 wait 3 polls
 dump bb-sw
 expect world_focus.source=browse world_focus.handle=0xe
-hold_with lb stick right -1.0 0.0 400ms
+stick right -1.0 0.0 400ms
 wait 3 polls
 dump bb-w
 expect world_focus.source=browse world_focus.handle=0x5
-hold_with lb stick right -0.7071 -0.7071 400ms
+stick right -0.7071 -0.7071 400ms
 wait 3 polls
 dump bb-nw
 expect world_focus.source=browse world_focus.handle=0x2

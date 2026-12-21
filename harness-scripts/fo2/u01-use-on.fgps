@@ -9,7 +9,7 @@
 # 2. Lockpick a door: Skilldex -> Lockpick -> four D-pad steps to the locked Door at 23290
 #    (doors[29]) -> A: the player walks there and the door is unlocked.
 # 3. Item on scenery: beside the Bulletin Board, RT (the item button) with the Stimpak ->
-#    targeting.use in item mode -> hold LB and point at the board -> A: last_act type 7 =
+#    targeting.use in item mode -> point the right stick at the board -> A: last_act type 7 =
 #    FGP_CMD_USE_ITEM_ON on it, and the engine answers "That does nothing.".
 # 4. B in targeting.use cancels (host action cancel_use).
 # The pad mode starts with B: D-pad up would swap hands, away from the Stimpak.
@@ -61,7 +61,7 @@ expect modules.world_use.confirms=2
 dump u01-lockpick-after
 
 # 3. A Stimpak on the Bulletin Board (usable scenery at 25086): walk beside it (25085), RT, then
-#    hold LB and point left at it (browsing; it is west of the player there, the nearest thing
+#    point the right stick left at it (browsing; it is west of the player there, the nearest thing
 #    that way owns the direction).
 move_to 25085 walk
 wait_until host.player_tile=25085 host.player_moving=false 40s
@@ -71,7 +71,7 @@ wait_until context=targeting.use 10s
 wait 300ms
 expect modules.world_use.mode=item modules.world_use.label=Stimpak modules.world_use.targets[0].name=Self
 dump u01-item-entry
-hold_with lb stick right -1.0 0.0 300ms
+stick right -1.0 0.0 300ms
 wait 300ms
 expect "modules.world_use.focus.name=Bulletin Board" modules.world_use.focus.tile=25086 modules.world_focus.source=browse
 dump u01-item-before

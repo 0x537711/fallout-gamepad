@@ -316,16 +316,12 @@ TEST_CASE("targeting.use: an item may go on scripted scenery, reached by browsin
     /* the automatic exploration focus (the Rock, nearest) is a legal item target: kept */
     CHECK(r.focus_name() == "Rock");
     CHECK(wf::info(*r.ctx).source == wf::Source::Use);
-    /* hold LB and point at the Well (225 degrees), release: the Well is chosen */
-    r.down(FGP_BTN_LSHOULDER);
-    r.tick();
-    CHECK(r.top() == "world.select");
+    /* point the right stick at the Well (225 degrees), let it centre: the Well is chosen */
     float x = float(std::sin(w::deg_to_rad(225))), y = float(-std::cos(w::deg_to_rad(225)));
     r.pad.axes[FGP_AXIS_RX] = x;
     r.pad.axes[FGP_AXIS_RY] = y;
     r.run(100);
-    r.up(FGP_BTN_LSHOULDER);
-    r.tick();
+    CHECK(wf::info(*r.ctx).browsing);
     r.pad.axes[FGP_AXIS_RX] = 0;
     r.pad.axes[FGP_AXIS_RY] = 0;
     r.run(50);

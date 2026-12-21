@@ -8,6 +8,7 @@
 
 #include "context/context.h"
 #include "input/bindings.h"
+#include "input/gesture.h"
 #include "overlay/drawlist.h"
 #include "overlay/hud.h"
 #include "tuning/tunables.h"
@@ -24,6 +25,7 @@
 
 #include <algorithm>
 #include <cinttypes>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <new>
@@ -39,6 +41,8 @@ struct State {
     amb::Ambient ambient;
     cyc::Stepper stepper;
     sel::Browser browser;
+    bool stick_browse = false;    /* the browse was started by a bare right-stick push */
+    bool rs_wait_neutral = false; /* one stick browse per push: wait for the stick to centre */
 
     fgp_handle handle = FGP_HANDLE_NONE;
     Source source = Source::None;
@@ -320,13 +324,66 @@ void on_browse_exit(Ctx &ctx, State &s) {
     set_focus(ctx, s, h, Source::Browse);
 }
 
+/* A held button whose binding aims with the right stick (hold RB's action wheel, hold Menu's
+   shortcuts wheel) owns that stick: pointing does not start while it is down, and a pointing
+   in progress is dropped. */
+bool rs_claimed(Ctx &ctx) {
+    gesture::Engine *eng = gesture::engine(ctx);
+    if (!eng)
+        return false;
+    for (int i = 0; i < gesture::kInputCount; ++i) {
+        if (!eng->down(i))
+            continue;
+        const bindings::Binding *b = bindings::lookup(ctx, i);
+        if (b &&
+            (b->spec.aim == gesture::AimStick::Right || b->spec.aim == gesture::AimStick::Either))
+            return true;
+    }
+    return false;
+}
+
+/* Browse on a bare right-stick push (owner, 2026-12-21): where the context gives the right
+   stick the select role, pushing it past select.engage starts a browse exactly as hold LB did,
+   and letting it centre ends it (Browser::release: the highlighted thing, or the one within
+   select.latch_ms, is chosen). One browse per push. */
+void stick_browse(Ctx &ctx, State &s) {
+    if (!s.browser.active())
+        s.stick_browse = false; /* cancelled elsewhere (a screen, a reset, the use set) */
+    float x = 0, y = 0;
+    const bool has = bindings::stick(ctx, bindings::Role::Select, &x, &y) && !rs_claimed(ctx);
+    const double mag = has ? std::hypot(double(x), double(y)) : 0.0;
+    const sel::Params p = sel::params(ctx);
+    if (s.stick_browse && !has) {
+        s.browser.cancel(); /* a wheel took the stick: nothing is chosen */
+        s.stick_browse = false;
+        s.rs_wait_neutral = true;
+    }
+    if (!s.stick_browse && mag < p.release)
+        s.rs_wait_neutral = false;
+    if (has && !s.browser.active() && !s.rs_wait_neutral && mag >= p.engage) {
+        on_browse_enter(ctx, s);
+        s.stick_browse = s.browser.active();
+        s.rs_wait_neutral = true;
+    }
+}
+
 void handle_actions(Ctx &ctx, State &s) {
     for (const bindings::ActionEvent &e : bindings::actions(ctx)) {
         if (!e.action)
             continue;
         const std::string &id = e.action->name;
         const bool trig = e.phase == bindings::Phase::Press || e.phase == bindings::Phase::Repeat;
-        if (id == "target.next" && trig && !s.browser.active()) {
+        if ((id == "target.next" || id == "target.prev") && trig && s.stick_browse &&
+            s.browser.active()) {
+            /* while the right stick points, D-pad left/right page the groups of things */
+            if (!s.browser.page(id == "target.next" ? 1 : -1))
+                bump(ctx, s, "one_page");
+        } else if (id == "world.cancel" && trig && s.stick_browse && s.browser.active()) {
+            /* B while pointing: nothing is chosen, the focus never changed */
+            s.browser.cancel();
+            s.stick_browse = false;
+            s.rs_wait_neutral = true;
+        } else if (id == "target.next" && trig && !s.browser.active()) {
             on_step(ctx, s, 1);
         } else if (id == "target.prev" && trig && !s.browser.active()) {
             on_step(ctx, s, -1);
@@ -460,6 +517,7 @@ void f_tick(Ctx &ctx, void *p, uint64_t now_us) {
         }
         set_focus(ctx, s, FGP_HANDLE_NONE, Source::None);
     }
+    stick_browse(ctx, s);
     if (s.browser.active()) {
         std::vector<fgp_handle> gone;
         for (const sel::Page &pg : s.browser.pages())
@@ -469,8 +527,14 @@ void f_tick(Ctx &ctx, void *p, uint64_t now_us) {
         for (fgp_handle h : gone)
             s.browser.drop(h);
         float x = 0, y = 0;
-        bindings::stick(ctx, bindings::Role::Select, &x, &y);
+        if (!s.stick_browse || !rs_claimed(ctx))
+            bindings::stick(ctx, bindings::Role::Select, &x, &y);
         s.browser.update(x, y, now_us, sel::params(ctx));
+        if (s.stick_browse && !s.browser.engaged()) {
+            /* the stick centred: what it pointed at (or within select.latch_ms) is chosen */
+            on_browse_exit(ctx, s);
+            s.stick_browse = false;
+        }
     }
 
     /* chosen focus lapse: walked far enough and the thing is beyond the automatic radius */

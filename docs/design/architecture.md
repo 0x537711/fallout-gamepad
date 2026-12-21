@@ -26,7 +26,7 @@ Clean-room rule: this library is original work. Engine source is read only to fi
    - A thing chosen by stepping or a held selection is the **chosen focus**; it lapses by the UX rule.
 2. **The right stick is idle in the world** unless LT (camera), RB/LB (held selection) or an open wheel claims it. Stick roles per context are data, and they drive the new **stick-click rule** (§3.3): a stick's click is never bound where that stick steers; the validator and the remapper refuse it, and R3 is ignored at run time while a held mode or wheel owns the right stick.
 3. **Wheels** (formerly radials, §3.14): the **action wheel** on hold A and the **shortcuts wheel** on hold Menu. Either stick steers; released with nothing highlighted, the wheel stays open and A picks, B closes. The API keeps the name `radial` (`fgp_radial_item`, `FGP_CMD_RADIAL_PICK`) for ABI stability.
-4. **Bindings** follow UX §2.3: View = Inventory, D-pad ↑ = swap hands, D-pad ↓ tap = attack mode and hold = Sneak, LT + RS = camera, LB/RB = tabs and regions on screens only.
+4. **Bindings** follow UX §2.3: View = Inventory, D-pad ↑ = swap hands, D-pad ↓ tap = attack mode and hold = Sneak, LT + LS = camera (UX v4.3; LT + RS before), LB/RB = tabs and regions on screens only.
 5. **Combat destination steps hex by hex** (§3.10, replacing the continuous marker): the stick picks one of twelve screen directions, holding repeats at a rate that follows deflection, and the destination is **fenced into the hexes reachable with the AP left**, checked per step with `query_path`. It never selects a thing. It is shown with the **engine's own hex cursor** (`msef000.frm`) and AP number, placed through the pointer path. (The `dest.motion = glide` comparison mode was cut by the owner, 2026-12-19: hex steps only.) Use-on and attack targeting have **no marker** at all.
 6. **World map has no marker** (§3.12): the left stick **steers the party** (a destination re-issued a short way ahead, stop on release); D-pad ←/→ step through known places; D-pad ↑/↓ walk the location list; settling on a place when stopping inside its circle; cruise is T2. The contingent fallback (a destination by map square) is designed, not built.
 7. **Hex outline shape fixed** (§3.16): `FGP_DRAW_HEX_OUTLINE` is Fallout's own tile hexagon, pointy-top in a 32×16 box (the engine's `_tile_grid` art), not a generic flat-top hexagon. The destination itself uses the engine's hex cursor art, so the overlay outline is only for secondary marks.
@@ -39,7 +39,7 @@ Clean-room rule: this library is original work. Engine source is read only to fi
 
 1. **Exploration is stick-walk** (`world.walk`, new §3.8), built early behind a mechanical walk report. The owner accepted it on 2026-12-19 and it ships with its current values; the hold-RT path walk is dropped. The path query and the path-line widget serve the combat marker (§3.10, §3.11).
 2. **Right-stick picker** (§3.7) replaces v2's `target_flick` and the "world focus" heuristic. It covers the cone with one widening, the distance-and-angle score, settle, lock-while-held, resteer, same-direction stepping, pins and the beam. The **ambient pick** adds a switch margin and time plus a press guard. **LB/RB cycling** is a distance-ordered ring. The same engine serves combat hostiles, use-on targets and world-map locations.
-3. **Camera module** (§3.9): follow with a dead box, the **LT hold** (`camera.look`: RS pans, LS keeps walking, Survey), return on the subject's next move with an ease, **tap LT** to recentre or bring the marker home, and an off-screen arrow. There is no engine hook. The engine has no automatic follow, so the camera is driven by adapter scroll commands.
+3. **Camera module** (§3.9): follow with a dead box, the **LT hold** (`camera.look`: LS pans and does not walk (UX v4.3), Survey), return on the subject's next move with an ease, **tap LT** to recentre or bring the marker home, and an off-screen arrow. There is no engine hook. The engine has no automatic follow, so the camera is driven by adapter scroll commands.
 4. **Hex marker is continuous** (§3.10). Its position is sub-pixel, its speed follows deflection along the stick angle, and only what is drawn is quantised to a hex. The D-pad does not move it. In use-on targeting, the left stick is the marker immediately. There is no six-direction stepping.
 5. Bindings follow UX §2. Changes:
    - **Shortcuts radial on hold Menu**; tap Menu opens Options.
@@ -106,7 +106,7 @@ Clean-room rule: this library is original work. Engine source is read only to fi
 | Engine coupling | One host vtable (`fgp_host`). All engine knowledge lives in the **adapter** inside the engine fork. |
 | Engine footprint | About **60 changed lines in 12 existing files**, plus a ~25-line window visitor and a ~20-line world-map accessor block. |
 | Pointer | **No gamepad pointer, and nothing that behaves like one.** The library *places* the engine cursor only to activate UI elements and to show the native hex/AP cursor on the combat destination hex. A real mouse, trackpad and touch keep working, with arbitration on each event. |
-| World model | One **world focus**, set by automatic focus, **D-pad ←/→ stepping**, or **browsing** (hold LB + RS, nearest wins a direction, nothing drawn). Acting: tap A default action; hold A (LS steers) or hold RB (RS steers) = action wheel. Exploration: **stick-walk**. Combat: the same focus for targets, plus a **destination hex that steps** within reachable hexes. Use-on and attack targeting: focus only, no marker. World map: **the left stick steers the party**, D-pad steps places, no marker. |
+| World model | One **world focus**, set by automatic focus, **D-pad ←/→ stepping**, or **browsing** (a bare push of RS since UX v4.3, hold LB + RS before; nearest wins a direction, nothing drawn). Acting: tap A default action; hold A (LS steers) or hold RB (RS steers) = action wheel. Exploration: **stick-walk**. Combat: the same focus for targets, plus a **destination hex that steps** within reachable hexes. Use-on and attack targeting: focus only, no marker. World map: **the left stick steers the party**, D-pad steps places, no marker. |
 | Menus | **Declared focus graphs** on every original screen. The fallback ladder (geometric → keys → cell grid) is for unmapped and mod screens only, and it is a release gate that no original screen reaches it. |
 | Overlay | A renderer-agnostic draw list, composited as an RGBA layer after the game texture (`svga.cc renderFrame`). Margins are allowed. It never draws into the 8-bit framebuffer. |
 | Glyphs | Our own CC0 SVG set → checked-in atlas. **Monochrome tintable** (default, green/amber) plus **coloured** sets. Wheel wedge icons and the destination hex come from the player's game data at run time. |
@@ -271,7 +271,7 @@ world/candidates.cc       candidate sets from enum_objects, revalidation
 world/focus.cc            the one world focus: source, chosen vs automatic, lapse, press guard, label
 world/ambient.cc          automatic focus (heading score, switch margin/time)
 world/cycle.cc            D-pad stepping: frozen order, groups, wrap, "3 / 7"
-world/select.cc           browse (hold LB): true screen bearings, near-tie to nearest, pages, hysteresis, latch
+world/select.cc           browse (bare RS): true screen bearings, near-tie to nearest, pages, hysteresis, latch
 world/hexgrid.cc          hex lattice from profile data, twelve directions, neighbour via screen_to_tile
 world/walk.cc             stick-walk
 world/camera.cc           follow, LT look, Survey, return, recentre, edge arrow
@@ -626,7 +626,7 @@ UX §4.3 is normative ("One focus, three ways to set it"). All values are `ambie
 | Feedback | The normal highlight moves; "3 / 7" beside the name for 2 s (`cycle.count_label`) |
 | Repeat | Navigation repeat (§3.2). Stepping never acts |
 
-**Browse** (`select.cc`, `select.browse` on hold LB, A#17). Runs while the `world.select` held mode is active. **It draws nothing but the focus highlight, its name label and "[A] <verb>".**
+**Browse** (`select.cc`, A#17). **UX v4.3 (2026-12-21): started by a bare push of the right stick** wherever the context gives it the `select` role (`world`, `combat.turn`, `combat.wait`, both targeting contexts): `world/focus.cc stick_browse` begins a browse when the stick passes `select.engage`, ends it when `Browser::update` reports the stick centred (the latch keeps the last highlight, so the release chooses it), cancels it on B (`world.cancel`) or when a held button aims with the right stick (RB / Menu wheels), and starts at most one browse per push. Below, "LB down" reads "the push that starts the browse" and "LB release" "the stick centring". The older held mode (`select.browse`, the `world.select` overlay) is kept for layers that bind it and is unbound by default. **It draws nothing but the focus highlight, its name label and "[A] <verb>".**
 
 1. **On LB down**, snapshot:
    - the set `S`: candidates on screen with `hex_distance ≤ select.radius_hexes` (0 = no limit, the default). In combat and targeting the context's target set is used.
@@ -714,7 +714,7 @@ UX §4.3 camera rules. All values are `camera.*` tunables. Fallout's engine **do
 | State | Behaviour |
 |---|---|
 | follow (default) | Exploration: keep the player inside `camera.dead_box` (100×75 at 640×480, scaled). Combat: keep the destination hex in view when one is shown, else the player, scrolling minimally. |
-| look (LT held) | Follow suspended. RS pans at `camera.pan_speed` × deflection; tile-step scrolls are accumulated from sub-tile velocity. The left stick keeps working (walk or destination). **Survey**: every candidate gets a faint outline and a name label. |
+| look (LT held) | Follow suspended. LS pans (UX v4.3; `world.look` gives the left stick the `pan` role) at `camera.pan_speed` × deflection; tile-step scrolls are accumulated from sub-tile velocity. The character does not walk (nor the destination move); on leaving look the left stick is gated until neutral. **Survey**: every candidate gets a faint outline and a name label. |
 | parked (after LT release) | The camera stays put. On the subject's next move, ease back over `camera.recenter_ms` (400), or immediately if already walking. Combat: the next destination step scrolls just enough. |
 | tap LT | Recentre on the player now. In combat this also clears the destination. |
 | always | An off-screen arrow at the screen edge points to the subject. Recentre on combat start and turn start (setting). |
@@ -1188,7 +1188,7 @@ load_save f2-arroyo-start        # via the in-game Load screen, driven by the pa
 wait_until context=world.walk 30s
 expect focus.kind=door
 press dpad_right                 # step to the next thing
-hold_with lb stick right 0.0 -1.0 300ms   # browse: LB down, point up, release both (v4 grammar addition, task P01)
+stick right 0.0 -1.0 300ms               # browse: push the right stick up, let it centre (UX v4.3; was hold_with lb ...)
 snapshot ui mainmenu             # screen snapshot -> outdir (copy into snapshots/ when authoring)
 snapshot scene arroyo-1          # scene dump -> outdir
 walk_graph report=mm-walk.json frames=on activate=safe safe=options
@@ -1244,7 +1244,7 @@ Maps: Arroyo village, Klamath, Den east, Vault City courtyard, plus two Fo1in2 m
 
 **Audit** (layer 1, agents). `choose_audit` live, or `tools/choose-audit` offline over `scenes/<profile>/*.json` (scene dumps). It replays the real `cycle` and `select` code with the active tunables:
 
-**Status: live `choose_audit` implemented by R02** (`src/harness/audit.{h,cc}`; `audit.h` is the authority). The same five gates as the offline tool, driven through the script device on the running game: 60 s (or `still=DUR`) with no input, then LB held with the stick still for 2 s; stepping both ways from the automatic focus (a candidate that left the set during a round is not held against it); a 360° sweep per browse page and LB + point + release for every thing, using the pages the module itself snapshotted at LB down (`focus::browse_pages`); highlight = A target every poll outside browsing; the draw list while browsing. Report `NAME.json` (`data/schema/choose-audit.schema.json`). The first live run found the A01 hint bar ("A <verb>") drawn while LB browses, where A is ignored: it is now hidden while browsing. (G02c, owner decision 2026-12-19: the browsed thing gets "[A] <verb>" beside its label again; the gate counts it as part of the focus label.) Drill scene scripts `harness-scripts/<profile>/r02-scene-<scene>.fgps` dump the five drill scenes into `scenes/<profile>/` (sparse, row, crowd, stacked, fight) and audit them live; results in `docs/plan/handover/reports/choose/`.
+**Status: live `choose_audit` implemented by R02** (`src/harness/audit.{h,cc}`; `audit.h` is the authority). The same five gates as the offline tool, driven through the script device on the running game: 60 s (or `still=DUR`) with no input, then the right stick held still for 2 s; stepping both ways from the automatic focus (a candidate that left the set during a round is not held against it); a 360° sweep per browse page and point + centre for every thing, using the pages the module itself snapshotted when the push began the browse (`focus::browse_pages`); the old centred-release gate is now "B while pointing changes nothing" (UX v4.3); highlight = A target every poll outside browsing; the draw list while browsing. Report `NAME.json` (`data/schema/choose-audit.schema.json`). The first live run found the A01 hint bar ("A <verb>") drawn while LB browses, where A is ignored: it is now hidden while browsing. (G02c, owner decision 2026-12-19: the browsed thing gets "[A] <verb>" beside its label again; the gate counts it as part of the focus label.) Drill scene scripts `harness-scripts/<profile>/r02-scene-<scene>.fgps` dump the five drill scenes into `scenes/<profile>/` (sparse, row, crowd, stacked, fight) and audit them live; results in `docs/plan/handover/reports/choose/`.
 
 **Status: offline audit implemented by P01** (`tools/choose-audit.cc`, built with the tools; the live `choose_audit` command stays with R02). It loads a scene dump into a stand-in host and runs the whole library on it (every module, the real bindings and `world_focus`), driven by synthesised pad input, so the gates test the code the game runs, not a re-implementation: `choose-audit [--set KEY=VALUE]... [--preset NAME] [--json] SCENE|DIR...`, exit 0 / 1 (a gate failed) / 2. The 60 s no-change gate runs on the static scene there (the live version with moving NPCs is R02's). ctest `choose-audit` runs it over `scenes/` and `tests/fixtures/scenes/` with the default tunables; scene dumps are JSON only.
 - stepping from the automatic focus through the whole order, both directions;
@@ -1255,7 +1255,7 @@ Maps: Arroyo village, Klamath, Den east, Vault City courtyard, plus two Fo1in2 m
 | Reachable by stepping: every candidate appears exactly once in the step order | **gate, 100%** |
 | Reachable by pointing: every candidate in scope owns a slice of directions on some page | **gate, 100%** |
 | Highlight matches target: the thing an A press would act on is always the one outlined | **gate** |
-| No unprompted change: with no input, focus never changes over 60 s of a live scene; with LB held and the stick still, the highlight never changes | **gate, 0** |
+| No unprompted change: with no input, focus never changes over 60 s of a live scene; with the right stick held still, the highlight never changes | **gate, 0** |
 | Nothing drawn: while browsing the draw list holds only the focus label and its "[A] <verb>" badge (checked on the draw list, not pixels) | **gate** |
 | Slice widths; share of candidates not on the first page | data |
 | Direction error: true angle vs the middle of the assigned slice | data |

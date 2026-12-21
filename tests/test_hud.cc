@@ -346,22 +346,20 @@ TEST_CASE("hud: world: [A] <verb> beside the focused thing's name label, nothing
     CHECK(r.badge().empty());
 }
 
-TEST_CASE("hud: world: the verb shows while LB browses too, and not under an open wheel") {
+TEST_CASE("hud: world: the verb shows while the right stick browses too, and not under an open "
+          "wheel") {
     HudRig r;
     r.world();
     r.tick();
     r.pad_mode();
-    r.down(FGP_BTN_LSHOULDER);
-    r.run(100);
-    REQUIRE(fgp::world::focus::info(*r.ctx).browsing);
-    r.pad.axes[FGP_AXIS_RX] = 0.9f; /* the door is right of the player */
+    r.pad.axes[FGP_AXIS_RX] = 0.9f; /* a bare push browses; the door is right of the player */
     r.pad.axes[FGP_AXIS_RY] = -0.3f;
     r.run(200);
+    REQUIRE(fgp::world::focus::info(*r.ctx).browsing);
     REQUIRE(fgp::world::focus::info(*r.ctx).shown != FGP_HANDLE_NONE);
     CHECK(r.badge().rfind("a ", 0) == 0);
     r.pad.axes[FGP_AXIS_RX] = 0;
     r.pad.axes[FGP_AXIS_RY] = 0;
-    r.up(FGP_BTN_LSHOULDER);
     r.run(100);
     fgp::world::focus::choose(*r.ctx, 7, fgp::world::focus::Source::Step);
     r.tick();

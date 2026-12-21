@@ -163,21 +163,26 @@ TEST_CASE("world act: no world badge off the map") {
     CHECK(!r.draws_hint());
 }
 
-TEST_CASE("world act: while LB browses A does nothing (R02 drawn gate); the badge names the "
-          "browsed thing's verb") {
+TEST_CASE("world act: while the right stick browses A does nothing (R02 drawn gate); the badge "
+          "names the browsed thing's verb") {
     WorldRig r;
     wf::choose(*r.ctx, 7, wf::Source::Step);
     r.tick();
     REQUIRE(r.draws_hint());
-    r.down(FGP_BTN_LSHOULDER);
+    r.pad.axes[FGP_AXIS_RX] = 1.0f; /* a bare push browses */
     for (int i = 0; i < 30; ++i)
         r.tick();
     REQUIRE(wf::info(*r.ctx).browsing);
     CHECK(act::hint_text(*r.ctx).empty());
     CHECK(r.draws_hint() == (wf::info(*r.ctx).shown != FGP_HANDLE_NONE));
-    r.up(FGP_BTN_LSHOULDER);
+    /* B while pointing: the browse ends, nothing chosen; then the stick centres */
+    r.down(FGP_BTN_EAST);
+    r.tick();
+    r.up(FGP_BTN_EAST);
+    r.pad.axes[FGP_AXIS_RX] = 0;
     for (int i = 0; i < 5; ++i)
         r.tick();
+    CHECK(wf::info(*r.ctx).handle == 7);
     CHECK(!wf::info(*r.ctx).browsing);
     CHECK(act::hint_text(*r.ctx) == "A Open");
     CHECK(r.draws_hint());

@@ -215,15 +215,16 @@ TEST_CASE("camera: LT pans, parks on release, and the next step returns the came
     r.step();
     CHECK(r.top() == "world.look");
     CHECK(r.mode() == cam::Mode::Look);
-    /* full right stick for 500 ms at 1.0 screen heights/s: 360 px -> 11 x-steps */
-    r.pad.axes[FGP_AXIS_RX] = 1.0f;
+    /* full left stick (it pans under LT) for 500 ms at 1.0 screen heights/s: 360 px -> 11 x-steps
+     */
+    r.pad.axes[FGP_AXIS_LX] = 1.0f;
     r.steps(500);
-    r.pad.axes[FGP_AXIS_RX] = 0;
+    r.pad.axes[FGP_AXIS_LX] = 0;
     r.step();
     CHECK(r.scroll_cmds > 0);
     CHECK(r.dx() <= -320);
     CHECK(r.dx() >= -400);
-    /* the left stick still walks under LT: the player moves, the camera does not follow */
+    /* the player moving under LT (a walk already under way): the camera does not follow */
     const int before = r.scroll_cmds;
     const int dx_look = r.dx();
     r.walk_hex(-32, 0);
@@ -261,9 +262,9 @@ TEST_CASE("camera: released while walking returns at once; return_mode tap_only 
     CamRig r;
     r.lt(true);
     r.step();
-    r.pad.axes[FGP_AXIS_RX] = -1.0f;
+    r.pad.axes[FGP_AXIS_LX] = -1.0f;
     r.steps(300);
-    r.pad.axes[FGP_AXIS_RX] = 0;
+    r.pad.axes[FGP_AXIS_LX] = 0;
 
     SUBCASE("already walking") {
         r.fh.state.player_flags = FGP_PF_MOVING;
@@ -317,9 +318,9 @@ TEST_CASE("camera: the return ends when the centred player sits half a step off 
     r.step();
     r.lt(true);
     r.step();
-    r.pad.axes[FGP_AXIS_RY] = 1.0f;
+    r.pad.axes[FGP_AXIS_LY] = 1.0f;
     r.steps(300);
-    r.pad.axes[FGP_AXIS_RY] = 0;
+    r.pad.axes[FGP_AXIS_LY] = 0;
     r.lt(false);
     r.step();
     r.walk_hex(0, 0);
@@ -336,9 +337,9 @@ TEST_CASE("camera: a return whose steps do not move the view ends after a second
     CamRig r;
     r.lt(true);
     r.step();
-    r.pad.axes[FGP_AXIS_RX] = 1.0f;
+    r.pad.axes[FGP_AXIS_LX] = 1.0f;
     r.steps(300);
-    r.pad.axes[FGP_AXIS_RX] = 0;
+    r.pad.axes[FGP_AXIS_LX] = 0;
     r.lt(false);
     r.step();
     /* the fake engine now accepts scrolls without moving the view */
@@ -379,9 +380,9 @@ TEST_CASE("camera: toggle mode, tap in and out; a double tap recentres") {
     r.step();
     CHECK(r.mode() == cam::Mode::Look);
     CHECK(r.top() == "world.look");
-    r.pad.axes[FGP_AXIS_RY] = 1.0f;
+    r.pad.axes[FGP_AXIS_LY] = 1.0f;
     r.steps(400);
-    r.pad.axes[FGP_AXIS_RY] = 0;
+    r.pad.axes[FGP_AXIS_LY] = 0;
     r.step();
     CHECK(r.dy() < 0);
     r.lt(true);
@@ -476,9 +477,9 @@ TEST_CASE("camera: an edge arrow points at the player when off screen") {
     CHECK(r.count_ops(FGP_DRAW_POLYLINE) == 0);
     r.lt(true);
     r.step();
-    r.pad.axes[FGP_AXIS_RX] = 1.0f;
+    r.pad.axes[FGP_AXIS_LX] = 1.0f;
     r.steps(2500); /* 1800 px: the player leaves the 1280 px view */
-    r.pad.axes[FGP_AXIS_RX] = 0;
+    r.pad.axes[FGP_AXIS_LX] = 0;
     r.step();
     CHECK(r.fh.state.player_x < 0);
     CHECK(r.state_value("edge_arrow") == "true");

@@ -43,18 +43,18 @@ expect world_focus.source=step world_focus.shown_style=1 world_focus.counts.step
 expect world_focus.name="Vault 13 Outer Door" world_focus.shown_name="Vault 13 Outer Door"
 dump p01-step-2
 
-hold_with lb stick right 0.0 -1.0 400ms
+stick right 0.0 -1.0 400ms                # a bare push browses (no LB)
 wait 3 polls
 expect world_focus.source=browse world_focus.counts.browse_choices=1 world_focus.name="Vault 13 Outer Door" world_focus.shown_style=1
 dump p01-browse-up
-hold_with lb stick right 0.0 1.0 400ms
+stick right 0.0 1.0 400ms
 wait 3 polls
 expect world_focus.source=browse world_focus.counts.browse_choices=2 world_focus.name="Cave Rat" world_focus.shown_style=1
 dump p01-browse-down
-hold lb 400ms
+hold lb 400ms                             # LB is free in the world: nothing happens
 wait 3 polls
-expect world_focus.counts.browses=3 world_focus.counts.browse_choices=2 world_focus.name="Cave Rat"
-dump p01-browse-centred
+expect world_focus.counts.browses=2 world_focus.counts.browse_choices=2 world_focus.name="Cave Rat"
+dump p01-browse-lb-free
 press b
 wait 5 polls
 expect world_focus.source=auto world_focus.name=Bones world_focus.shown_style=1

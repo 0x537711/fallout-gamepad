@@ -63,6 +63,7 @@ struct State {
     int last_base = -1;
 
     /* look */
+    bool pan_left = false;      /* the left stick had the pan role when look began */
     bool toggled = false;       /* world.look pushed by camera.look_toggle (we pop it) */
     uint64_t look_since = 0;    /* look entered */
     bool panned = false;        /* a pan step was issued during this look */
@@ -156,6 +157,8 @@ void enter_look(Ctx &ctx, State &s) {
     s.acc_x = s.acc_y = 0;
     s.pend_dx = s.pend_dy = 0;
     s.looks++;
+    /* the left stick pans (owner, 2026-12-21): it walks again only after it has centred */
+    s.pan_left = bindings::stick_role(ctx, bindings::Stick::Left) == bindings::Role::Pan;
     if (tv(ctx, s.t_survey) != 0)
         world::refresh(ctx);
 }
@@ -165,6 +168,11 @@ void leave_look(Ctx &ctx, State &s) {
     s.acc_x = s.acc_y = 0;
     s.parked_tile = ctx.host_state.player_tile;
     s.mode = Mode::Parked;
+    if (s.pan_left) {
+        if (gesture::Engine *eng = gesture::engine(ctx))
+            eng->gate_ls(); /* letting go of LT with the stick pushed must not start a walk */
+        s.pan_left = false;
+    }
     /* already walking: the return starts at once */
     if (tv(ctx, s.t_return) == 0 && (ctx.host_state.player_flags & FGP_PF_MOVING))
         begin_return(ctx, s);

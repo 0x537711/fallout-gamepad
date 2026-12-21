@@ -5,10 +5,10 @@
 # 1. First Aid on self: Skilldex -> First Aid -> targeting.use starts on Self -> A: host last_act
 #    type 6 = FGP_CMD_USE_SKILL_ON on the player, "You look healthy already.", game_time + 18000.
 # 2. Item on scenery: RT (the item button) with the Stimpak -> targeting.use in item mode -> hold
-#    LB and point at the Slot Machine at 20911 (218 degrees from the start tile, the nearest thing
+#    point the right stick at the Slot Machine at 20911 (218 degrees from the start tile, the nearest thing
 #    that way) -> A: last_act type 7 = FGP_CMD_USE_ITEM_ON on it; the engine answers "That does
 #    nothing.".
-# 3. Lockpick a door: back on the start tile, Skilldex -> Lockpick -> hold LB and point at the
+# 3. Lockpick a door: back on the start tile, Skilldex -> Lockpick -> point the right stick at the
 #    locked Door at 21483 (doors[6]; at 94 degrees, its browse slice is centred on 102 since the
 #    Desk beside it takes 87) -> A: the player walks there and unlocks it.
 # The pad mode starts with B: D-pad up would swap hands, away from the Stimpak.
@@ -43,7 +43,7 @@ wait_until context=targeting.use 10s
 wait 300ms
 expect modules.world_use.mode=item modules.world_use.label=Stimpak modules.world_use.targets[0].name=Self
 dump u01-item-entry
-hold_with lb stick right -0.616 0.788 300ms
+stick right -0.616 0.788 300ms
 wait 300ms
 expect "modules.world_use.focus.name=Slot Machine" modules.world_use.focus.tile=20911 modules.world_focus.source=browse
 dump u01-item-before
@@ -66,7 +66,7 @@ key skilldex_lockpick
 wait_until context=targeting.use 10s
 wait 300ms
 expect modules.world_use.mode=lockpick
-hold_with lb stick right 0.978 0.208 300ms
+stick right 0.978 0.208 300ms
 wait 300ms
 expect modules.world_use.focus.name=Door modules.world_use.focus.tile=21483 modules.world_focus.source=browse
 dump u01-lockpick-before

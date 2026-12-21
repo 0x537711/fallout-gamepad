@@ -8,23 +8,23 @@
  * tools/choose-audit, but driven through the script device against the running game, so NPCs keep
  * moving and the engine answers every query:
  *
- *   still      no input for DUR (default 60 s): the focus never changes; then LB held with the
- *              right stick still on the first slot's direction for kBrowseStillUs: the highlight
+ *   still      no input for DUR (default 60 s): the focus never changes; then the right stick
+ *              held still on the first slot's direction for kBrowseStillUs: the highlight
  *              never changes
  *   stepping   from the automatic focus, D-pad right n times and (after B and the freeze time)
  *              D-pad left n times, n = the set size at the start of the round: every candidate
  *              present for the whole round is visited exactly once (when the set lost a member
  *              during the round, its frozen order is shorter and a repeat is not a failure)
- *   pointing   per browse page (the pages the module snapshotted at LB down): the right stick
- *              swept through 360 degrees in 1 degree steps, one step per poll, highlights every
- *              slot of the page; and for every slot, LB + point at its assigned direction +
- *              release both chooses it (a candidate that vanished meanwhile is skipped)
- *   highlight  every poll outside browsing: the things outlined FGP_HL_FOCUS (by the library)
- *              among the candidates are exactly the focus, and it is what an A press acts on
- *   drawn      every poll while browsing: the draw list holds only the world focus label and hint
- * Data (no pass mark): slice widths, share beyond page 1, direction error, steps to reach.
- * The set is `interactable` (`targets` in combat, the module's rule). A gate failure is a script
- * failure; the report goes to NAME.json in the dump dir (default choose-audit-<NN>).
+ *   pointing   per browse page (the pages the module snapshotted when the push began browsing): the
+ * right stick swept through 360 degrees in 1 degree steps, one step per poll, highlights every slot
+ * of the page; and for every slot, pointing at its assigned direction and letting the stick centre
+ * chooses it (a candidate that vanished meanwhile is skipped) highlight  every poll outside
+ * browsing: the things outlined FGP_HL_FOCUS (by the library) among the candidates are exactly the
+ * focus, and it is what an A press acts on drawn      every poll while browsing: the draw list
+ * holds only the world focus label and hint Data (no pass mark): slice widths, share beyond page 1,
+ * direction error, steps to reach. The set is `interactable` (`targets` in combat, the module's
+ * rule). A gate failure is a script failure; the report goes to NAME.json in the dump dir (default
+ * choose-audit-<NN>).
  */
 #ifndef FGP_HARNESS_AUDIT_H
 #define FGP_HARNESS_AUDIT_H
@@ -94,7 +94,7 @@ private:
     uint32_t mark_poll_ = 0;
     fgp_handle mark_h_ = FGP_HANDLE_NONE, mark_h2_ = FGP_HANDLE_NONE;
     double deg_ = 0;
-    int pg_ = 0, pg_count_ = 0; /* choose step: h's page at LB down, of how many */
+    int pg_ = 0, pg_count_ = 0; /* choose step: h's page when browsing began, of how many */
     std::string choose_ctx_;    /* choose step: what was highlighted before the release */
     bool flag_ = false;
     std::vector<fgp_handle> seen_;
@@ -112,7 +112,7 @@ private:
     std::map<fgp_handle, int> steps_to_;
     std::set<fgp_handle> reached_;
     std::set<fgp_handle> left_in_sweep_; /* out of the set at some sweep poll (a critter walked
-                                            off): the browser dropped it for that LB hold */
+                                            off): the browser dropped it for that browse */
     std::set<fgp_handle> in_pages_;
     std::set<fgp_handle> shadowed_; /* a nearer thing within select.tie_deg of its bearing */
     int pages_ = 0, beyond_first_ = 0, scope_total_ = 0;

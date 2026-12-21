@@ -138,10 +138,9 @@
     },
 
     "world": {
-      "doc": "UX §2.3, the table shared by exploration and combat. Owner decisions (2026-12-19): hold LB browses things with RS; the action wheel on the focus opens on hold A (steered with LS; walking stops) or hold RB (steered with RS), the same wheel either way, and releasing the button picks, or cancels with the stick centred; tap A is the default action; tap RB does nothing; shortcuts wheel on hold Menu, View = Inventory, D-pad up/down = swap hands / attack mode (hold: sneak).",
-      "sticks": { "ls": "walk", "rs": "off" },
+      "doc": "UX §2.3, the table shared by exploration and combat. Owner decisions (2026-12-19, 2026-12-21): a bare push of RS browses things (no LB; world/focus.cc stick_browse), LB is free; the action wheel on the focus opens on hold A (steered with LS; walking stops) or hold RB (steered with RS), the same wheel either way, and releasing the button picks, or cancels with the stick centred; tap A is the default action; tap RB does nothing; shortcuts wheel on hold Menu, View = Inventory, D-pad up/down = swap hands / attack mode (hold: sneak).",
+      "sticks": { "ls": "walk", "rs": "select" },
       "inputs": {
-        "lb": { "held": "select.browse", "aim": "right" },
         "rb": {
           "wheel": "radial.open:object", "aim": "right",
           "variants": { "tunable": "hold.radial_mode", "toggle": { "wheel": "radial.open:object", "aim": "right", "toggle": true } }
@@ -187,7 +186,7 @@
     "combat.turn": {
       "provisional": "UX §9 question C, decide in batch 4: the destination hex is kept as recommended.",
       "doc": "UX §2.3 combat column, §4.4.",
-      "sticks": { "ls": "dest", "rs": "off" },
+      "sticks": { "ls": "dest" },
       "inputs": {
         "y": {
           "tap": "world.look", "hold_confirm": "combat.end", "confirm": "hold.end_turn_ms",
@@ -205,13 +204,12 @@
     },
     "combat.wait": {
       "doc": "Only the camera, choosing a thing, Y tap (look) and Menu respond.",
-      "sticks": { "ls": "off", "rs": "off" },
+      "sticks": { "ls": "off", "rs": "select" },
       "inputs": {
         "lt": {
           "held": "camera.look", "tap": "camera.center", "threshold": "camera.tap_ms",
           "variants": { "tunable": "hold.camera_mode", "toggle": { "press": "camera.look_toggle" } }
         },
-        "lb": { "held": "select.browse", "aim": "right" },
         "rb": "none",
         "dpad_left": { "press": "target.prev", "repeat": "nav" },
         "dpad_right": { "press": "target.next", "repeat": "nav" },
@@ -223,8 +221,8 @@
       }
     },
     "targeting.attack": {
-      "doc": "UX §2.7 targeting.attack row, §4.4. The left stick does nothing.",
-      "sticks": { "ls": "off", "rs": "off" },
+      "doc": "UX §2.7 targeting.attack row, §4.4. The left stick does nothing; the right stick browses the targets.",
+      "sticks": { "ls": "off", "rs": "select" },
       "inputs": {
         "a": { "press": "targeting.confirm", "pending": true },
         "b": { "press": "targeting.cancel", "pending": true },
@@ -236,8 +234,8 @@
       }
     },
     "targeting.use": {
-      "doc": "UX §2.7 targeting.use row, §4.5 (world/use.h). D-pad left/right step and hold LB browses over the legal targets only (Self first where listed); A applies with one click in the engine's use mode, B cancels.",
-      "sticks": { "ls": "off", "rs": "off" },
+      "doc": "UX §2.7 targeting.use row, §4.5 (world/use.h). D-pad left/right step and the right stick browses over the legal targets only (Self first where listed); A applies with one click in the engine's use mode, B cancels.",
+      "sticks": { "ls": "off", "rs": "select" },
       "inputs": {
         "a": { "press": "targeting.confirm" },
         "b": { "press": "targeting.cancel" },
@@ -247,12 +245,12 @@
       }
     },
     "world.look": {
-      "doc": "LT held: RS pans; LS still walks; everything else inherited.",
-      "sticks": { "rs": "pan" },
+      "doc": "LT held: the left stick pans (owner, 2026-12-21), so the character does not walk (or move the destination) until LT is released and the stick has centred; RS still browses; everything else inherited.",
+      "sticks": { "ls": "pan" },
       "inputs": {}
     },
     "world.select": {
-      "doc": "LB held, browsing (UX §4.3): A, X, Y, RB, RT and LT are ignored; B cancels; D-pad left/right page the groups of things.",
+      "doc": "Not bound by default since the bare right stick browses (2026-12-21); kept for layers that bind a held select.browse. Held browsing (UX §4.3): A, X, Y, RB, RT and LT are ignored; B cancels; D-pad left/right page the groups of things.",
       "sticks": { "rs": "select" },
       "inputs": {
         "a": "none",

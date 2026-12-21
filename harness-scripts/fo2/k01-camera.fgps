@@ -1,7 +1,7 @@
 # fgps v1
 # K01: camera on the fixture save fo2/arroyo-temple (harness-scripts/saves.md), loaded into
 # slot 1:  fo-dev-run -g fallout2 -L fo2/arroyo-temple -l 1 -x <this> -o <dir>
-# Checks (mechanics only): LT held + right stick pans (camera.state look, scrolls issued); after
+# Checks (mechanics only): LT held + left stick pans (camera.state look, scrolls issued); after
 # release the camera stays parked until the player moves; one step brings it back (return, then
 # follow with the player near the view centre); tap LT recentres. modules.camera in the state
 # JSON; the engine's scroll counters are in the host JSON "camera" section.
@@ -29,13 +29,13 @@ key enter
 wait_until host.player_tile>=0 context=world.walk 60s
 wait 2s
 
-# ---- follow at rest, then LT held + right stick down: look (Survey), the camera pans ----
+# ---- follow at rest, then LT held + left stick down: look (Survey), the camera pans ----
 expect host.player_tile=17488
 dump k01-start
 expect camera.state=follow camera.on_map=true camera.view.valid=true camera.edge_arrow=false
 trigger lt 1 3s nowait
 wait_until camera.state=look 2s
-stick right 0 1 800ms nowait
+stick left 0 1 800ms nowait
 wait 1200ms
 expect camera.state=look camera.counters.scrolls>0 camera.subject.dy<-150
 dump k01-look
@@ -60,7 +60,7 @@ dump k01-returned
 #      engine lets the view go depends on the map; edge_arrow when the player leaves the view) ----
 trigger lt 1 2500ms nowait
 wait_until camera.state=look 2s
-stick right -0.7 0.7 1500ms
+stick left -0.7 0.7 1500ms
 wait 1s  # parked, or follow if combat started meanwhile (recentre on turn start; Vault 13 rats)
 dump k01-pan-far
 

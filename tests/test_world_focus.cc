@@ -587,7 +587,7 @@ TEST_CASE("world focus: D-pad stepping moves the one outline; count label; wrap"
     check_outline_is_target(r);
 }
 
-TEST_CASE("world focus: browse on hold LB - live highlight, release chooses, centred = no change") {
+TEST_CASE("world focus: browse on a bare right-stick push - live highlight, centring chooses") {
     WRig r;
     r.add(thing(1, 0, 60, 2, "North pot"));
     r.add(thing(2, 90, 90, 3, "East villager", FGP_OBJ_CRITTER));
@@ -596,14 +596,12 @@ TEST_CASE("world focus: browse on hold LB - live highlight, release chooses, cen
     r.tick();
     REQUIRE(r.info().handle == 1);
 
-    /* hold LB, point east: the highlight follows, the focus has not changed yet */
-    r.down(FGP_BTN_LSHOULDER);
-    r.tick();
-    CHECK(r.top() == "world.select");
-    CHECK(r.info().browsing);
+    /* push the right stick east, no button: the highlight follows, the focus has not changed */
     r.point(90);
     r.tick();
     r.tick();
+    CHECK(r.top() == "world.walk");
+    CHECK(r.info().browsing);
     CHECK(r.info().shown == 2);
     CHECK(r.outlined() == std::set<fgp_handle>{2});
     CHECK(r.info().handle == 1);
@@ -612,22 +610,18 @@ TEST_CASE("world focus: browse on hold LB - live highlight, release chooses, cen
     CHECK(fgp::overlay::hud::drawn_items(*r.ctx) <= 1);
     CHECK(r.ctx->draw_list.cmd_count ==
           wf::drawn_cmds(*r.ctx) + fgp::overlay::hud::drawn_cmds(*r.ctx));
-    /* A, RB and RT do nothing while LB is held */
+    /* A does nothing while the stick points */
     r.fh.performs.clear();
     r.take_actions();
     r.click(FGP_BTN_SOUTH);
-    r.click(FGP_BTN_RSHOULDER);
-    for (const std::string &a : r.take_actions()) {
-        CHECK(a.find("world.interact") == std::string::npos);
-        CHECK(a.find("radial.open") == std::string::npos);
-    }
-    /* point south, release both together: latch keeps it */
+    CHECK(r.fh.performs.empty());
+    CHECK(r.info().browsing);
+    /* point south, let the stick centre: the latch keeps it */
     r.point(180);
     r.tick();
     r.tick();
     CHECK(r.info().shown == 3);
     r.stick_r(0, 0);
-    r.up(FGP_BTN_LSHOULDER);
     r.tick();
     r.tick();
     CHECK(r.info().handle == 3);
@@ -635,34 +629,42 @@ TEST_CASE("world focus: browse on hold LB - live highlight, release chooses, cen
     CHECK(!r.info().browsing);
     check_outline_is_target(r);
 
-    /* point, then centre, wait past the latch, release: no change */
-    r.down(FGP_BTN_LSHOULDER);
-    r.tick();
-    r.point(90);
+    /* pointing where nothing lies, then centring: no change */
+    r.point(270);
     r.run(100);
-    CHECK(r.info().shown == 2);
+    CHECK(r.info().browsing);
+    CHECK(r.info().shown == 3);
     r.stick_r(0, 0);
-    r.run(300);
-    CHECK(r.info().shown == 3); /* back to the previous focus */
-    r.up(FGP_BTN_LSHOULDER);
-    r.tick();
+    r.run(50);
     CHECK(r.info().handle == 3);
     check_outline_is_target(r);
 
-    /* B while LB is held: focus returns, LB ignored until released */
-    r.down(FGP_BTN_LSHOULDER);
-    r.tick();
+    /* B while pointing: focus returns; the still-pushed stick starts nothing until centred */
     r.point(0);
     r.run(64);
     CHECK(r.info().shown == 1);
     r.click(FGP_BTN_EAST);
     CHECK(!r.info().browsing);
     CHECK(r.info().shown == 3);
-    r.up(FGP_BTN_LSHOULDER);
+    r.run(64);
+    CHECK(!r.info().browsing);
     r.stick_r(0, 0);
     r.tick();
     CHECK(r.info().handle == 3);
     check_outline_is_target(r);
+
+    /* hold RB (the action wheel takes the right stick): pushing it does not browse */
+    r.down(FGP_BTN_RSHOULDER);
+    r.tick();
+    r.point(90);
+    r.run(64);
+    CHECK(!r.info().browsing);
+    r.stick_r(0, 0); /* centred: the wheel closes with nothing done */
+    r.run(50);
+    r.up(FGP_BTN_RSHOULDER);
+    r.run(50);
+    CHECK(!r.info().browsing);
+    CHECK(r.info().handle == 3);
 }
 
 TEST_CASE("world focus: browse measures from the character, also with the camera panned away") {
@@ -699,7 +701,7 @@ TEST_CASE("world focus: browse measures from the character, also with the camera
     r.add(at(5, 20, 180, "slightly right of up"));
     r.tick();
     r.tick();
-    r.down(FGP_BTN_LSHOULDER);
+    r.point(0); /* a bare push starts the browse */
     r.tick();
     REQUIRE(r.info().browsing);
     const std::vector<sel::Page> pages = wf::browse_pages(*r.ctx);
@@ -713,39 +715,41 @@ TEST_CASE("world focus: browse measures from the character, also with the camera
         r.stick_r(0, 0);
         r.run(64);
     }
-    r.up(FGP_BTN_LSHOULDER);
-    r.tick();
 }
 
-TEST_CASE("world focus: LB pages with the D-pad; nothing here; radius") {
+TEST_CASE("world focus: the D-pad pages while the right stick points; nothing here; radius") {
     WRig r;
     REQUIRE(fgp_tunable_set(r.ctx, "select.max_slots", 12) == FGP_OK);
     for (int i = 0; i < 20; ++i)
         r.add(thing(fgp_handle(i + 1), i * 18.0, 40 + 10 * i, 1 + i, "thing"));
     r.tick();
     r.tick();
-    r.down(FGP_BTN_LSHOULDER);
+    /* point at the direction of thing 15 (far, on page 2) */
+    r.point(14 * 18.0);
     r.tick();
     CHECK(wf::browse_status(*r.ctx).find("1-12 of 20") != std::string::npos);
     r.click(FGP_BTN_DPAD_RIGHT);
     CHECK(wf::browse_status(*r.ctx).find("13-20 of 20") != std::string::npos);
-    /* pointing at the direction of thing 15 (far) now highlights it */
-    r.point(14 * 18.0);
     r.run(64);
     CHECK(r.info().shown == 15);
-    r.up(FGP_BTN_LSHOULDER);
+    r.stick_r(0, 0);
     r.tick();
     CHECK(r.info().handle == 15);
 
     WRig e;
     e.tick();
-    e.down(FGP_BTN_LSHOULDER);
+    e.point(0);
     e.tick();
-    bool toasted = false;
+    int toasts = 0;
     for (const std::string &ev : e.events)
-        toasted |= ev.find("Nothing here") != std::string::npos;
-    CHECK(toasted);
-    e.up(FGP_BTN_LSHOULDER);
+        toasts += ev.find("Nothing here") != std::string::npos;
+    CHECK(toasts == 1);
+    e.run(200); /* one browse per push: no repeated toast while the stick stays pushed */
+    int again = 0;
+    for (const std::string &ev : e.events)
+        again += ev.find("Nothing here") != std::string::npos;
+    CHECK(again == 1);
+    e.stick_r(0, 0);
     e.tick();
 }
 
@@ -813,12 +817,10 @@ TEST_CASE("world focus: invariants over a random input sequence") {
     check_outline_is_target(r);
 }
 
-TEST_CASE("world focus: with LB held and the stick still, the highlight never changes") {
+TEST_CASE("world focus: with the right stick held still, the highlight never changes") {
     WRig r;
     for (int i = 0; i < 6; ++i)
         r.add(thing(fgp_handle(i + 1), i * 60.0, 60 + 20 * i, 2 + i, "thing"));
-    r.tick();
-    r.down(FGP_BTN_LSHOULDER);
     r.tick();
     r.point(118);
     r.run(100);
@@ -832,7 +834,6 @@ TEST_CASE("world focus: with LB held and the stick still, the highlight never ch
         r.tick();
         CHECK(r.info().shown == h);
     }
-    r.up(FGP_BTN_LSHOULDER);
     r.stick_r(0, 0);
     r.tick();
 }
@@ -907,7 +908,10 @@ TEST_CASE("world focus: combat steps target groups, hostiles first") {
 }
 
 TEST_CASE("stick clicks: R3 is ignored while LB or LT hold the right stick or a wheel is open") {
-    WRig r({R"({"bindings":{"contexts":{"world":{"inputs":{"r3":"host:inventory"}}}}})"});
+    /* R3 is bindable only where the right stick is idle: a layer that gives it no bare job and
+       binds the held browse on LB (the defaults browse on the bare stick, so R3 is refused) */
+    WRig r({R"({"bindings":{"contexts":{"world":{"sticks":{"rs":"off"},"inputs":{
+        "r3":"host:inventory","lb":{"held":"select.browse","aim":"right"}}}}}})"});
     r.add(thing(1, 0, 60, 2, "Pot"));
     r.tick();
     r.tick();
