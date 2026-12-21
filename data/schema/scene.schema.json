@@ -27,7 +27,17 @@
         "tile": { "type": "integer", "minimum": -1 },
         "x": { "type": "integer" },
         "y": { "type": "integer" },
-        "flags": { "type": "integer", "minimum": 0, "description": "FGP_PF_* bits" }
+        "flags": { "type": "integer", "minimum": 0, "description": "FGP_PF_* bits" },
+        "rect": {
+          "type": "object",
+          "description": "The player's sprite rect (enum_objects FGP_Q_SELF), when the host reports it: the browse origin is derived from it (select.h).",
+          "required": ["x", "y", "w", "h"],
+          "additionalProperties": false,
+          "properties": {
+            "x": { "type": "integer" }, "y": { "type": "integer" },
+            "w": { "type": "integer", "minimum": 0 }, "h": { "type": "integer", "minimum": 0 }
+          }
+        }
       }
     },
     "camera_center_tile": { "type": "integer", "minimum": -1 },

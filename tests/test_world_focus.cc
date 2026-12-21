@@ -62,12 +62,12 @@ sel::Params defaults() {
     p.engage = 0.5;
     p.release = 0.35;
     p.max_angle_deg = 45;
-    p.min_sep_deg = 15;
+    p.tie_deg = 3;
     p.hysteresis_deg = 6;
     p.smooth_ms = 0;
     p.latch_ms = 120;
     p.radius_hexes = 0;
-    p.max_slots = 12;
+    p.max_slots = 0;
     return p;
 }
 
@@ -168,36 +168,126 @@ TEST_CASE("select: a lone thing keeps its true angle and owns every direction") 
     CHECK(pg[0].width == doctest::Approx(360));
 }
 
-TEST_CASE("select: nearest keeps its true angle, farther ones spread beside it, alternating") {
+/* Fresh LB press, stick held at `deg`: the highlighted handle. */
+fgp_handle point_fresh(const std::vector<fgp_object> &set, double deg, double ox = kOx,
+                       double oy = kOy, sel::Params p = defaults()) {
+    sel::Browser b;
+    if (!b.begin(set, ox, oy, FGP_HANDLE_NONE, p, 0))
+        return FGP_HANDLE_NONE;
+    float x, y;
+    dir(deg, 1, &x, &y);
+    b.update(x, y, 16000, p);
+    return b.highlighted();
+}
+
+TEST_CASE("select: every thing keeps its true bearing; nothing is spread or moved") {
     /* five things within 4 degrees of 90 (east), at growing distances */
     std::vector<fgp_object> set = {thing(1, 90, 60, 2, "near"), thing(2, 91, 90, 3, "b"),
                                    thing(3, 89, 120, 4, "c"),   thing(4, 92, 150, 5, "d"),
                                    thing(5, 88, 180, 6, "e"),   thing(6, 270, 100, 3, "west")};
     const sel::Params p = defaults();
-    sel::Page pg = sel::paginate(set, kOx, kOy, p)[0];
-    CHECK(slot_of(pg, 1)->deg == doctest::Approx(slot_of(pg, 1)->true_deg));
-    CHECK(slot_of(pg, 6)->deg == doctest::Approx(slot_of(pg, 6)->true_deg));
-    /* b lies clockwise of the nearest: first slot clockwise; c lies counter-clockwise */
-    const double a = slot_of(pg, 1)->deg;
-    CHECK(w::ang_signed(a, slot_of(pg, 2)->deg) == doctest::Approx(15));
-    CHECK(w::ang_signed(a, slot_of(pg, 3)->deg) == doctest::Approx(-15));
-    CHECK(std::fabs(w::ang_signed(a, slot_of(pg, 4)->deg)) == doctest::Approx(30));
-    CHECK(std::fabs(w::ang_signed(a, slot_of(pg, 5)->deg)) == doctest::Approx(30));
-    /* every pair at least min_sep apart; slices tile the circle */
+    const std::vector<sel::Page> pages = sel::paginate(set, kOx, kOy, p);
+    REQUIRE(pages.size() == 1); /* max_slots 0: one page */
+    const sel::Page &pg = pages[0];
     double sum = 0;
-    for (size_t i = 0; i < pg.size(); ++i) {
-        sum += pg[i].width;
-        for (size_t j = i + 1; j < pg.size(); ++j)
-            CHECK(w::ang_dist(pg[i].deg, pg[j].deg) >= 15 - 1e-6);
+    for (const sel::Slot &s : pg) {
+        CHECK(s.deg == doctest::Approx(s.true_deg));
+        sum += s.width;
     }
-    CHECK(sum == doctest::Approx(360));
+    CHECK(sum == doctest::Approx(360)); /* slices tile the circle */
+    CHECK(slot_of(pg, 2)->true_deg == doctest::Approx(91).epsilon(0.01));
+    /* within tie_deg (3) of the nearer "near": shadowed; d (2 deg from near, but 1 from b) too */
+    CHECK(!slot_of(pg, 1)->shadowed);
+    CHECK(slot_of(pg, 2)->shadowed);
+    CHECK(slot_of(pg, 3)->shadowed);
+    CHECK(!slot_of(pg, 6)->shadowed);
+}
+
+TEST_CASE("select: eight stick directions pick the thing lying that way on screen") {
+    /* one thing per screen direction, all at different distances, plus distractors 30 degrees
+       off each axis that are nearer */
+    std::vector<fgp_object> set;
+    const char *names[8] = {"up",   "up-right",  "right", "down-right",
+                            "down", "down-left", "left",  "up-left"};
+    for (int k = 0; k < 8; ++k)
+        set.push_back(thing(fgp_handle(k + 1), 45.0 * k, 120 + 10 * k, 4 + k, names[k]));
+    for (int k = 0; k < 8; ++k) /* nearer, but 20 degrees clockwise of each axis */
+        set.push_back(thing(fgp_handle(k + 21), 45.0 * k + 20, 50, 2, "near off-axis"));
+    for (int k = 0; k < 8; ++k)
+        CHECK_MESSAGE(point_fresh(set, 45.0 * k) == fgp_handle(k + 1), names[k]);
+    /* and with nothing but the near distractors, each axis push still finds the nearest bearing
+       within the cone (20 deg off) */
+    std::vector<fgp_object> only(set.begin() + 8, set.end());
+    for (int k = 0; k < 8; ++k)
+        CHECK(point_fresh(only, 45.0 * k) == fgp_handle(k + 21));
+}
+
+TEST_CASE("select: screen space, not hex space - stick up means screen up, +y is down") {
+    /* screen-up is (0, -1): a thing at a smaller y is "up" */
+    std::vector<fgp_object> set = {thing(1, 0, 100, 4, "above"), thing(2, 180, 100, 4, "below")};
+    CHECK(set[0].hot_y < kOy);
+    CHECK(point_fresh(set, 0) == 1);
+    CHECK(point_fresh(set, 180) == 2);
+    float x, y;
+    dir(0, 1, &x, &y);
+    CHECK(y < 0); /* a stick pushed up reports negative y (SDL), the same convention */
+}
+
+TEST_CASE("select: a near off-axis thing never beats a far on-axis one") {
+    for (double off : {5.0, 10.0, 20.0, 40.0}) {
+        std::vector<fgp_object> set = {thing(1, 90, 300, 10, "far, on the stick"),
+                                       thing(2, 90 + off, 40, 1, "near, off to the side")};
+        CHECK_MESSAGE(point_fresh(set, 90) == 1, off);
+        /* and pushed at the near one's bearing, the near one */
+        CHECK_MESSAGE(point_fresh(set, 90 + off) == 2, off);
+    }
+}
+
+TEST_CASE("select: near-ties within tie_deg go to the nearer thing; exact ties too") {
+    std::vector<fgp_object> set = {thing(1, 90, 300, 10, "far"), thing(2, 92, 60, 2, "near")};
+    CHECK(point_fresh(set, 90) == 2); /* 2 degrees apart: a tie, nearer wins */
+    sel::Params p = defaults();
+    p.tie_deg = 0;
+    CHECK(point_fresh(set, 90, kOx, kOy, p) == 1); /* no tie band: the bearing decides */
+    /* an item under a critter: exactly the same bearing and distance; handle order */
+    std::vector<fgp_object> same = {thing(13, 45, 80, 3, "item under it"),
+                                    thing(11, 45, 80, 3, "critter")};
+    CHECK(point_fresh(same, 45) == 11);
+}
+
+TEST_CASE("select: the cone (max_angle_deg) is a hard limit") {
+    std::vector<fgp_object> set = {thing(1, 0, 100, 3, "up")};
+    CHECK(point_fresh(set, 44) == 1);
+    CHECK(point_fresh(set, 46) == FGP_HANDLE_NONE);
+    CHECK(point_fresh(set, 180) == FGP_HANDLE_NONE);
+}
+
+TEST_CASE("select: the origin is the character's own hot point, like the candidates'") {
+    /* the adapter's hotPoint: middle column, 3/5 of the way down the sprite */
+    double x = 0, y = 0;
+    REQUIRE(sel::sprite_origin({600, 200, 41, 76}, &x, &y));
+    CHECK(x == doctest::Approx(620));
+    CHECK(y == doctest::Approx(245));
+    CHECK(!sel::sprite_origin({600, 200, 0, 76}, &x, &y));
+    /* a critter of the character's height standing two hexes to the right on the same row: its
+       hot point is level with the character's, so it lies at 90 degrees (from the character's
+       hex centre, 35 px below, it would read as up-right) */
+    const fgp_rect me = {600, 200, 41, 76}, him = {664, 200, 41, 76};
+    fgp_object c = thing(1, 0, 10, 2, "critter", FGP_OBJ_CRITTER);
+    c.sprite_rect = him;
+    REQUIRE(sel::sprite_origin(him, &x, &y));
+    c.hot_x = int(x);
+    c.hot_y = int(y);
+    REQUIRE(sel::sprite_origin(me, &x, &y));
+    CHECK(sel::paginate({c}, x, y, defaults())[0][0].true_deg == doctest::Approx(90));
+    CHECK(sel::paginate({c}, 620, 275, defaults())[0][0].true_deg < 70);
 }
 
 TEST_CASE("select: crowded direction - a push straight at the group takes the nearest") {
     /* a row of lockers seen end-on plus an item under a critter: equal angles */
     std::vector<fgp_object> set = {
         thing(10, 45, 200, 7, "far locker"), thing(11, 45, 80, 3, "near locker"),
-        thing(12, 46, 140, 5, "mid locker"), thing(13, 45, 80, 3, "item under it"),
+        thing(12, 55, 140, 5, "mid locker"), thing(13, 45, 80, 3, "item under it"),
         thing(14, 200, 120, 4, "other")};
     const sel::Params p = defaults();
     sel::Browser b;
@@ -206,35 +296,41 @@ TEST_CASE("select: crowded direction - a push straight at the group takes the ne
     dir(45, 1, &x, &y);
     b.update(x, y, 16000, p);
     /* equal distance and angle: handle order decides, the same every time */
-    const fgp_handle first = b.highlighted();
-    CHECK((first == 11 || first == 13));
-    CHECK(first == 11);
-    /* a small roll of the stick reaches the others in the group */
+    CHECK(b.highlighted() == 11);
+    /* rolling the stick reaches the one at its own bearing; the ones exactly behind the nearest
+       are shadowed (D-pad stepping reaches them) */
     std::set<fgp_handle> reached;
     for (int d = 0; d <= 90; ++d) {
         dir(d, 1, &x, &y);
         b.update(x, y, 16000 + uint64_t(d + 1) * 16000, p);
         reached.insert(b.highlighted());
     }
-    for (fgp_handle h : {10, 11, 12, 13})
-        CHECK(reached.count(fgp_handle(h)) == 1);
+    CHECK(reached.count(11) == 1);
+    CHECK(reached.count(12) == 1);
+    CHECK(reached.count(10) == 0);
+    CHECK(reached.count(13) == 0);
+    const sel::Page &pg = *b.current_page();
+    CHECK(slot_of(pg, 10)->shadowed);
+    CHECK(slot_of(pg, 13)->shadowed);
+    CHECK(!slot_of(pg, 12)->shadowed);
 }
 
-TEST_CASE("select: n x min_sep > 360 gives each 360/n, all distinct and reachable") {
+TEST_CASE("select: a stick held on an unshadowed thing's bearing always reaches it") {
     std::vector<fgp_object> set;
     for (int i = 0; i < 30; ++i)
-        set.push_back(thing(fgp_handle(i + 1), 10 + (i % 3), 50 + 5 * i, 2 + i / 3, "x"));
+        set.push_back(thing(fgp_handle(i + 1), 7.0 * i + (i % 3), 50 + 5 * i, 2 + i / 3, "x"));
     sel::Params p = defaults();
-    p.max_slots = 30;
-    p.min_sep_deg = 20;
-    sel::Page pg = sel::paginate(set, kOx, kOy, p)[0];
-    REQUIRE(pg.size() == 30);
-    for (size_t i = 0; i < pg.size(); ++i)
-        for (size_t j = i + 1; j < pg.size(); ++j)
-            CHECK(w::ang_dist(pg[i].deg, pg[j].deg) >= 12 - 1e-6);
     p.max_angle_deg = 180;
-    for (const sel::Slot &s : pg)
+    const sel::Page pg = sel::paginate(set, kOx, kOy, p)[0];
+    REQUIRE(pg.size() == 30);
+    for (const sel::Slot &s : pg) {
+        if (s.shadowed)
+            continue;
         CHECK(pg[size_t(sel::pick(pg, s.deg, -1, p))].handle == s.handle);
+        /* from any other current thing too (hysteresis is capped at half the gap) */
+        for (size_t c = 0; c < pg.size(); ++c)
+            CHECK(pg[size_t(sel::pick(pg, s.deg, int(c), p))].handle == s.handle);
+    }
 }
 
 TEST_CASE("select: engage, release, max angle, hysteresis, latch, centred release") {
@@ -308,6 +404,11 @@ TEST_CASE("select: pages of max_slots by distance, radius scope, stable directio
         set.push_back(thing(fgp_handle(i + 1), i * 11.0, 40 + 8 * i, 1 + i, "t"));
     sel::Params p = defaults();
     sel::Browser b;
+    REQUIRE(b.begin(set, kOx, kOy, FGP_HANDLE_NONE, p, 0));
+    CHECK(b.page_count() == 1); /* the default: everything at once */
+    CHECK(b.last_pos() == 31);
+    CHECK(!b.page(1));
+    p.max_slots = 12;
     REQUIRE(b.begin(set, kOx, kOy, FGP_HANDLE_NONE, p, 0));
     CHECK(b.page_count() == 3);
     CHECK(b.first_pos() == 1);
@@ -564,8 +665,61 @@ TEST_CASE("world focus: browse on hold LB - live highlight, release chooses, cen
     check_outline_is_target(r);
 }
 
+TEST_CASE("world focus: browse measures from the character, also with the camera panned away") {
+    /* the camera was panned (LT) so the character stands below the view: player_x/y are off
+       screen. Things are placed relative to the character; the view centre lies above them, so
+       measuring from it would turn every direction around. */
+    WRig r;
+    const int px = 320, py = 600; /* off the 640x480 screen */
+    r.fh.state.player_x = px;
+    r.fh.tiles[5000] = {px, py, true, true, FGP_HANDLE_NONE};
+    /* the character's sprite: its hot point (middle, 3/5 down) is (px, py); the hex centre
+       (player_x/y) is lower, at its feet */
+    fgp_object me;
+    std::memset(&me, 0, sizeof me);
+    me.handle = 900;
+    me.kind = FGP_OBJ_PLAYER;
+    me.sprite_rect = {px - 20, py - 45, 41, 76};
+    me.tile = 5000;
+    r.add(me);
+    r.fh.state.player_y = py + 30;
+    auto at = [&](fgp_handle h, double deg, double dist, const char *n) {
+        fgp_object o = thing(h, deg, dist, int(dist / 32), n);
+        o.hot_x += px - kOx;
+        o.hot_y += py - kOy;
+        o.sprite_rect.x += px - kOx;
+        o.sprite_rect.y += py - kOy;
+        return o;
+    };
+    /* all on screen (y < 480), up / up-left / up-right of the character */
+    r.add(at(1, 0, 300, "up"));
+    r.add(at(2, 315, 250, "up-left"));
+    r.add(at(3, 45, 250, "up-right"));
+    r.add(at(4, 0, 160, "near, up"));
+    r.add(at(5, 20, 180, "slightly right of up"));
+    r.tick();
+    r.tick();
+    r.down(FGP_BTN_LSHOULDER);
+    r.tick();
+    REQUIRE(r.info().browsing);
+    const std::vector<sel::Page> pages = wf::browse_pages(*r.ctx);
+    REQUIRE(pages.size() == 1);
+    CHECK(slot_of(pages[0], 1)->true_deg == doctest::Approx(0).epsilon(0.01));
+    const std::pair<double, fgp_handle> want[] = {{0, 4}, {315, 2}, {45, 3}, {20, 5}};
+    for (const auto &wnt : want) {
+        r.point(wnt.first);
+        r.run(64);
+        CHECK_MESSAGE(r.info().shown == wnt.second, wnt.first);
+        r.stick_r(0, 0);
+        r.run(64);
+    }
+    r.up(FGP_BTN_LSHOULDER);
+    r.tick();
+}
+
 TEST_CASE("world focus: LB pages with the D-pad; nothing here; radius") {
     WRig r;
+    REQUIRE(fgp_tunable_set(r.ctx, "select.max_slots", 12) == FGP_OK);
     for (int i = 0; i < 20; ++i)
         r.add(thing(fgp_handle(i + 1), i * 18.0, 40 + 10 * i, 1 + i, "thing"));
     r.tick();

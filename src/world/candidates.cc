@@ -218,6 +218,24 @@ const char *set_name(Set s) {
     return "all";
 }
 
+bool player_object(Ctx &ctx, fgp_object *out) {
+    if (!ctx.host.enum_objects || !on_map(ctx))
+        return false;
+    /* FGP_Q_SELF alone: the player and nothing else (a few spare entries for a host that
+       reports more) */
+    constexpr int kCap = 4;
+    fgp_object buf[kCap];
+    std::memset(buf, 0, sizeof buf);
+    const int n = std::min(ctx.host.enum_objects(ctx.host.user, FGP_Q_SELF, buf, kCap), kCap);
+    for (int i = 0; i < n; ++i)
+        if (buf[i].kind == FGP_OBJ_PLAYER) {
+            if (out)
+                *out = buf[i];
+            return true;
+        }
+    return false;
+}
+
 std::vector<fgp_object> build_all(const fgp_object *objs, int n) {
     std::vector<fgp_object> out;
     std::map<std::string, size_t> exit_by_name;
@@ -465,6 +483,9 @@ extern "C" int fgp_debug_dump_scene(fgp_ctx *ctx, char **json) {
     cJSON_AddNumberToObject(player, "x", hs.player_x);
     cJSON_AddNumberToObject(player, "y", hs.player_y);
     cJSON_AddNumberToObject(player, "flags", hs.player_flags);
+    fgp_object self;
+    if (player_object(c, &self))
+        cJSON_AddItemToObject(player, "rect", rect_json(self.sprite_rect));
     cJSON_AddNumberToObject(root, "camera_center_tile", hs.camera_center_tile);
     cJSON_AddBoolToObject(root, "in_combat", hs.ap >= 0);
 

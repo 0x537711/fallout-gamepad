@@ -11,25 +11,41 @@
  * Pure: a function of (the snapshot taken at LB down, the stick history, the tunables), so the
  * offline audit replays it on scene dumps.
  *
+ * THE RULE (screen space, measured from the character):
+ *   The highlighted thing is the candidate whose on-screen bearing from the character is closest
+ *   to the stick's bearing, if that is within select.max_angle_deg. Candidates whose bearings are
+ *   within select.tie_deg of the closest one count as tied; of those the nearest on screen wins
+ *   (then hex distance, then handle). Nothing else moves a thing's direction: no slots, no
+ *   spreading, no "nearer wins" beyond the tie band.
+ *
+ *   origin     the character as seen on screen: the point of its own sprite where the engine's
+ *              hot point of any sprite starts (the middle column, 3/5 of the way down; adapter
+ *              hotPoint), taken from the player's sprite rect (enum_objects FGP_Q_SELF), so it
+ *              is the same kind of point as the candidates' hot points. Also when the camera has
+ *              been panned and the character is off screen. Without a player sprite rect it is
+ *              fgp_host_state.player_x/y (the character's hex centre on screen), and only without
+ *              any player position (player_tile < 0) the view centre. Never the camera centre or
+ *              the previous focus.
+ *   point      each candidate's hot point (fgp_object.hot_x/y): a visible pixel of its sprite
+ *              around the middle column, 3/5 down the on-screen part (exit grids: their hex
+ *              centre). The angle is atan2 on screen pixels (geometry.h), so stick-up means
+ *              screen-up whatever the hex grid's skew.
+ *   bearing    degrees clockwise from screen-up, the same convention as the stick (+y down).
+ *
  *   scope      candidates with hex_distance <= select.radius_hexes (0 = no limit). The caller
  *              passes the on-screen set of the context (interactable, or targets in combat).
- *   pages      the scope sorted by screen distance from the origin (hex distance, then handle
- *              break ties), cut into pages of select.max_slots.
- *   directions on a page, nearest first: a thing keeps its true angle when no nearer thing is
- *              within select.min_sep_deg of it; otherwise it takes the next free min_sep slot
- *              beside the nearer thing it collides with, alternating sides, starting on the side
- *              where it really lies (exactly equal angles: clockwise first). With n x min_sep >
- *              360 the separation is 360/n. A slot is free when it is at least the separation
- *              from every assigned angle; if no lattice slot is free, the middle of the widest
- *              gap is used. Each thing owns the slice between the midpoints to its neighbours.
+ *   pages      the scope sorted by screen distance from the origin (hex distance, then bearing,
+ *              then handle break ties). With select.max_slots = 0 (the default) everything is on
+ *              one page; otherwise pages of max_slots (D-pad pages them).
  *   stick      engaged above select.engage, centred below select.release (raw deflection). The
  *              angle is smoothed over select.smooth_ms (vector average, time constant). Engaged,
- *              the highlighted thing is the one whose assigned angle is closest to the stick,
- *              if within select.max_angle_deg; moving off the current one needs the other to be
- *              closer by select.hysteresis_deg (capped at half the gap between the two assigned
- *              angles, so a stick held exactly on a thing's direction always reaches it).
- *   stability  the assigned angles are fixed when the page is entered; things or the character
- *              moving never change them. A thing that disappears drops out of its page.
+ *              the highlight follows THE RULE; moving off the current thing needs the rule's pick
+ *              to be closer to the stick by select.hysteresis_deg (capped at half the angle
+ *              between the two, so a stick held exactly on a thing's bearing reaches it unless a
+ *              nearer thing lies within tie_deg of that bearing: Slot::shadowed; D-pad stepping
+ *              reaches those).
+ *   stability  bearings are fixed when LB goes down; things or the character moving never change
+ *              them. A thing that disappears drops out.
  *   release    the thing highlighted while engaged, or within select.latch_ms of the stick
  *              centring, becomes the choice; otherwise nothing changes.
  */
@@ -47,10 +63,10 @@ namespace sel {
 
 struct Params {
     double engage = 0, release = 0;
-    double max_angle_deg = 0, min_sep_deg = 0, hysteresis_deg = 0;
+    double max_angle_deg = 0, tie_deg = 0, hysteresis_deg = 0;
     double smooth_ms = 0, latch_ms = 0;
     double radius_hexes = 0;
-    int max_slots = 1;
+    int max_slots = 0; /* 0 = one page */
 };
 
 /** The select.* tunables now. */
@@ -60,27 +76,34 @@ struct Slot {
     fgp_handle handle = FGP_HANDLE_NONE;
     int hex = 0;
     double dist_px = 0;
-    double true_deg = 0; /* direction of the hot point from the origin */
-    double deg = 0;      /* assigned direction */
-    double lo = 0;       /* slice: from lo clockwise for `width` degrees */
+    double true_deg = 0; /* bearing of the thing's hot point from the origin */
+    double deg = 0;      /* the direction that points at it: its bearing (== true_deg) */
+    double lo = 0;       /* slice of stick angles nearest to it: lo clockwise for `width` */
     double width = 0;
+    bool shadowed = false; /* a nearer thing on the page lies within tie_deg of `deg`, so
+                              pointing at `deg` highlights that one (D-pad steps reach it) */
 };
 
 using Page = std::vector<Slot>;
 
+/** The origin for a character whose sprite has rect `r` (see "origin"). False for an empty
+ *  rect. */
+bool sprite_origin(const fgp_rect &r, double *x, double *y);
+
 /** Members of `set` within radius_hexes (0 = all). */
 std::vector<fgp_object> scope(const std::vector<fgp_object> &set, double radius_hexes);
 
-/** Sort by screen distance from the origin and cut into pages, each with its directions
- *  assigned. */
+/** Sort by screen distance from the origin and cut into pages (max_slots 0: one page), each
+ *  with its slices and shadows filled in. */
 std::vector<Page> paginate(const std::vector<fgp_object> &scope, double ox, double oy,
                            const Params &p);
 
-/** Assign directions and slices of one page (nearest first). Slots must be sorted by
- *  distance. */
-void assign(Page &page, double min_sep_deg);
+/** Fill in the slices and shadows of one page. Slots must be sorted by distance. Directions
+ *  are the true bearings; nothing is moved. */
+void assign(Page &page, double tie_deg);
 
-/** Index of the slot a stick at `deg` highlights, given the current one (-1 = none), or -1. */
+/** Index of the slot a stick at `deg` highlights (THE RULE), given the current one (-1 = none),
+ *  or -1 when nothing lies within max_angle_deg. */
 int pick(const Page &page, double deg, int current, const Params &p);
 
 class Browser {

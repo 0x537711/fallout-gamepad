@@ -56,7 +56,7 @@ TEST_CASE("every UX-listed key is registered") {
         /* §4.3 stepping and held selection (v3) */
         "cycle.order", "cycle.freeze_ms", "cycle.freeze_hexes", "cycle.count_label",
         "select.engage", "select.release", "select.latch_ms", "select.radius_hexes",
-        "select.max_angle_deg", "select.min_sep_deg", "select.max_slots", "select.hysteresis_deg",
+        "select.max_angle_deg", "select.tie_deg", "select.max_slots", "select.hysteresis_deg",
         "select.smooth_ms", "focus.release_hexes",
         /* §4.4 combat destination hex */
         "dest.sectors", "dest.step_rate", "dest.repeat_delay_ms", "dest.skip_hexes",

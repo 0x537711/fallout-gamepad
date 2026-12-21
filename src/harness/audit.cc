@@ -215,7 +215,11 @@ void LiveAudit::plan(Ctx &ctx) {
                 continue;
             }
             if (!reached_.count(h)) {
-                if (left_in_sweep_.count(h))
+                if (shadowed_.count(h))
+                    add(notes_, "pointing: " + name(h) +
+                                    " lies behind a nearer thing (within select.tie_deg); the "
+                                    "D-pad steps reach it");
+                else if (left_in_sweep_.count(h))
                     add(notes_, "pointing: " + name(h) +
                                     " left the set during its sweep; not held against it");
                 else
@@ -223,6 +227,8 @@ void LiveAudit::plan(Ctx &ctx) {
             }
         }
         for (fgp_handle h : in_pages_) {
+            if (shadowed_.count(h))
+                continue; /* pointing at its bearing highlights the nearer thing, by the rule */
             insert(settle());
             insert(choose_step(h));
         }
@@ -269,6 +275,8 @@ LiveAudit::Step LiveAudit::page_step(int pi) {
                         dir_err_.push_back(
                             w::ang_dist(s.true_deg, w::wrap_deg(s.lo + s.width / 2)));
                         in_pages_.insert(s.handle);
+                        if (s.shadowed)
+                            shadowed_.insert(s.handle);
                     }
                 }
                 beyond_first_ = pages.empty() ? 0 : scope_total_ - int(pages[0].size());
@@ -359,7 +367,7 @@ LiveAudit::Step LiveAudit::page_step(int pi) {
     };
 }
 
-/* LB + point at h's assigned direction (on whatever page it is at this LB down) + release both:
+/* LB + point at h's bearing (on whatever page it is at this LB down) + release both:
  * h must become the focus. */
 LiveAudit::Step LiveAudit::choose_step(fgp_handle h) {
     return [this, h](Ctx &cc) {

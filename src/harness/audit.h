@@ -114,6 +114,7 @@ private:
     std::set<fgp_handle> left_in_sweep_; /* out of the set at some sweep poll (a critter walked
                                             off): the browser dropped it for that LB hold */
     std::set<fgp_handle> in_pages_;
+    std::set<fgp_handle> shadowed_; /* a nearer thing within select.tie_deg of its bearing */
     int pages_ = 0, beyond_first_ = 0, scope_total_ = 0;
     int chosen_ok_ = 0, chosen_tried_ = 0;
 };

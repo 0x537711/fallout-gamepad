@@ -74,6 +74,7 @@ struct Scene {
     std::string path, profile;
     int w = 640, h = 480;
     int player_tile = -1, player_x = 0, player_y = 0;
+    fgp_rect player_rect = {0, 0, 0, 0}; /* empty: the dump has none */
     bool combat = false;
     std::vector<fgp_object> objs;
 };
@@ -112,8 +113,20 @@ fgp_host make_host(Host *h) {
         if (level >= FGP_LOG_WARN)
             H(u)->logs.push_back(msg);
     };
-    x.enum_objects = [](void *u, uint32_t, fgp_object *out, int cap) -> int {
+    x.enum_objects = [](void *u, uint32_t filter, fgp_object *out, int cap) -> int {
         const Scene &sc = *H(u)->sc;
+        if (filter == FGP_Q_SELF) { /* the player alone, when the dump has its rect */
+            if (sc.player_rect.w <= 0 || sc.player_rect.h <= 0)
+                return 0;
+            if (cap > 0) {
+                std::memset(out, 0, sizeof *out);
+                out->handle = 0xFFFFFFF0u;
+                out->kind = FGP_OBJ_PLAYER;
+                out->sprite_rect = sc.player_rect;
+                out->tile = sc.player_tile;
+            }
+            return 1;
+        }
         int n = 0;
         for (const fgp_object &o : sc.objs) {
             if (n < cap)
@@ -191,6 +204,8 @@ bool load_scene(const std::string &path, Scene *sc, std::string *err) {
     sc->player_tile = num(pl, "tile", -1);
     sc->player_x = num(pl, "x", 0);
     sc->player_y = num(pl, "y", 0);
+    if (const cJSON *pr = pl ? cJSON_GetObjectItem(pl, "rect") : nullptr)
+        sc->player_rect = {num(pr, "x", 0), num(pr, "y", 0), num(pr, "w", 0), num(pr, "h", 0)};
     sc->combat = cJSON_IsTrue(cJSON_GetObjectItem(j, "in_combat"));
     const cJSON *cands = cJSON_GetObjectItem(j, "candidates");
     const cJSON *c;
@@ -426,9 +441,12 @@ void audit_pointing(Audit &a, const std::vector<fgp_handle> &want) {
         set = w::select(all, a.sc.combat ? w::Set::Targets : w::Set::Interactable);
     }
     const std::vector<fgp_object> scope = w::sel::scope(set, p.radius_hexes);
+    /* select.h "origin": the character, also off screen; the view centre only without one */
     double ox = a.sc.player_x, oy = a.sc.player_y;
-    if (ox < 0 || oy < 0 || ox >= a.sc.w || oy >= a.sc.h)
+    if (a.sc.player_tile < 0)
         ox = a.sc.w / 2.0, oy = a.sc.h / 2.0;
+    else
+        w::sel::sprite_origin(a.sc.player_rect, &ox, &oy);
     const std::vector<w::sel::Page> pages = w::sel::paginate(scope, ox, oy, p);
     a.pages = int(pages.size());
     a.beyond_first = pages.empty() ? 0 : int(scope.size() - pages[0].size());
@@ -478,16 +496,23 @@ void audit_pointing(Audit &a, const std::vector<fgp_handle> &want) {
         if (w::focus::info(*a.ctx).handle != f0)
             Audit::add(a.fail_hl, "a centred release changed the focus");
     }
+    std::set<fgp_handle> shadowed; /* behind a nearer thing within select.tie_deg: D-pad only */
+    for (const w::sel::Page &pg : pages)
+        for (const w::sel::Slot &s : pg)
+            if (s.shadowed)
+                shadowed.insert(s.handle);
     for (fgp_handle h : want) {
         bool in_scope = false;
         for (const fgp_object &o : scope)
             in_scope |= o.handle == h;
-        if (in_scope && !reached.count(h))
+        if (in_scope && !reached.count(h) && !shadowed.count(h))
             Audit::add(a.fail_point, "sweep never highlights " + a.name(h));
     }
     /* engage / release: point at each candidate's direction, release both together */
     for (size_t pi = 0; pi < pages.size(); ++pi)
         for (const w::sel::Slot &s : pages[pi]) {
+            if (s.shadowed)
+                continue; /* pointing at its bearing highlights the nearer thing, by the rule */
             a.settle();
             a.pad.buttons |= 1u << FGP_BTN_LSHOULDER;
             a.run(2);

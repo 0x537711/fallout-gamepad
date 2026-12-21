@@ -277,6 +277,23 @@ void on_step(Ctx &ctx, State &s, int dir) {
         ctx.now_us + uint64_t(tunables::get(ctx, "cycle.count_label_ms", 0) * kUsPerMs);
 }
 
+/* Browse measures from the character as seen on screen, also when the camera is panned away
+   from it (select.h "origin"); the view centre only without a player position. */
+void browse_origin(Ctx &ctx, double *ox, double *oy) {
+    const fgp_host_state &hs = ctx.host_state;
+    fgp_object self;
+    if (hs.player_tile >= 0 && player_object(ctx, &self) &&
+        sel::sprite_origin(self.sprite_rect, ox, oy))
+        return;
+    if (hs.player_tile >= 0) {
+        *ox = hs.player_x;
+        *oy = hs.player_y;
+    } else {
+        *ox = hs.screen_w / 2.0;
+        *oy = hs.screen_h / 2.0;
+    }
+}
+
 void on_browse_enter(Ctx &ctx, State &s) {
     refresh_set(ctx, s, true);
     ++s.browses;
@@ -285,7 +302,9 @@ void on_browse_enter(Ctx &ctx, State &s) {
     for (const fgp_object &o : s.set)
         if (o.kind != FGP_OBJ_PLAYER)
             pointable.push_back(o);
-    if (!s.browser.begin(pointable, s.ox, s.oy, s.handle, sel::params(ctx), ctx.now_us)) {
+    double ox = 0, oy = 0;
+    browse_origin(ctx, &ox, &oy);
+    if (!s.browser.begin(pointable, ox, oy, s.handle, sel::params(ctx), ctx.now_us)) {
         bump(ctx, s, "nothing");
         toast(ctx, "Nothing here");
     }
@@ -526,6 +545,8 @@ void slots_json(cJSON *arr, const sel::Page &pg) {
         cJSON_AddNumberToObject(o, "true_deg", sl.true_deg);
         cJSON_AddNumberToObject(o, "deg", sl.deg);
         cJSON_AddNumberToObject(o, "width", sl.width);
+        cJSON_AddNumberToObject(o, "dist_px", sl.dist_px);
+        cJSON_AddBoolToObject(o, "shadowed", sl.shadowed);
         cJSON_AddItemToArray(arr, o);
     }
 }

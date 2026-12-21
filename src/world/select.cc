@@ -20,27 +20,15 @@ namespace {
 /* Angles closer than this count as equal (floating point slack, not a feel value). */
 constexpr double kEps = 1e-6;
 
-bool free_slot(const std::vector<double> &taken, double deg, double sep) {
-    for (double a : taken)
-        if (ang_dist(a, deg) < sep - kEps)
-            return false;
-    return true;
-}
-
-/* Middle of the widest gap between the taken angles (taken is not empty). */
-double widest_gap_mid(std::vector<double> taken) {
-    std::sort(taken.begin(), taken.end());
-    double best_gap = -1, best_mid = 0;
-    for (size_t i = 0; i < taken.size(); ++i) {
-        const double a = taken[i];
-        const double b = i + 1 < taken.size() ? taken[i + 1] : taken[0] + kTurnDeg;
-        const double gap = b - a;
-        if (gap > best_gap) {
-            best_gap = gap;
-            best_mid = wrap_deg(a + gap / 2);
-        }
-    }
-    return best_mid;
+/* Page order: screen distance, then hex distance, then bearing (clockwise), then handle. */
+bool nearer(const Slot &a, const Slot &b) {
+    if (a.dist_px != b.dist_px)
+        return a.dist_px < b.dist_px;
+    if (a.hex != b.hex)
+        return a.hex < b.hex;
+    if (a.true_deg != b.true_deg)
+        return a.true_deg < b.true_deg;
+    return a.handle < b.handle;
 }
 
 } // namespace
@@ -50,12 +38,12 @@ Params params(Ctx &ctx) {
     p.engage = tunables::get(ctx, "select.engage", 0);
     p.release = tunables::get(ctx, "select.release", 0);
     p.max_angle_deg = tunables::get(ctx, "select.max_angle_deg", 0);
-    p.min_sep_deg = tunables::get(ctx, "select.min_sep_deg", 0);
+    p.tie_deg = tunables::get(ctx, "select.tie_deg", 0);
     p.hysteresis_deg = tunables::get(ctx, "select.hysteresis_deg", 0);
     p.smooth_ms = tunables::get(ctx, "select.smooth_ms", 0);
     p.latch_ms = tunables::get(ctx, "select.latch_ms", 0);
     p.radius_hexes = tunables::get(ctx, "select.radius_hexes", 0);
-    p.max_slots = std::max(1, static_cast<int>(tunables::get(ctx, "select.max_slots", 1)));
+    p.max_slots = std::max(0, static_cast<int>(tunables::get(ctx, "select.max_slots", 0)));
     return p;
 }
 
@@ -67,43 +55,29 @@ std::vector<fgp_object> scope(const std::vector<fgp_object> &set, double radius_
     return out;
 }
 
-void assign(Page &page, double min_sep_deg) {
+bool sprite_origin(const fgp_rect &r, double *x, double *y) {
+    if (r.w <= 0 || r.h <= 0)
+        return false;
+    /* the adapter's hotPoint starts at the middle column, 3/5 of the way down */
+    constexpr int kHotNum = 3, kHotDen = 5;
+    *x = double(r.x) + double((r.w - 1) / 2);
+    *y = double(r.y) + double((r.h - 1) * kHotNum / kHotDen);
+    return true;
+}
+
+void assign(Page &page, double tie_deg) {
     const size_t n = page.size();
     if (n == 0)
         return;
-    double sep = min_sep_deg;
-    if (double(n) * sep > kTurnDeg)
-        sep = kTurnDeg / double(n);
-    std::vector<double> taken;
-    taken.reserve(n);
     for (size_t i = 0; i < n; ++i) {
         Slot &s = page[i];
-        int anchor = -1;
-        for (size_t j = 0; j < taken.size() && anchor < 0; ++j)
-            if (ang_dist(taken[j], s.true_deg) < sep - kEps)
-                anchor = static_cast<int>(j); /* the nearest thing it collides with */
-        if (anchor < 0) {
-            s.deg = s.true_deg;
-        } else {
-            const double base = taken[size_t(anchor)];
-            const double side = ang_signed(base, s.true_deg) >= 0 ? 1.0 : -1.0;
-            bool found = false;
-            for (size_t k = 1; k <= n && !found; ++k) {
-                for (double dir : {side, -side}) {
-                    const double c = wrap_deg(base + dir * double(k) * sep);
-                    if (free_slot(taken, c, sep)) {
-                        s.deg = c;
-                        found = true;
-                        break;
-                    }
-                }
-            }
-            if (!found)
-                s.deg = widest_gap_mid(taken);
-        }
-        taken.push_back(s.deg);
+        s.deg = s.true_deg;
+        s.shadowed = false;
+        for (size_t j = 0; j < i && !s.shadowed; ++j)
+            if (ang_dist(page[j].true_deg, s.true_deg) <= tie_deg + kEps)
+                s.shadowed = true;
     }
-    /* slices: between the midpoints to the neighbours (by assigned angle) */
+    /* slices: the stick angles nearer to this bearing than to any other (midpoints) */
     if (n == 1) {
         page[0].lo = wrap_deg(page[0].deg - kHalfTurnDeg);
         page[0].width = kTurnDeg;
@@ -141,47 +115,42 @@ std::vector<Page> paginate(const std::vector<fgp_object> &sc, double ox, double 
         s.true_deg = angle_deg(dx, dy);
         all.push_back(s);
     }
-    std::sort(all.begin(), all.end(), [](const Slot &a, const Slot &b) {
-        if (a.dist_px != b.dist_px)
-            return a.dist_px < b.dist_px;
-        if (a.hex != b.hex)
-            return a.hex < b.hex;
-        if (a.true_deg != b.true_deg)
-            return a.true_deg < b.true_deg; /* clockwise */
-        return a.handle < b.handle;
-    });
+    std::sort(all.begin(), all.end(), nearer);
     std::vector<Page> pages;
-    const size_t per = size_t(std::max(1, p.max_slots));
+    const size_t per = p.max_slots > 0 ? size_t(p.max_slots) : std::max<size_t>(1, all.size());
     for (size_t i = 0; i < all.size(); i += per) {
         Page pg(all.begin() + long(i), all.begin() + long(std::min(all.size(), i + per)));
-        assign(pg, p.min_sep_deg);
+        assign(pg, p.tie_deg);
         pages.push_back(pg);
     }
     return pages;
 }
 
 int pick(const Page &page, double deg, int current, const Params &p) {
-    if (page.empty())
+    /* THE RULE: the smallest angle to the stick, within max_angle_deg ... */
+    double bd = kTurnDeg;
+    for (const Slot &s : page)
+        bd = std::min(bd, ang_dist(deg, s.deg));
+    if (page.empty() || bd > p.max_angle_deg + kEps)
         return -1;
-    int best = 0;
-    double bd = ang_dist(deg, page[0].deg);
-    for (size_t i = 1; i < page.size(); ++i) {
+    /* ... near-ties (within tie_deg of it) to the nearest: the page is in distance order */
+    int best = -1;
+    for (size_t i = 0; i < page.size() && best < 0; ++i) {
         const double d = ang_dist(deg, page[i].deg);
-        if (d < bd) {
-            bd = d;
+        if (d <= bd + p.tie_deg + kEps && d <= p.max_angle_deg + kEps)
             best = static_cast<int>(i);
-        }
     }
+    /* hysteresis: the current thing stays unless the pick is closer by the margin, capped at
+       half the angle between the two so a stick held on the pick's bearing still reaches it */
     if (current >= 0 && current < int(page.size()) && best != current) {
+        const double db = ang_dist(deg, page[size_t(best)].deg);
         const double dc = ang_dist(deg, page[size_t(current)].deg);
         const double gap = ang_dist(page[size_t(best)].deg, page[size_t(current)].deg);
         const double h = std::min(p.hysteresis_deg, gap / 2);
-        if (bd + h >= dc) {
+        if (dc <= p.max_angle_deg + kEps && dc < db + h)
             best = current;
-            bd = dc;
-        }
     }
-    return bd <= p.max_angle_deg ? best : -1;
+    return best;
 }
 
 /* ---- Browser ---- */

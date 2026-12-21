@@ -133,3 +133,6 @@ src/world/combat.cc  16   half the 32x16 hex box (lattice geometry, arch §3.10)
 src/world/combat.cc  8    half the 32x16 hex box (lattice geometry, arch §3.10)
 src/world/combat.cc  32   width of the 32x16 hex box (lattice geometry, arch §3.10)
 src/world/combat.cc  100  a hit chance is a percentage (0..100); other values are unknown
+src/world/candidates.cc  4  buffer size of the FGP_Q_SELF enumeration (the player alone; not a timing)
+src/world/select.cc  3  numerator of the adapter's hot point row (3/5 down the sprite; engine geometry, not feel)
+src/world/select.cc  5  denominator of the adapter's hot point row (3/5 down the sprite; engine geometry, not feel)

@@ -50,6 +50,10 @@ std::vector<fgp_object> candidates(Ctx &ctx, Set s);
  *  the hex map is not up. */
 bool refresh(Ctx &ctx);
 
+/** The player's own object (enum_objects with FGP_Q_SELF only, on screen or not), for its
+ *  sprite rect. False when the host reports none. */
+bool player_object(Ctx &ctx, fgp_object *out);
+
 /** Re-read one thing with query_object. False when the handle is stale or the thing left the
  *  screen; it then also drops out of the cache. *out may be nullptr. */
 bool revalidate(Ctx &ctx, fgp_handle h, fgp_object *out);

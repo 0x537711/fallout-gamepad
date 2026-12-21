@@ -15,7 +15,7 @@ Clean-room note: this spec was written from the behavioural research notes in `r
 | Reference model | **Baldur's Gate 3's controller scheme**, adapted. §1.2 says where we follow it and where we deviate. |
 | No cursor | **Nothing in this design is a pointer, and nothing may grow into one.** No virtual mouse, no free marker that selects things. Things are selected by stepping through them or by pointing the right stick at them while LB is held, and the selection shows only as the normal highlight in the world (§4.3). §5.4 audits what is left that names a place rather than a thing. |
 | Exploration | **Direct control.** The left stick walks the character. The best interactable ahead is focused automatically; tap A does its default action; hold A (or hold RB) opens the action wheel. |
-| Choosing a thing | **D-pad ←/→** step to the previous / next thing. **Hold LB** (browse) and point the right stick: the thing that way from the character lights up, nearer things winning in the same direction, and letting go of LB keeps it. Nothing else is drawn. |
+| Choosing a thing | **D-pad ←/→** step to the previous / next thing. **Hold LB** (browse) and point the right stick: the thing lying that way on screen from the character lights up (the nearest when several lie the same way), and letting go of LB keeps it. Nothing else is drawn. |
 | Right stick | **Idle in the world** unless a button is held: LB (browse), RB (steer the action wheel) or LT (camera). In menus it scrolls. |
 | Who judges feel | **The owner, by playing.** Agents verify only mechanical properties and hand over measurements and tunable settings (§8.2). |
 | Combat | D-pad ←/→ and browsing (hold LB) choose the target; hold A or RB opens the action wheel on it, as in exploration. RT attacks it when it is a living critter (on anything else RT does nothing); hold RT is an aimed shot. The left stick chooses a destination hex among the hexes the character can reach, and A walks there. Hold Y ends the turn. |
@@ -248,7 +248,7 @@ Exploration and combat share one table on purpose: combat can start at any momen
 |---|---|---|---|---|
 | LS | analog | `world.move` / `dest.move` | Walk/run. While hold A has the action wheel open: steers the wheel, and the character does not walk | Move the destination hex among the hexes the character can reach (§4.4); steers the wheel while hold A has it open |
 | RS | — | — | **Nothing by itself.** See hold LB, hold RB and hold LT below | Same |
-| LB + RS | held mode | `select.browse` | **Browse:** choose a thing by direction from the character, over everything on screen (the reach is a tunable). The thing that way lights up, nearer things winning in the same direction; release LB to keep it; release with the stick centred to change nothing (§4.3) | Same, over every target |
+| LB + RS | held mode | `select.browse` | **Browse:** choose a thing by direction from the character, over everything on screen (the reach is a tunable). The thing lying that way on screen lights up (the nearest when several lie the same way); release LB to keep it; release with the stick centred to change nothing (§4.3) | Same, over every target |
 | RB + RS | hold, wheel | `radial.open:object` | **Action wheel** for the focused thing, steered with the right stick; releasing RB picks the highlighted verb, releasing with the stick centred does nothing (§2.4). With no focus: the wheel for yourself | Same |
 | RB | tap | — | Nothing (see the note below) | Nothing |
 | LT + RS | held mode | `camera.look` | Look around: RS pans the camera, every interactable is outlined and named. LS still walks; the camera does not follow while LT is held | Same |
@@ -683,12 +683,12 @@ A thing chosen by stepping or by browsing is the **chosen focus**: the automatic
 | Aspect | Rule |
 |---|---|
 | Which things | Every candidate on screen, within `select.radius_hexes` of the character (0, the default, means no limit: the whole screen). The set is fixed when LB goes down; a thing that disappears drops out |
-| Origin | The character's position on screen. With the character off screen (the camera was panned away), the centre of the view |
-| The rule the player can predict | **Push the stick the way the thing lies from the character.** Every candidate has a direction: the angle from the origin to its hot point (a visible pixel of its sprite). The highlighted thing is the candidate whose direction is closest to the stick's. Sprite size plays no part |
-| Nearer wins | When things lie in nearly the same direction (closer together than `select.min_sep_deg`, 15°), the **nearest** keeps the stick direction that points straight at it, and the farther ones are spread to the slices beside it, alternating sides, until each has 15° of its own. So a push towards a group highlights the nearest of it first, and a small roll of the stick reaches the others. Things at exactly the same angle (an item under a critter) are ordered the same way. D-pad stepping remains the direction-free way to separate them |
+| Origin | The character as seen on screen: the same kind of point as the candidates' hot points (the middle of its sprite, 3/5 of the way down), **also when the camera has been panned and the character is off screen** (directions are always "from the character"). Without the character's sprite, its hex centre; only with no player position at all the centre of the view |
+| The rule the player can predict | **Push the stick the way the thing lies from the character, as seen on screen.** Every candidate has a bearing: the screen angle (pixels, so stick-up is screen-up whatever the hex grid's skew) from the origin to the candidate's hot point (a visible pixel of its sprite around its middle; exit grids: their hex centre). The highlighted thing is the candidate whose bearing is closest to the stick's. Directions are never moved, spread or reassigned. Sprite size plays no part |
+| Ties | Candidates whose bearings are within `select.tie_deg` (3°) of the closest one count as tied, and the **nearest** of them (screen distance, then hex distance) wins. So a near thing off to the side never beats a far thing straight down the stick unless the two lie within the tie band; a thing exactly behind a nearer one (an item under a critter) is reached with the D-pad steps |
 | How far off the stick may be | If no candidate lies within 45° of the stick's direction, nothing is highlighted ("Nothing that way" is in the state dump only; nothing is drawn). The stick never selects something behind it |
-| Too many things | At most 12 at a time, the 12 nearest to the origin. With more, **D-pad → / ← while LB is held** changes to the next / previous 12 (the next-nearest group), (the page, "1–12 of 31", is in the state dump only). This also reaches far things that lie behind nearer ones in the same direction |
-| Stability | The stick must pass the engage threshold to highlight anything and fall below the lower release threshold to let go (no flicker at the edge). Moving from thing A to thing B needs the stick to be closer to B's direction by a margin (6°), so the highlight does not chatter at a boundary. The stick's angle is smoothed over 40 ms, so a flick is judged where it ends. Things or the character moving never change the highlight: directions are re-read only when the stick itself moves |
+| Too many things | All candidates at once by default (`select.max_slots` = 0), so the far thing in the stick's direction is always in play. With `select.max_slots` set, at most that many, the nearest first, and **D-pad → / ← while LB is held** changes to the next / previous group ("1–12 of 31" in the state dump only) |
+| Stability | The stick must pass the engage threshold to highlight anything and fall below the lower release threshold to let go (no flicker at the edge). Moving from thing A to thing B needs the stick to be closer to B's direction by a margin (6°, capped at half the angle between A and B so a stick held on B's bearing always reaches it), so the highlight does not chatter at a boundary. The stick's angle is smoothed over 40 ms, so a flick is judged where it ends. Things or the character moving never change the highlight: directions are re-read only when the stick itself moves |
 | Release | Releasing LB makes the highlighted thing the chosen focus. If the stick is back at centre, the highlight has already returned to the thing that was focused before, and releasing **changes nothing**. (A stick let go within 120 ms of LB still counts as pointing, so releasing both together keeps the choice) |
 | Cancel | B while LB is held: the focus returns to what it was, and LB is ignored until released |
 | While held | The left stick still walks. A, X, Y, RB and RT are ignored, so nothing can act on a highlight that is still moving. LT is ignored until LB is released |
@@ -740,8 +740,8 @@ A thing chosen by stepping or by browsing is the **chosen focus**: the automatic
 | `select.engage` | 0.50 | 0.3–0.9 | Stick deflection that highlights |
 | `select.release` | 0.35 | 0.1–`engage` | Deflection below which the stick counts as centred |
 | `select.max_angle_deg` | 45 | 15–180 | How far a thing's direction may be from the stick's (180: any push highlights the closest) |
-| `select.min_sep_deg` | 15 | [dropped] 5–45 | Smallest slice of directions a thing owns |
-| `select.max_slots` | 12 | 4–24 | Things offered at a time before paging |
+| `select.tie_deg` | 3 | 0–15 | Bearings closer than this count as tied: the nearest thing wins (replaces `select.min_sep_deg` and its spreading) |
+| `select.max_slots` | 0 | 0–24 | Things offered at a time before paging; 0 = all at once |
 | `select.hysteresis_deg` | 6 | 0–20 | Margin to move the highlight to a neighbour |
 | `select.smooth_ms` | 40 | 0–150 | Smoothing of the stick's angle |
 | `select.latch_ms` | 120 | 0–300 | How long a just-released stick still counts as pointing |
@@ -1518,7 +1518,7 @@ Choosing the thing to act on is the centre of exploration, so it is tested in th
 | No unprompted change | With no input, focus never changes over 60 s of a live scene; with a bumper held and the stick still, the highlight never changes | **Gate: 0 changes** |
 | Nothing drawn | While browsing the overlay draws nothing but the focus highlight with its name label and "[A] <verb>" | **Gate** |
 | Slice widths | Distribution of slice widths per scene; share of candidates not on the first page | Data |
-| Direction error | Angle between a thing's true direction and the middle of its slice after spreading | Data |
+| Direction error | Angle between a thing's bearing and the middle of its slice (the stick angles nearest to it); 0 means nothing moves a thing's direction. Things behind a nearer one within `select.tie_deg` are notes (D-pad steps reach them), not pointing failures | Data |
 | Steps to reach | For every candidate, D-pad presses from the automatic focus | Data |
 
 The audit reruns after any change to a value, so the owner sees at once what a new value does.
@@ -1695,7 +1695,7 @@ The coordinator ruled on the five substantive ones in this spec's favour; they a
 | 14 | Overlay may draw in letterbox and pillarbox margins | §6.2 |
 | 15 | Double-input handling: flap detector; ignore mouse motion that coincides with stick deflection | §6.5 |
 | 16 | Telemetry: pointer-fallback and fallback-ladder rates as defined in §8.1 | §8.1 |
-| 17 | **Removed in v3:** the right-stick picker. **v4:** one **browse** mode (`select.browse`, hold LB): while LB is held the right stick maps to candidates by screen direction from the character (closest direction, nearer things winning in the same direction, a maximum angle, a minimum slice with spreading, paging by distance on the D-pad, a boundary margin, a release latch, a reach radius where 0 = the whole screen). It draws nothing but the focus highlight. Every value is in the tunables file | §4.3 |
+| 17 | **Removed in v3:** the right-stick picker. **v4:** one **browse** mode (`select.browse`, hold LB): while LB is held the right stick maps to candidates by screen direction from the character (closest bearing from the character on screen, the nearest winning among bearings within a small tie band, a maximum angle, optional paging by distance on the D-pad, a boundary margin, a release latch, a reach radius where 0 = the whole screen). It draws nothing but the focus highlight. Every value is in the tunables file | §4.3 |
 | 18 | **Automatic focus** rules: switch margin and time, never overriding a chosen focus, and the press guard | §4.3 |
 | 19 | **Camera hold** (`camera.look` while LT is held, `camera.center` on a tap): the right stick's role switches to pan only while held; follow is suspended; return eases in on the subject's next move; an off-screen arrow for the subject | §4.3 |
 | 20 | Survey (highlight and label all candidates) tied to the camera hold | §4.3 |

@@ -73,8 +73,10 @@ instead of F6 (same slot 1); either gives the village start.
 
 `fo2/world-focus.fgps` (world focus live smoke) loads `fo2/arroyo-village` the same way as
 `fo2/world-candidates.fgps` (`-l 21 -- --dev-load-game=21`) and expects the names of that save
-(automatic focus "Arroyo Villager", steps to "Pot" and "Arroyo Elder", browse up "Shelf", down
-"Feargus"). `fo1in2/world-focus.fgps` loads `fo1in2/vault13` into slot 1 (`-l 1`) and expects
+(automatic focus "Arroyo Villager", steps to "Pot" and "Arroyo Elder", browse up "Arroyo Elder",
+down "Feargus", right the far "Arroyo Villager" 0x10). `fo2/browse-bearing.fgps` loads it the same
+way and browses the eight stick directions; `tools/browse-bearing-check.py DUMP_DIR` recomputes
+the expected picks from its scene dump without the library. `fo1in2/world-focus.fgps` loads `fo1in2/vault13` into slot 1 (`-l 1`) and expects
 "Bones", "Door Entry Computer", "Vault 13 Outer Door" and a "Cave Rat". A regenerated save with
 different contents needs those names updated. Their `snapshot scene` output is committed as
 `scenes/fo2/arroyo-village.json` and `scenes/fo1in2/vault13.json` (the choose-audit fixtures).

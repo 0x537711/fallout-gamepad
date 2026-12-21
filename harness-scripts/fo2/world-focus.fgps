@@ -38,7 +38,9 @@ hold_with lb stick right 0.0 -1.0 400ms
 wait 3 polls
 expect world_focus.source=browse world_focus.counts.browse_choices=1 world_focus.shown_style=1
 expect world_focus.browse.active=false
-expect world_focus.name=Shelf world_focus.shown_name=Shelf
+# up: nothing lies within 35 deg of screen-up; the Arroyo Elder (323 deg) and the Chest
+# (324 deg) are a near-tie (select.tie_deg): the nearer, the Elder (select.h "THE RULE")
+expect "world_focus.name=Arroyo Elder" "world_focus.shown_name=Arroyo Elder"
 dump p01-browse-up
 # point down: another thing
 hold_with lb stick right 0.0 1.0 400ms
@@ -55,11 +57,12 @@ expect world_focus.name=Feargus
 hold_with lb stick right -1.0 0.0 300ms then press b then wait 200ms
 wait 3 polls
 expect world_focus.counts.browses=4 world_focus.counts.browse_choices=2 world_focus.name=Feargus
-# page 2 (19 things, 12 a page), point right
+# all 19 things on one page (select.max_slots 0): the D-pad only bumps; point right -> the
+# Arroyo Villager at the right edge of the screen (92 deg), not the nearer things up-right
 hold_with lb press dpad_right then stick right 1.0 0.0 400ms
 wait 3 polls
 expect world_focus.counts.browse_choices=3 world_focus.source=browse world_focus.shown_style=1
-expect world_focus.browse.active=false world_focus.name!=Feargus
+expect world_focus.browse.active=false world_focus.handle=0x10
 dump p01-browse-page2
 # B drops the chosen focus; the automatic focus resumes
 press b
