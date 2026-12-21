@@ -18,7 +18,7 @@ Clean-room note: this spec was written from the behavioural research notes in `r
 | Choosing a thing | **D-pad ←/→** step to the previous / next thing. **Hold LB** (browse) and point the right stick: the thing that way from the character lights up, nearer things winning in the same direction, and letting go of LB keeps it. Nothing else is drawn. |
 | Right stick | **Idle in the world** unless a button is held: LB (browse), RB (steer the action wheel) or LT (camera). In menus it scrolls. |
 | Who judges feel | **The owner, by playing.** Agents verify only mechanical properties and hand over measurements and tunable settings (§8.2). |
-| Combat | D-pad ←/→ and browsing (hold LB) choose the target; hold A or RB opens the action wheel on it, as in exploration. RT attacks it; hold RT is an aimed shot. The left stick chooses a destination hex among the hexes the character can reach, and A walks there. Hold Y ends the turn. |
+| Combat | D-pad ←/→ and browsing (hold LB) choose the target; hold A or RB opens the action wheel on it, as in exploration. RT attacks it when it is a living critter (on anything else RT does nothing); hold RT is an aimed shot. The left stick chooses a destination hex among the hexes the character can reach, and A walks there. Hold Y ends the turn. |
 | Menus | **Declared focus graphs on every screen.** Every element has four defined neighbours. Geometric nearest-button navigation exists only for unmapped and mod screens. LB/RB switch tabs and regions there. |
 | Camera | Follows the character by itself. **Hold LT** turns the right stick into the camera; tap LT recentres. |
 | Wheels | Two real wheel menus: the **action wheel** (the original action menu's verbs for the focused thing; **hold A** and steer with the left stick, or **hold RB** and steer with the right stick; release picks) and the **shortcuts wheel** (hold Menu: screens, rest, quick save/load). |
@@ -260,8 +260,8 @@ Exploration and combat share one table on purpose: combat can start at any momen
 | X | press | `host:reload` | Reload the active weapon | Same (native AP cost) |
 | Y | tap | `world.look` | Examine the focus (text goes to the message window) | Examine the target |
 | Y | hold-to-confirm | `host:combat_button` | Enter combat mode (600 ms) | End turn (400 ms). When the engine reports no hostiles remain, the label reads **End combat** and the hold does that |
-| RT | tap | `attack.fire` | With an attack ready (a weapon or unarmed): attack the focused critter or door, which starts combat (§4.4). Otherwise use the active hand: a tool or drug behaves as the native item button does, and any "use on" that follows is targeted with §4.5 | Attack the focused target with the current mode. With no target, the first press only selects the nearest hostile |
-| RT | hold | `attack.aimed` | The same attack, aimed (the body-part screen once combat starts); with nothing to attack: nothing | Aimed shot at the target: opens the body-part screen (§4.6) |
+| RT | tap | `attack.fire` | Never an attack (owner, 2026-12-21). The native item button: a tool or drug is used as the button does (any "use on" that follows is targeted with §4.5); a weapon or unarmed enters combat without attacking, as the button does | Attack the focused target with the current mode when it is a living critter; on a door, container, scenery, item or corpse: nothing. With no target, the first press only selects the nearest hostile |
+| RT | hold | `attack.aimed` | Nothing | Aimed shot at the target (a living critter only): opens the body-part screen (§4.6) |
 | D-pad ↑ | press | `host:swap_hands` | Swap active hand; a toast names the new item | Same |
 | D-pad ↓ | tap | `host:attack_mode` | Next attack mode; a toast names it ("BURST") | Same |
 | D-pad ↓ | hold | `host:sneak` | Toggle Sneak | Toggle Sneak |
@@ -779,7 +779,7 @@ Configuration: `camera.pan_speed` (1.0 screen heights/s), `camera.recenter_ms` (
 | Tiny ground item | Stepping reaches it; so does pointing with RB held; hold LT shows where it is. No pixel hunting. |
 | Two things in the same direction (an item under a critter, lockers in a row) | D-pad stepping separates them. With LB held the nearest owns the direction and the others neighbouring slices, and a small roll of the stick moves between them. |
 | Nothing on screen to choose | A does nothing and no A badge is drawn. Stepping or a bumper gives a bump and says "Nothing nearby". |
-| Hostile visible before combat | Outlined red, listed first when cycling. A does nothing to it; RT starts attack targeting. |
+| Hostile visible before combat | Outlined red, listed first when cycling. A does nothing to it; RT is the item button (with a weapon: combat starts, then RT attacks it). |
 | Combat starts while walking | Walking stops. No destination is shown until the left stick is pushed again. Held inputs are ignored until released. Light rumble. |
 | A script opens dialogue mid-walk | Same suppression. The dialogue guard (§2.2) applies. |
 | Walking while the camera is panned away | Allowed; the edge arrow shows where the character is. The first step after LT is released brings the camera back. |
@@ -808,7 +808,7 @@ Configuration: `camera.pan_speed` (1.0 screen heights/s), `camera.recenter_ms` (
 | Throwing and area weapons | Grenades, spears and rocks are thrown at the focused target like any attack. Fallout 2 CE never accepts an empty hex as a target (verified in the engine source, X01); a missed grenade scatters on its own. If an adapter reports that it does, "Ground" joins the target list and means the destination hex, without the reach limit; tier 3, and listed in §5.4 |
 | Items and skills on self or others | RT with a usable item in hand, or a skill chosen from Skilldex, enters §4.5, where "Self" is the first target |
 | End turn / end combat | Hold Y. The label and the ring say which. If the engine refuses to end combat, its message shows and nothing is spent |
-| Out-of-combat attack | As built (X01): RT in exploration, with an attack ready in the active hand (a weapon or unarmed), attacks the focused critter or door at once, as the engine's attack-cursor click does: combat starts with that attack (with the non-hostile prompt). Hold RT makes it an aimed shot (§4.6). Without an attack ready, or with nothing attackable focused, tap RT is the native item button. No separate attack-targeting mode |
+| Out-of-combat attack | Changed 2026-12-21 (owner feedback: RT kept attacking doors): RT in exploration never attacks. Tap RT is the native item button (with a weapon or unarmed it enters combat without an attack), hold RT does nothing. To attack, start combat (hold Y, or tap RT with a weapon ready), then RT on the critter. The action wheel has no Attack slot. (X01 had RT attack the focused critter or door here.) No separate attack-targeting mode |
 
 **Edge cases.**
 
@@ -1167,7 +1167,7 @@ Every way the original games use the mouse, and its gamepad path. No row relies 
 | Interface bar: click the item button | RT |
 | Interface bar: right-click the item button (mode) | D-pad ↓ |
 | Reload (mode cycle to Reload, click) | X |
-| Start combat (A key or combat button) | Hold Y in exploration; or attack through RT |
+| Start combat (A key or combat button) | Hold Y in exploration; or tap RT with a weapon ready (the item button) |
 | Sneak | Hold D-pad ↓; or Skilldex |
 | Rest | Shortcuts wheel ↓; or Pip-Boy, Y |
 | Quick save / quick load (F6 / F7) | Shortcuts wheel ← / down-left |
@@ -1180,7 +1180,7 @@ Every way the original games use the mouse, and its gamepad path. No row relies 
 | Hover a hex to see the AP cost, click to move | LS chooses the destination hex, which shows the cost (T2: and the path); A walks |
 | Click a critter with the crosshair | D-pad ←/→, or hold LB and point, to choose; RT attacks |
 | Hover a critter for the hit chance | Target panel |
-| Target something that is not a hostile (neutral, party member, door) | Step past the last hostile with D-pad →, or point with LB held; RT (with the non-hostile prompt) |
+| Target something that is not a hostile (neutral, party member, door) | Step past the last hostile with D-pad →, or point with LB held; RT (with the non-hostile prompt) on a critter. Doors are not attacked with the pad (the native crosshair click can still) |
 | Aimed shot: cycle to an aimed mode, click, pick a body part | Hold RT, pick the part (§4.6) |
 | Change fire mode | D-pad ↓ |
 | Throw a grenade, spear or rock at a critter | Select the target, RT, in the weapon's throw mode |

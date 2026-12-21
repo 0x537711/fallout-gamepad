@@ -11,22 +11,24 @@
  * follows first_target() instead of the walking heuristics (focus.cc). The action wheel (hold A,
  * hold RB) opens on the same focus (widgets/wheel.h), never on the destination hex.
  *
- *   attack.fire   RT tap   FGP_CMD_ATTACK on the focused target (arg 0; phase COMBAT_TURN). The
- *                          engine's own attack runs (AP, ammo, range, refusals unchanged).
+ *   attack.fire   RT tap   FGP_CMD_ATTACK on the focused target (arg 0; phase COMBAT_TURN) when
+ *                          it is a living critter. The engine's own attack runs (AP, ammo, range,
+ *                          refusals unchanged).
  *   attack.aimed  RT hold  the same with arg 1: the host opens its body-part screen.
  *                 Neither fires when there is no target: the first press only selects
  *                 first_target(). A target that vanished, or a focus that was replaced
  *                 automatically within combat.retarget_guard_ms (the old one died or left the
  *                 screen), drops the press ({"event":"bump","module":"combat","why":"retarget"}).
+ *                 On a focus that is not a living critter (a door, container, scenery, item or
+ *                 corpse) RT does nothing ({"event":"bump",...,"why":"not_critter"}; owner
+ *                 feedback 2026-12-21: RT kept attacking doors). Not the item button either: with
+ *                 a weapon that arms the engine's crosshair.
  *                 A target without FGP_OF_HOSTILE gets arg2 = 1 while combat.confirm_nonhostile
  *                 is on: the host asks "Attack <name>?" first, with No focused.
- *   Exploration (world.walk, UX §4.4 "Out-of-combat attack"): while
- *                 query_int("player.attack_ready") is 1 (the active hand attacks: a weapon or
- *                 unarmed, not reloading) and the focus is a living critter or a door, RT tap /
- *                 hold queue the same FGP_CMD_ATTACK in FGP_PHASE_WORLD: the engine's crosshair
- *                 click, which starts combat with the player's attack (aimed: the body-part
- *                 screen in the first turn). Same non-hostile confirm. Otherwise RT tap queues
- *                 host action "use_active_item" (the item button) and hold RT does nothing.
+ *   Exploration (world.walk, UX §4.4 "Out-of-combat attack"): RT never attacks. Tap RT queues
+ *                 host action "use_active_item" (the item button: with a weapon or unarmed the
+ *                 engine enters combat without an attack, with a tool or drug it uses it); hold
+ *                 RT does nothing. Hold Y or the item button starts combat; RT then attacks.
  *   combat.end    Y hold-to-confirm: query_int("combat.can_end") 1 queues host action
  *                 "end_combat", else "end_turn". Unknown query: "end_turn".
  *
@@ -41,7 +43,7 @@
  *
  * State JSON `combat`: active, target, panel, can_end, tile_attack_legal, ground, last{type,
  * target, aimed, confirm, tile}, counts{attacks, aimed, selects, dropped, end_turns, end_combats,
- * ground_attacks, explore_attacks, item_uses}. Events {"event":"combat","what":"attack"|"aimed"|
+ * ground_attacks, not_critter, item_uses}. Events {"event":"combat","what":"attack"|"aimed"|
  * "select"|"end_turn"|"end_combat"|"ground"|"use_item"}.
  */
 #ifndef FGP_WORLD_COMBAT_H

@@ -53,7 +53,7 @@ struct State {
     int drawn_cmds = 0, drawn_items = 0;
     Last last;
     uint64_t attacks = 0, aimed = 0, selects = 0, dropped = 0, end_turns = 0, end_combats = 0,
-             ground_attacks = 0, explore_attacks = 0, item_uses = 0;
+             ground_attacks = 0, not_critter = 0, item_uses = 0;
 };
 
 State *st(Ctx &ctx) {
@@ -141,39 +141,22 @@ void resolve(Ctx &ctx, State &s) {
     s.act_use_item = ctx.host.resolve_action(ctx.host.user, "use_active_item");
 }
 
-/* What a crosshair click attacks (UX §4.4 targeting.attack): a living critter or a door. */
+/* The objects RT may attack in combat: a living critter, nothing else (no door, container,
+   scenery, item or corpse; owner feedback 2026-12-21). The engine's crosshair click would also
+   take a door (game_mouse.cc _gmouse_handle_event); the library never sends one. */
 bool attackable(const fgp_object &o) {
-    if (o.kind == FGP_OBJ_DOOR)
-        return true;
     return o.kind == FGP_OBJ_CRITTER && !(o.flags & FGP_OF_DEAD);
 }
 
-/* Exploration RT (see combat.h). */
-void explore_attack(Ctx &ctx, State &s, bool aimed) {
+/* Exploration RT (see combat.h): never an attack. Tap = the native item button, hold = nothing. */
+void explore_rt(Ctx &ctx, State &s, bool aimed) {
     const focus::Info fi = focus::info(ctx);
     if (fi.browsing)
         return; /* RT is ignored while LB browses */
-    if (query_int(ctx, "player.attack_ready", 0) == 1) {
-        const fgp_handle t = focus::press_target(ctx);
-        fgp_object o;
-        std::memset(&o, 0, sizeof o);
-        if (t != FGP_HANDLE_NONE && t != kGroundHandle && revalidate(ctx, t, &o) && attackable(o)) {
-            const bool confirm = !(o.flags & FGP_OF_HOSTILE) &&
-                                 tunables::get(ctx, "combat.confirm_nonhostile", 1) != 0;
-            bindings::enqueue(
-                ctx, make(ctx, FGP_CMD_ATTACK, t, aimed ? 1 : 0, confirm ? 1 : 0, FGP_PHASE_WORLD));
-            ++(aimed ? s.aimed : s.attacks);
-            ++s.explore_attacks;
-            s.last = Last{FGP_CMD_ATTACK, t, aimed, confirm, o.tile};
-            event(ctx, aimed ? "aimed" : "attack", t);
-            return;
-        }
-    }
     if (aimed) {
         bump(ctx, "nothing"); /* plain exploration: hold RT does nothing */
         return;
     }
-    /* no weapon ready, or nothing to attack: the native item button */
     resolve(ctx, s);
     if (s.act_use_item < 0) {
         bump(ctx, "unresolved");
@@ -210,6 +193,7 @@ void attack(Ctx &ctx, State &s, bool aimed) {
         return;
     }
     if (t == kGroundHandle) {
+        /* only offered while the host reports tile attacks legal (fallout2-ce never does) */
         fgp_object g;
         if (!ground(ctx, &g)) {
             ++s.dropped;
@@ -227,6 +211,13 @@ void attack(Ctx &ctx, State &s, bool aimed) {
     if (!revalidate(ctx, t, &o)) {
         ++s.dropped;
         bump(ctx, "gone");
+        return;
+    }
+    if (!attackable(o)) {
+        /* a door, container, scenery, item or corpse: RT does nothing (not the item button,
+           which with a weapon arms the engine's crosshair, interface.cc _intface_use_item) */
+        ++s.not_critter;
+        bump(ctx, "not_critter");
         return;
     }
     const bool confirm =
@@ -349,10 +340,10 @@ void c_tick(Ctx &ctx, void *p, uint64_t) {
             const std::string &n = e.action->name;
             const bindings::Phase ph = e.phase;
             if (n == "attack.fire" && (ph == bindings::Phase::Tap || ph == bindings::Phase::Press))
-                explore_attack(ctx, s, false);
+                explore_rt(ctx, s, false);
             else if (n == "attack.aimed" &&
                      (ph == bindings::Phase::Hold || ph == bindings::Phase::Press))
-                explore_attack(ctx, s, true);
+                explore_rt(ctx, s, true);
         }
     }
     update_panel(ctx, s);
@@ -391,7 +382,7 @@ void c_dump(Ctx &ctx, void *p, cJSON *obj) {
     cJSON_AddNumberToObject(n, "end_turns", double(s.end_turns));
     cJSON_AddNumberToObject(n, "end_combats", double(s.end_combats));
     cJSON_AddNumberToObject(n, "ground_attacks", double(s.ground_attacks));
-    cJSON_AddNumberToObject(n, "explore_attacks", double(s.explore_attacks));
+    cJSON_AddNumberToObject(n, "not_critter", double(s.not_critter));
     cJSON_AddNumberToObject(n, "item_uses", double(s.item_uses));
 }
 

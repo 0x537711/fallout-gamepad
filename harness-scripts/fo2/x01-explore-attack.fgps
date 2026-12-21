@@ -1,9 +1,9 @@
 # fgps v1
-# X01: RT outside combat (UX §4.4 "Out-of-combat attack"). On the fixture save fo2/arroyo-village
-# (slot 1; harness-scripts/saves.md), in exploration, unarmed (an attack is ready), RT on the focused Arroyo Villager asks
-# "Attack Arroyo Villager?" (not hostile), B answers No: nothing happens, no combat. Beside the
-# villager RT again and Yes: the engine's crosshair click on it, which starts combat with the
-# player's punch (the engine's attack counter moves, combat is on).
+# RT outside combat never attacks (owner feedback 2026-12-21; UX §4.4 "Out-of-combat attack",
+# world/combat.h). On the fixture save fo2/arroyo-village (slot 1; harness-scripts/saves.md), in
+# exploration, unarmed, with the Arroyo Villager focused: hold RT does nothing (no "Attack?"
+# prompt, no combat); tap RT is the native item button, which unarmed enters combat without an
+# attack (interface.cc _intface_use_item): no FGP_CMD_ATTACK, the engine's attack counter stays 0.
 #   fo-dev-run -g <scratch dir> -L fo2/arroyo-village -l 1 -x <this> -o <dir>
 profile fo2
 timeout 200s
@@ -31,29 +31,16 @@ wait 2s
 expect engine.combat.in_combat=false "world_focus.name=Arroyo Villager"
 dump x01x-explore
 
-# ---- RT: the non-hostile prompt; B is No and nothing happens ----
-trigger rt 1 100ms
-wait_until context=dbox 5s
-wait 500ms
-expect focus=second combat.counts.explore_attacks=1 combat.last.confirm=true
-dump x01x-confirm
-press b
-wait_until context=world.walk 5s
-wait 1s
-expect engine.combat.in_combat=false engine.combat.attacks=0 engine.combat.cmd.confirmed=0
+# ---- hold RT: nothing ----
+trigger rt 1 800ms
+wait 1500ms
+expect context=world.walk engine.combat.in_combat=false combat.counts.aimed=0 combat.counts.item_uses=0 engine.combat.cmd.count=0
 
-# ---- beside the villager: RT, Yes: combat starts with the punch ----
-move_to 20718
-wait_until host.player_moving=false 10s
-wait 1s
-expect "world_focus.name=Arroyo Villager"
+# ---- tap RT: the item button; no prompt, no attack ----
 trigger rt 1 100ms
-wait_until context=dbox 5s
-wait 500ms
-focus first
-press a
-wait_until engine.combat.attacks=1 10s
+wait_until combat.counts.item_uses=1 3s
+wait_until context=combat.turn 10s
 wait 1s
-expect engine.combat.in_combat=true engine.combat.cmd.confirmed=1 engine.combat.cmd.result=1 engine.combat.cmd.aimed=0 combat.counts.explore_attacks=2
-dump x01x-attacked
+expect combat.counts.attacks=0 engine.combat.cmd.count=0 engine.combat.attacks=0 engine.combat.in_combat=true
+dump x01x-item-button
 exit

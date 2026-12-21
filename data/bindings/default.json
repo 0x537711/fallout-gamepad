@@ -171,7 +171,7 @@
       }
     },
     "world.walk": {
-      "doc": "RT on the focus with an attack ready: the engine's crosshair click (starts combat); hold RT the aimed one. Otherwise tap RT is the item button and hold RT does nothing (world/combat.h).",
+      "doc": "RT never attacks out of combat (owner feedback 2026-12-21): tap RT is the item button, hold RT does nothing (world/combat.h). In combat RT attacks only a living critter.",
       "inputs": {
         "rt": {
           "tap": "attack.fire", "hold": "attack.aimed", "threshold": "hold.rt_ms",

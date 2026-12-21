@@ -13,8 +13,10 @@ and in Fallout 1 (through Fallout 1in2), and each has automated tests in both ga
 - **Things in the world:** D-pad ←/→ steps through nearby things; hold LB and aim the right stick
   to pick one (shown by the in-world highlight). Tap A does the default action (talk, open, pick
   up). Hold A + left stick, or hold RB + right stick, opens the action wheel on it.
-- **Combat:** RT attacks the focused target (also from exploration, which starts the fight), hold
-  RT is an aimed shot, hold Y ends the turn or combat. The turn starts on your last target. To move, the left stick
+- **Combat:** RT attacks the focused target when it is a living critter (on a door, container or
+  anything else it does nothing), hold RT is an aimed shot, hold Y ends the turn or combat. Out of
+  combat RT never attacks: tap RT is the game's item button (with a weapon or fists ready that
+  enters combat, as the button does), hold RT does nothing; hold Y also starts combat. The turn starts on your last target. To move, the left stick
   steps a destination marker over the hexes you can afford with the AP left (the game's cursor
   shows the cost); A walks there.
 - **Every menu** is navigable by D-pad/stick with no dead corners: dialogue (with speech paging

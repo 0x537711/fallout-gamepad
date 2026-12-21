@@ -82,7 +82,7 @@ different contents needs those names updated. Their `snapshot scene` output is c
 ## `fo2/klamath-downtown` (A01)
 
 Klamath downtown (`kladwtwn.map`, player tile 25075), 36 doors, mostly unlocked: the fixture of
-`fo2/a01-interact.fgps` (load from slot 1). The door at tile 23290 is reachable from 23291; the one
+`fo2/a01-interact.fgps` and `fo2/rt-door.fgps` (load from slot 1). The door at tile 23290 is reachable from 23291; the one
 at 23476 sits inside a fenced area and has no path. Made like the village save, in a private copy of
 the game dir (`-g fallout2-a01`) whose sfall config starts on `kladwtwn.map`, with
 `fo2/make-save-arroyo.fgps` (description "klam"); the slot was moved to

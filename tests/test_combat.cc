@@ -259,6 +259,28 @@ TEST_CASE("combat: RT attacks the focused target, hold RT aims") {
     CHECK(a[2].arg == 0);
 }
 
+TEST_CASE("combat: RT on anything but a living critter does nothing") {
+    CombatRig r;
+    r.start_turn();
+    /* the door */
+    wf::choose(*r.ctx, 4, wf::Source::Step);
+    r.run(32);
+    REQUIRE(r.focus() == 4);
+    r.rt(64);
+    r.rt(700); /* aimed too */
+    CHECK(r.cmds(FGP_CMD_ATTACK).empty());
+    CHECK(r.cmds(FGP_CMD_HOST_ACTION).empty()); /* not the item button either */
+    CHECK(r.count("\"why\":\"not_critter\"") == 2);
+    /* back on the hostile rat: RT attacks */
+    wf::choose(*r.ctx, 1, wf::Source::Step);
+    r.run(32);
+    REQUIRE(r.focus() == 1);
+    r.rt(64);
+    auto a = r.cmds(FGP_CMD_ATTACK);
+    REQUIRE(a.size() == 1);
+    CHECK(a[0].target == 1);
+}
+
 TEST_CASE("combat: a non-hostile target asks first; the setting turns the prompt off") {
     CombatRig r;
     r.w.handle_queries["combat.last_target"] = 3;
@@ -433,45 +455,32 @@ void talkable(CombatRig &r) {
             f.obj.flags |= FGP_OF_HAS_DEFAULT_ACTION | FGP_OF_CAN_TALK;
 }
 
-TEST_CASE("combat: in exploration RT attacks the focus with an attack ready, hold RT aims") {
+TEST_CASE("combat: in exploration RT never attacks: tap is the item button, hold nothing") {
     CombatRig r;
     r.phase = FGP_PHASE_WORLD;
     talkable(r);
-    r.w.int_queries["player.attack_ready"] = 1;
+    r.w.int_queries["player.attack_ready"] = 1; /* a weapon ready changes nothing */
     r.run(100);
-    wf::choose(*r.ctx, 1, wf::Source::Step);
-    r.run(32);
-    REQUIRE(r.focus() == 1);
-    r.rt(64);
-    auto a = r.cmds(FGP_CMD_ATTACK);
-    REQUIRE(a.size() == 1);
-    CHECK(a[0].target == 1);
-    CHECK(a[0].arg == 0);
-    CHECK(a[0].arg2 == 0); /* hostile: no confirm */
-    CHECK(a[0].phases == FGP_PHASE_WORLD);
-    r.rt(700);
-    a = r.cmds(FGP_CMD_ATTACK);
-    REQUIRE(a.size() == 2);
-    CHECK(a[1].arg == 1);
-    CHECK(r.cmds(FGP_CMD_HOST_ACTION).empty());
-
-    /* a neutral asks first; a door is attacked like a click on it */
-    wf::choose(*r.ctx, 3, wf::Source::Step);
-    r.run(32);
-    r.rt(64);
-    a = r.cmds(FGP_CMD_ATTACK);
-    REQUIRE(a.size() == 3);
-    CHECK(a[2].target == 3);
-    CHECK(a[2].arg2 == 1);
-    wf::choose(*r.ctx, 4, wf::Source::Step);
-    r.run(32);
-    r.rt(64);
-    a = r.cmds(FGP_CMD_ATTACK);
-    REQUIRE(a.size() == 4);
-    CHECK(a[3].target == 4);
+    /* a hostile, a neutral, a door: the item button every time, never FGP_CMD_ATTACK */
+    const fgp_handle focus_on[] = {1, 3, 4};
+    size_t n = 0;
+    for (fgp_handle h : focus_on) {
+        wf::choose(*r.ctx, h, wf::Source::Step);
+        r.run(32);
+        REQUIRE(r.focus() == h);
+        r.rt(64);
+        auto u = r.cmds(FGP_CMD_HOST_ACTION);
+        REQUIRE(u.size() == ++n);
+        CHECK(u.back().arg == r.w.actions["use_active_item"]);
+        CHECK(u.back().phases == FGP_PHASE_WORLD);
+        r.rt(700); /* hold RT: nothing */
+        CHECK(r.cmds(FGP_CMD_HOST_ACTION).size() == n);
+    }
+    CHECK(r.cmds(FGP_CMD_ATTACK).empty());
+    CHECK(r.count("\"why\":\"nothing\"") == 3);
 }
 
-TEST_CASE("combat: in exploration without an attack ready RT is the item button") {
+TEST_CASE("combat: in exploration without an attack ready RT is the item button too") {
     CombatRig r;
     r.phase = FGP_PHASE_WORLD;
     talkable(r);

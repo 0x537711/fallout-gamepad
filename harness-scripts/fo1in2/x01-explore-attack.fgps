@@ -1,9 +1,9 @@
 # fgps v1
-# X01: hold RT outside combat (UX §4.4 "Out-of-combat attack"). On the fixture save
-# fo1in2/junktown (slot 1; harness-scripts/saves.md: the Junktown entrance, Kalnor five hexes
-# away), in exploration, unarmed (an attack is ready): walk beside Kalnor (26708), hold RT on him:
-# "Attack Kalnor?" (not hostile), Yes: the engine's crosshair click, aimed, which starts combat;
-# the player's opening attack opens the body-part screen, Torso + A fires the aimed punch.
+# RT outside combat never attacks (owner feedback 2026-12-21; UX §4.4 "Out-of-combat attack",
+# world/combat.h). On the fixture save fo1in2/junktown (slot 1; harness-scripts/saves.md: the
+# Junktown entrance), in exploration, unarmed: beside Kalnor (26908), hold RT on him does nothing
+# (no "Attack Kalnor?" prompt, no combat); tap RT is the native item button, which unarmed enters
+# combat without an attack (interface.cc _intface_use_item): the engine's attack counter stays 0.
 #   fo-dev-run -g <scratch dir> -L fo1in2/junktown -l 1 -x <this> -o <dir>
 profile fo1in2
 timeout 200s
@@ -34,23 +34,16 @@ wait 1s
 expect world_focus.name=Kalnor
 dump x01x-beside
 
-# ---- hold RT: the non-hostile prompt, Yes ----
+# ---- hold RT: nothing ----
 trigger rt 1 800ms
-wait_until context=dbox 5s
-wait 500ms
-expect focus=second combat.counts.explore_attacks=1 combat.counts.aimed=1 combat.last.confirm=true
-focus first
-press a
+wait 1500ms
+expect context=world.walk engine.combat.in_combat=false combat.counts.aimed=0 combat.counts.item_uses=0 engine.combat.cmd.count=0
 
-# ---- combat starts; the opening attack is aimed: the body-part screen ----
-wait_until screen=calledshot 10s
-wait 800ms
-expect context=calledshot focus=torso engine.combat.in_combat=true engine.combat.attacks=0
-dump x01x-calledshot
-press a
-wait_until screen!=calledshot 5s
-wait_until engine.combat.attacks=1 5s
+# ---- tap RT: the item button; no prompt, no attack ----
+trigger rt 1 100ms
+wait_until combat.counts.item_uses=1 3s
+wait_until context=combat.turn 10s
 wait 1s
-expect engine.combat.in_combat=true engine.combat.hit_location=3 engine.combat.cmd.aimed=1 engine.combat.cmd.confirmed=1 engine.combat.cmd.result=1
-dump x01x-aimed
+expect combat.counts.attacks=0 engine.combat.cmd.count=0 engine.combat.attacks=0 engine.combat.in_combat=true
+dump x01x-item-button
 exit

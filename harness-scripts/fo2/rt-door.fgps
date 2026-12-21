@@ -1,0 +1,70 @@
+# fgps v1
+# RT never attacks a door (owner feedback 2026-12-21, world/combat.h). On the fixture save
+# fo2/klamath-downtown (harness-scripts/saves.md), slot 1, in a private game dir:
+#   fo-dev-run -g <scratch dir> -L fo2/klamath-downtown -l 1 -x <this> -o <dir>
+# Exploration: stand beside the Door at 23290, focus it (D-pad right and back, so the focus is
+# chosen and carries into combat), tap RT: the item button (combat.counts.item_uses), never
+# FGP_CMD_ATTACK. Unarmed, the native item button enters combat without an attack
+# (interface.cc _intface_use_item), so the engine's attack counters stay 0. In combat, with the
+# door still focused: tap RT and hold RT do nothing (combat.counts.not_critter, no AP spent, no
+# attack, no body-part screen). Mechanics only.
+profile fo2
+timeout 200s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+move_to 23291 run
+wait_until host.player_moving=true 3s
+wait_until host.player_moving=false 40s
+wait 1s
+expect host.player_tile=23291
+# the automatic focus settles on the nearest thing: the door beside us (B first drops any
+# earlier choice so it is re-picked from where we stand)
+press b
+wait_until modules.world_focus.name=Door 5s
+press dpad_right
+wait 300ms
+press dpad_left
+wait 300ms
+expect modules.world_focus.name=Door world_focus.source=step engine.combat.in_combat=false
+dump rt-door-explore
+
+# ---- exploration: tap RT is the item button, never an attack; hold RT nothing ----
+trigger rt 1 800ms
+wait 1s
+expect combat.counts.item_uses=0 combat.counts.attacks=0 combat.counts.aimed=0
+expect engine.combat.in_combat=false engine.combat.cmd.count=0
+trigger rt 1 100ms
+wait_until combat.counts.item_uses=1 3s
+wait_until context=combat.turn 10s
+wait 1s
+expect combat.counts.attacks=0 combat.counts.aimed=0 engine.combat.cmd.count=0 engine.combat.attacks=0
+expect engine.combat.in_combat=true modules.world_focus.name=Door
+dump rt-door-combat
+
+# ---- combat: tap RT and hold RT on the door do nothing ----
+trigger rt 1 100ms
+wait 1s
+trigger rt 1 800ms
+wait 1500ms
+expect combat.counts.not_critter=2 combat.counts.attacks=0 combat.counts.aimed=0 combat.counts.item_uses=1
+expect engine.combat.cmd.count=0 engine.combat.attacks=0 engine.player.ap=9 context=combat.turn screen!=calledshot
+dump rt-door-nothing
+exit

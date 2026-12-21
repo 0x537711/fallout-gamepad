@@ -338,8 +338,8 @@ const CTX=[
   {i:['X'],g:'press',a:'Reload the weapon in hand.',l:'Reload'},
   {i:['Y'],g:'tap',a:'Look at the highlighted thing.',d:'The description goes to the message window.',l:'Look at'},
   {i:['Y'],g:'ring',t:'0.6 s',a:'Enter combat mode.',l:'Enter combat'},
-  {i:['RT'],g:'tap',a:'Use what is in your hand.',d:'A weapon starts targeting: choose a target as usual, then {RT} or {A} attacks and {B} backs out. Nothing fires on the first pull. A tool or drug is used as the item button would.',l:'Use item in hand / aim weapon'},
-  {i:['RT'],g:'hold',t:'0.45 s',a:'Aimed shot, once you are targeting.',l:'Aimed shot (when targeting)'},
+  {i:['RT'],g:'tap',a:'Use what is in your hand, like the item button.',d:'Never attacks out of combat. A tool or drug is used as the item button would. With a weapon or bare fists it enters combat mode, as the item button does, without attacking anything; then {RT} attacks.',l:'Use item in hand'},
+  {i:['RT'],g:'hold',t:'0.45 s',a:'Nothing out of combat.',l:'(nothing)'},
   ...WORLDREST(false)
 ],extras:['choose','exshots','exnotes']},
 
@@ -353,8 +353,8 @@ const CTX=[
   {i:['X'],g:'press',a:'Reload, at the normal AP cost.',l:'Reload'},
   {i:['Y'],g:'tap',a:'Look at the target.',l:'Look at'},
   {i:['Y'],g:'ring',t:'0.4 s',a:'End turn.',d:'When no enemies are left the label changes to "End combat" and the same hold does that.',l:'End turn / end combat'},
-  {i:['RT'],g:'tap',a:'Attack the target.',d:'Uses the current attack mode. A panel beside the target shows hit chance and AP. With no target the first pull only selects the nearest enemy. Attacking someone who is not hostile asks first.',l:'Attack'},
-  {i:['RT'],g:'hold',t:'0.45 s',a:'Aimed shot.',d:'Opens the body-part screen: choose a part, {A} fires, {B} cancels at no cost.',l:'Aimed shot'},
+  {i:['RT'],g:'tap',a:'Attack the target, if it is a living creature.',d:'Uses the current attack mode. A panel beside the target shows hit chance and AP. With no target the first pull only selects the nearest enemy. Attacking someone who is not hostile asks first. On a door, container or anything else that is not a creature, {RT} does nothing.',l:'Attack'},
+  {i:['RT'],g:'hold',t:'0.45 s',a:'Aimed shot at a creature.',d:'Opens the body-part screen: choose a part, {A} fires, {B} cancels at no cost.',l:'Aimed shot'},
   ...WORLDREST(true)
 ],extras:['aimed','colater']},
 
