@@ -1,0 +1,54 @@
+// t = 0 ms
+{
+	"cmds":	[{
+			"op":	"rect_outline",
+			"space":	"logical",
+			"rect":	[97, 77, 70, 26],
+			"rgba":	"101010FF",
+			"thickness":	1
+		}, {
+			"op":	"rect_outline",
+			"space":	"logical",
+			"rect":	[98, 78, 68, 24],
+			"rgba":	"FFB000FF",
+			"thickness":	2
+		}],
+	"points":	[],
+	"images":	[]
+}
+// t = 60 ms
+{
+	"cmds":	[{
+			"op":	"rect_outline",
+			"space":	"logical",
+			"rect":	[99, 77, 70, 26],
+			"rgba":	"101010FF",
+			"thickness":	1
+		}, {
+			"op":	"rect_outline",
+			"space":	"logical",
+			"rect":	[100, 78, 68, 24],
+			"rgba":	"FFB000FF",
+			"thickness":	2
+		}],
+	"points":	[],
+	"images":	[]
+}
+// t = 120 ms
+{
+	"cmds":	[{
+			"op":	"rect_outline",
+			"space":	"logical",
+			"rect":	[97, 77, 70, 26],
+			"rgba":	"101010FF",
+			"thickness":	1
+		}, {
+			"op":	"rect_outline",
+			"space":	"logical",
+			"rect":	[98, 78, 68, 24],
+			"rgba":	"FFB000FF",
+			"thickness":	2
+		}],
+	"points":	[],
+	"images":	[]
+}

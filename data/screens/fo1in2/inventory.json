@@ -1,0 +1,7 @@
+{
+  "$comment": "Fallout 1 in 2: the same codes; the CE layout has a second column of item slots (12 rows, 1000-1011, row-major) and a wider window.",
+  "extends": "fo2",
+  "nodes": {
+    "items": { "bind": { "element": { "code_enter": { "from": 1000, "to": 1011 } } } }
+  }
+}

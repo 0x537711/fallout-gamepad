@@ -1,0 +1,62 @@
+# fgps v1
+# P01 live smoke on the Fallout 1in2 fixture save fo1in2/vault13 (harness-scripts/saves.md),
+# loaded into slot 1:  fo-dev-run -g fallout1in2 -L fo1in2/vault13 -l 1 -x <this> -o <dir>
+# Same checks as fo2/world-focus.fgps on the Vault 13 entrance cave: D-pad stepping and LB
+# browse change the focused handle and the engine outline (shown_style 1 = FGP_HL_FOCUS).
+profile fo1in2
+timeout 240s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+# slot 1, whatever slot data/savegame/slotdat.ini remembers: page 1, first slot
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+press dpad_up                      # pad mode (the engine cursor hides)
+wait_until world_focus.set_count>=2 10s
+snapshot scene vault13
+dump p01-auto
+expect world_focus.in_world=true world_focus.shown_style=1 world_focus.source=auto world_focus.name=Bones
+
+press dpad_right
+wait 3 polls
+expect world_focus.source=step world_focus.chosen=true world_focus.shown_style=1 world_focus.counts.changes>=2
+expect world_focus.name="Door Entry Computer" world_focus.shown_name="Door Entry Computer"
+dump p01-step-1
+press dpad_right
+wait 3 polls
+expect world_focus.source=step world_focus.shown_style=1 world_focus.counts.steps=2
+expect world_focus.name="Vault 13 Outer Door" world_focus.shown_name="Vault 13 Outer Door"
+dump p01-step-2
+
+hold_with lb stick right 0.0 -1.0 400ms
+wait 3 polls
+expect world_focus.source=browse world_focus.counts.browse_choices=1 world_focus.name="Vault 13 Outer Door" world_focus.shown_style=1
+dump p01-browse-up
+hold_with lb stick right 0.0 1.0 400ms
+wait 3 polls
+expect world_focus.source=browse world_focus.counts.browse_choices=2 world_focus.name="Cave Rat" world_focus.shown_style=1
+dump p01-browse-down
+hold lb 400ms
+wait 3 polls
+expect world_focus.counts.browses=3 world_focus.counts.browse_choices=2 world_focus.name="Cave Rat"
+dump p01-browse-centred
+press b
+wait 5 polls
+expect world_focus.source=auto world_focus.name=Bones world_focus.shown_style=1
+dump p01-end
+exit

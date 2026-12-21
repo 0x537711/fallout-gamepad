@@ -1,0 +1,365 @@
+{
+	"format":	"fgp-scene",
+	"version":	1,
+	"profile":	"fo2",
+	"tick":	122,
+	"on_map":	true,
+	"map_generation":	2,
+	"screen":	{
+		"w":	1280,
+		"h":	720
+	},
+	"player":	{
+		"tile":	20517,
+		"x":	640,
+		"y":	310,
+		"flags":	8
+	},
+	"camera_center_tile":	20517,
+	"in_combat":	false,
+	"candidates":	[{
+			"handle":	"0x7",
+			"kind":	"critter",
+			"name":	"Arroyo Villager",
+			"hot":	{
+				"x":	607,
+				"y":	310
+			},
+			"rect":	{
+				"x":	599,
+				"y":	276,
+				"w":	21,
+				"h":	62
+			},
+			"tile":	20719,
+			"hex_distance":	2,
+			"flags":	["on_screen", "can_talk", "neutral", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x5",
+			"kind":	"container",
+			"name":	"Pot",
+			"hot":	{
+				"x":	560,
+				"y":	290
+			},
+			"rect":	{
+				"x":	547,
+				"y":	275,
+				"w":	27,
+				"h":	27
+			},
+			"tile":	20119,
+			"hex_distance":	3,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x3",
+			"kind":	"critter",
+			"name":	"Arroyo Elder",
+			"hot":	{
+				"x":	560,
+				"y":	183
+			},
+			"rect":	{
+				"x":	549,
+				"y":	149,
+				"w":	24,
+				"h":	59
+			},
+			"tile":	18915,
+			"hex_distance":	9,
+			"flags":	["on_screen", "can_talk", "neutral", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x2",
+			"kind":	"container",
+			"name":	"Shelf",
+			"hot":	{
+				"x":	480,
+				"y":	153
+			},
+			"rect":	{
+				"x":	435,
+				"y":	140,
+				"w":	67,
+				"h":	53
+			},
+			"tile":	18317,
+			"hex_distance":	11,
+			"flags":	["has_loot", "on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x1",
+			"kind":	"container",
+			"name":	"Chest",
+			"hot":	{
+				"x":	545,
+				"y":	160
+			},
+			"rect":	{
+				"x":	524,
+				"y":	142,
+				"w":	43,
+				"h":	32
+			},
+			"tile":	18314,
+			"hex_distance":	12,
+			"flags":	["has_loot", "on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0xd",
+			"kind":	"critter",
+			"name":	"Feargus",
+			"hot":	{
+				"x":	668,
+				"y":	429
+			},
+			"rect":	{
+				"x":	658,
+				"y":	395,
+				"w":	28,
+				"h":	64
+			},
+			"tile":	22322,
+			"hex_distance":	12,
+			"flags":	["on_screen", "can_talk", "neutral", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0xf",
+			"kind":	"scenery",
+			"name":	"Well",
+			"hot":	{
+				"x":	605,
+				"y":	458
+			},
+			"rect":	{
+				"x":	560,
+				"y":	403,
+				"w":	91,
+				"h":	93
+			},
+			"tile":	22524,
+			"hex_distance":	14,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0xa",
+			"kind":	"container",
+			"name":	"Shelf",
+			"hot":	{
+				"x":	313,
+				"y":	436
+			},
+			"rect":	{
+				"x":	289,
+				"y":	400,
+				"w":	49,
+				"h":	62
+			},
+			"tile":	21333,
+			"hex_distance":	16,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0xc",
+			"kind":	"container",
+			"name":	"Pot",
+			"hot":	{
+				"x":	350,
+				"y":	459
+			},
+			"rect":	{
+				"x":	341,
+				"y":	441,
+				"w":	25,
+				"h":	41
+			},
+			"tile":	21733,
+			"hex_distance":	16,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x4",
+			"kind":	"critter",
+			"name":	"Arroyo Warrior",
+			"hot":	{
+				"x":	1013,
+				"y":	146
+			},
+			"rect":	{
+				"x":	986,
+				"y":	112,
+				"w":	45,
+				"h":	67
+			},
+			"tile":	19900,
+			"hex_distance":	17,
+			"flags":	["on_screen", "can_talk", "neutral", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0xe",
+			"kind":	"container",
+			"name":	"Pot",
+			"hot":	{
+				"x":	431,
+				"y":	509
+			},
+			"rect":	{
+				"x":	423,
+				"y":	497,
+				"w":	18,
+				"h":	21
+			},
+			"tile":	22332,
+			"hex_distance":	17,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x8",
+			"kind":	"container",
+			"name":	"Shelf",
+			"hot":	{
+				"x":	228,
+				"y":	423
+			},
+			"rect":	{
+				"x":	195,
+				"y":	392,
+				"w":	67,
+				"h":	53
+			},
+			"tile":	20735,
+			"hex_distance":	18,
+			"flags":	["has_loot", "on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0xb",
+			"kind":	"critter",
+			"name":	"Arroyo Villager",
+			"hot":	{
+				"x":	284,
+				"y":	453
+			},
+			"rect":	{
+				"x":	274,
+				"y":	419,
+				"w":	28,
+				"h":	64
+			},
+			"tile":	21535,
+			"hex_distance":	18,
+			"flags":	["on_screen", "can_talk", "neutral", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x11",
+			"kind":	"critter",
+			"name":	"Arroyo Villager",
+			"hot":	{
+				"x":	972,
+				"y":	465
+			},
+			"rect":	{
+				"x":	962,
+				"y":	431,
+				"w":	28,
+				"h":	64
+			},
+			"tile":	23714,
+			"hex_distance":	18,
+			"flags":	["on_screen", "can_talk", "neutral", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x6",
+			"kind":	"container",
+			"name":	"Pot",
+			"hot":	{
+				"x":	1103,
+				"y":	173
+			},
+			"rect":	{
+				"x":	1095,
+				"y":	161,
+				"w":	18,
+				"h":	21
+			},
+			"tile":	20297,
+			"hex_distance":	20,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x9",
+			"kind":	"container",
+			"name":	"Pot",
+			"hot":	{
+				"x":	192,
+				"y":	448
+			},
+			"rect":	{
+				"x":	181,
+				"y":	435,
+				"w":	23,
+				"h":	24
+			},
+			"tile":	20937,
+			"hex_distance":	20,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x10",
+			"kind":	"critter",
+			"name":	"Arroyo Villager",
+			"hot":	{
+				"x":	1277,
+				"y":	311
+			},
+			"rect":	{
+				"x":	1271,
+				"y":	277,
+				"w":	20,
+				"h":	61
+			},
+			"tile":	22698,
+			"hex_distance":	21,
+			"flags":	["on_screen", "can_talk", "neutral", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x12",
+			"kind":	"container",
+			"name":	"Pot",
+			"hot":	{
+				"x":	821,
+				"y":	602
+			},
+			"rect":	{
+				"x":	805,
+				"y":	597,
+				"w":	25,
+				"h":	41
+			},
+			"tile":	25125,
+			"hex_distance":	27,
+			"flags":	["has_loot", "on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x13",
+			"kind":	"container",
+			"name":	"Shelf",
+			"hot":	{
+				"x":	953,
+				"y":	608
+			},
+			"rect":	{
+				"x":	929,
+				"y":	592,
+				"w":	49,
+				"h":	62
+			},
+			"tile":	25721,
+			"hex_distance":	28,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}],
+	"interactable_order":	["0x7", "0x5", "0x3", "0x2", "0x1", "0xd", "0xf", "0xa", "0xc", "0x4", "0xe", "0x8", "0xb", "0x11", "0x6", "0x9", "0x10", "0x12", "0x13"],
+	"targets_order":	["0x7", "0x3", "0xd", "0x4", "0xb", "0x11", "0x10", "0x5", "0x2", "0x1", "0xf", "0xa", "0xc", "0xe", "0x8", "0x6", "0x9", "0x12", "0x13"]
+}

@@ -1,0 +1,42 @@
+# fgps v1
+# W01: fixture save "fo1in2/vault13" (harness-scripts/saves.md). New game with the first
+# premade character (Take), into the Vault 13 entrance cave, quick save to slot 1 with the
+# description "vault". Run from a game dir without saves; saves.md says how to move the slot out.
+profile fo1in2
+timeout 200s
+wait_until screen=mainmenu 90s
+step
+key n
+wait_until screen=charselect 30s
+step
+key t
+wait_until host.player_tile>=0 120s
+wait 3s
+dump vault13-start
+key f6
+wait 2s
+# slot 1 in the picker, whatever slot data/savegame/slotdat.ini remembers
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait 2s
+key v
+key a
+key u
+key l
+key t
+key enter
+wait 3s
+expect conditions=!save_game
+dump vault13-saved
+exit

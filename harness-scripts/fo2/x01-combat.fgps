@@ -1,0 +1,143 @@
+# fgps v1
+# X01: combat targeting on the fixture save fo2/temple-fight (Temple of Trials foyer, in combat on
+# the player's turn, a Giant Ant beside the player and one farther; harness-scripts/saves.md):
+#   fo-dev-run -g <scratch dir> -L fo2/temple-fight -l 1 -x <this> -o <dir>
+# Mechanics only. The turn starts on the nearest hostile in sight; D-pad steps to the other ant
+# and back; RT tap punches it (AP and its HP change in the host JSON); hold RT opens the engine's
+# body-part screen (an aimed shot), where B clicks Cancel (no AP spent), then Torso + A fires the
+# aimed punch; hold Y ends the turn (the engine's round counter moves on) and the next turn comes
+# back with full AP; one more punch, then First Aid on self from the Skilldex in combat (U01's
+# targeting.use, Self first; the engine refuses skills in combat). The ant's HP must have dropped over the three attacks (the engine
+# rolls each hit: a run where all three miss fails the HP check and is reported as such).
+profile fo2
+timeout 280s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+# slot 1, whatever slot data/savegame/slotdat.ini remembers: page 1, first slot
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait_until context=combat.turn 60s
+wait 1s
+expect engine.combat.rounds=0 engine.player.ap=9 combat.active=true world_focus.name="Giant Ant" world_focus.source=auto
+dump x01-turn-start
+
+# ---- step to the far ant and back to the near one (hostiles nearest first) ----
+press dpad_right
+wait 200ms
+expect world_focus.source=step world_focus.step.pos=2
+press dpad_left
+wait 200ms
+expect world_focus.source=step world_focus.step.pos=1 world_focus.name="Giant Ant"
+dump x01-stepped
+
+# ---- RT tap: the engine's own attack on the focused ant ----
+trigger rt 1 100ms
+wait_until engine.combat.attacks=1 5s
+wait_until engine.player.ap=6 10s
+wait 1500ms
+expect combat.counts.attacks=1 engine.combat.cmd.aimed=0 engine.combat.cmd.result=1
+dump x01-attacked
+
+# ---- hold RT: the body-part screen; B clicks Cancel and nothing is spent ----
+trigger rt 1 800ms
+wait_until screen=calledshot 5s
+wait 800ms
+expect context=calledshot focus=torso combat.counts.aimed=1
+dump x01-calledshot
+press b
+wait_until screen!=calledshot 5s
+wait 500ms
+expect engine.player.ap=6 engine.combat.attacks=1
+
+# ---- hold RT again: left to Head, right back to Torso, A fires the aimed punch ----
+trigger rt 1 800ms
+wait_until screen=calledshot 5s
+wait 800ms
+press dpad_left
+wait 200ms
+expect focus=head
+press dpad_right
+wait 200ms
+expect focus=torso
+press a
+wait_until screen!=calledshot 5s
+wait_until engine.combat.attacks=2 5s
+wait_until context=combat.turn 10s
+wait 1500ms
+expect engine.combat.hit_location=3 engine.combat.cmd.aimed=1 engine.player.ap=3
+dump x01-aimed
+
+# ---- hold Y: the turn ends (the ant's turn is short: the round counter tells) ----
+hold y 700ms
+wait_until engine.combat.rounds=1 context=combat.turn 60s
+wait 1s
+expect combat.counts.end_turns=1 engine.player.ap=9 world_focus.source=step
+dump x01-next-turn
+
+# ---- use-on in combat: First Aid on self (Skilldex, targeting.use, A). Fallout 2 refuses skills
+#      in combat ("You cannot do that in combat."); the engine keeps its use cursor, so
+#      targeting.use stays until B, which leaves it at no cost ----
+key s
+wait_until conditions=skilldex 10s
+wait 500ms
+key skilldex_first_aid
+wait_until context=targeting.use 10s
+wait 300ms
+# targeting.use keeps the combat target when it is a legal First Aid target (U01's first-selection
+# rule); Self is first in the list, so one step back reaches it
+expect modules.world_use.mode=first_aid "modules.world_use.focus.name=Giant Ant" modules.world_use.targets[0].name=Self
+press dpad_left
+wait 300ms
+expect modules.world_use.focus.name=Self
+press a
+wait 1500ms
+expect engine.last_act.type=6 engine.last_act.kind=player engine.last_act.result=0
+expect "engine.messages.last=You cannot do that in combat." engine.player.ap=9
+dump x01-first-aid
+press b
+wait_until context=combat.turn 5s
+wait 500ms
+expect engine.player.ap=9
+
+# ---- punch until the AP run out (the engine ends the turn at 0 AP), then a full turn more:
+#      the ant must have lost HP over these attacks (each hit is the engine's roll) ----
+trigger rt 1 100ms
+wait 2500ms
+trigger rt 1 100ms
+wait 2500ms
+trigger rt 1 100ms
+wait 2500ms
+wait_until engine.combat.rounds=2 context=combat.turn 60s
+wait 1s
+trigger rt 1 100ms
+wait 2500ms
+trigger rt 1 100ms
+wait 2500ms
+trigger rt 1 100ms
+wait 2500ms
+wait_until engine.combat.rounds=3 context=combat.turn 60s
+wait 1s
+trigger rt 1 100ms
+wait 2500ms
+trigger rt 1 100ms
+wait 2500ms
+trigger rt 1 100ms
+wait 2500ms
+expect engine.combat.attacks>=5 engine.combat.target_hp_lost_total>0
+dump x01-hp
+exit

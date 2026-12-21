@@ -1,0 +1,9 @@
+{
+  "$schema": "../schema/bindings.schema.json",
+  "name": "southpaw",
+  "extends": "default",
+  "about": "Left-handed preset (UX §7 Southpaw): a full mirror of the two-handed controls. The sticks swap (walking, the destination hex and menu focus on RS; the held selections, the camera and scrolling on LS), and so do the bumpers and the triggers. Stick clicks follow their sticks. Data: CC0.",
+  "swap_sticks": true,
+  "remap": { "lb": "rb", "rb": "lb", "lt": "rt", "rt": "lt" },
+  "contexts": {}
+}

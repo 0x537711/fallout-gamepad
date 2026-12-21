@@ -1,0 +1,4 @@
+{
+  "$comment": "Fallout 1 in 2: same window and codes as Fallout 2; nothing differs.",
+  "extends": "fo2"
+}

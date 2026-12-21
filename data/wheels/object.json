@@ -1,0 +1,15 @@
+{
+  "$schema": "../schema/wheel.schema.json",
+  "about": "Action wheel slots (UX §2.4, architecture §3.14): which verb sits in which direction. The host reports the verbs an object offers (query_object_actions); the others are dimmed, not removed. `icon` is the wedge art when the host reports none for the verb (a dimmed wedge): game:<name> is the host's own art (query icon.<name>, then fetch_icon), lib:<glyph> our own (data/glyphs). Data: CC0.",
+  "wheel": "object",
+  "slots": [
+    { "dir": "up", "verb": "default", "label": "Use", "icon": "game:use", "reason": "Nothing to use" },
+    { "dir": "right", "verb": "use_item_on", "label": "Use item on", "icon": "game:use_item_on", "reason": "No item can be used on it" },
+    { "dir": "down", "verb": "use_skill_on", "label": "Use skill on", "icon": "game:use_skill_on", "reason": "No skill can be used on it" },
+    { "dir": "left", "verb": "look", "label": "Look", "icon": "game:look", "reason": "Nothing to look at" },
+    { "dir": "up_right", "verb": "push", "label": "Push", "icon": "game:push", "reason": "Cannot push it" },
+    { "dir": "up_left", "verb": "rotate", "label": "Rotate", "icon": "game:rotate", "reason": "Only yourself" },
+    { "dir": "down_right", "verb": "approach", "label": "Approach", "icon": "game:approach", "reason": "Not available yet" },
+    { "dir": "down_left", "verb": "extra", "label": "", "icon": "game:use", "reason": "No other action" }
+  ]
+}

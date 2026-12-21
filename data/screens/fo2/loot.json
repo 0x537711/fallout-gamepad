@@ -1,0 +1,411 @@
+{
+  "$comment": "Loot and steal, UX §4.9. One graph for both: steal is the same window and engine loop minus the Take All button (the node is then absent: Done's left edge bumps, and X does nothing). Matched on the loot game mode and the modal inventory window (371,122 537x376 in 1280x720 logical). The two lists are region_lists whose row counts come from the engine (inv.rows.yours / inv.rows.theirs) so focus never stops on an empty slot; the slot buttons (code_enter 1000.. and 2000..) are ignored for that reason. Moving an item is a drag in the engine (press on the slot, release over the other pane), so A is drag:<drop zone>; the drop zones are virtual nodes placed from the Done button. A stack opens the engine's quantity prompt; the engine starts it at all of the stack when the pad dragged it and this is looting (stealing starts at 1). X is Take All, B is Done. Prev/Next container arrows (stacked corpses) are KEY_PAGE_UP/DOWN buttons that only exist then; they were not in the snapshot, so they are bound but unverified live.",
+  "screen": "loot",
+  "context": "loot",
+  "match": {
+    "conditions": [
+      "loot"
+    ],
+    "modal": true
+  },
+  "entry": "theirs[0]",
+  "fallback_chain": [
+    "done"
+  ],
+  "nodes": {
+    "yours": {
+      "type": "list",
+      "item_type": "button",
+      "label": "Your items",
+      "bind": {
+        "region_list": {
+          "origin": [
+            180,
+            37
+          ],
+          "size": [
+            64,
+            48
+          ],
+          "step": [
+            0,
+            48
+          ],
+          "count_query": "inv.rows.yours"
+        }
+      },
+      "empty_fallback": "edge",
+      "edges": {
+        "up": "edge",
+        "down": "take_all",
+        "left": "edge",
+        "right": "yours_b@nearest"
+      },
+      "activate": "drag:theirs_drop",
+      "glyph": {
+        "anchor": "left_outer",
+        "focus": "nav.activate"
+      },
+      "asym": [
+        "down"
+      ],
+      "secondary": "click:take_all"
+    },
+    "yours_b": {
+      "type": "list",
+      "item_type": "button",
+      "label": "Your items (second column)",
+      "bind": {
+        "region_list": {
+          "origin": [
+            244,
+            37
+          ],
+          "size": [
+            64,
+            48
+          ],
+          "step": [
+            0,
+            48
+          ],
+          "count_query": "inv.rows.yours.b"
+        }
+      },
+      "empty_fallback": "theirs@nearest",
+      "edges": {
+        "up": "edge",
+        "down": "take_all",
+        "left": "yours@nearest",
+        "right": "theirs@nearest"
+      },
+      "activate": "drag:theirs_drop",
+      "glyph": {
+        "anchor": "left_outer",
+        "focus": "nav.activate"
+      },
+      "asym": [
+        "down",
+        "right"
+      ],
+      "secondary": "click:take_all"
+    },
+    "theirs_b": {
+      "type": "list",
+      "item_type": "button",
+      "label": "Their items (second column)",
+      "bind": {
+        "region_list": {
+          "origin": [
+            361,
+            37
+          ],
+          "size": [
+            64,
+            48
+          ],
+          "step": [
+            0,
+            48
+          ],
+          "count_query": "inv.rows.theirs.b"
+        }
+      },
+      "empty_fallback": "edge",
+      "edges": {
+        "up": "edge",
+        "down": "take_all",
+        "left": "theirs@nearest",
+        "right": "edge"
+      },
+      "activate": "drag:yours_drop",
+      "glyph": {
+        "anchor": "left_outer",
+        "focus": "nav.activate"
+      },
+      "asym": [
+        "down"
+      ],
+      "secondary": "click:take_all"
+    },
+    "yours_up": {
+      "bind": {
+        "scroll_control_of": {
+          "list": "yours",
+          "scrolls": "up",
+          "element": {
+            "code_down": 328
+          }
+        }
+      }
+    },
+    "yours_down": {
+      "bind": {
+        "scroll_control_of": {
+          "list": "yours",
+          "scrolls": "down",
+          "element": {
+            "code_down": 336
+          }
+        }
+      }
+    },
+    "theirs": {
+      "type": "list",
+      "item_type": "button",
+      "label": "Their items",
+      "bind": {
+        "region_list": {
+          "origin": [
+            297,
+            37
+          ],
+          "size": [
+            64,
+            48
+          ],
+          "step": [
+            0,
+            48
+          ],
+          "count_query": "inv.rows.theirs"
+        }
+      },
+      "empty_fallback": "done",
+      "edges": {
+        "up": "edge",
+        "down": "take_all",
+        "left": "yours@nearest",
+        "right": "theirs_b@nearest"
+      },
+      "activate": "drag:yours_drop",
+      "glyph": {
+        "anchor": "left_outer",
+        "focus": "nav.activate"
+      },
+      "asym": [
+        "left"
+      ],
+      "secondary": "click:take_all"
+    },
+    "theirs_up": {
+      "bind": {
+        "scroll_control_of": {
+          "list": "theirs",
+          "scrolls": "up",
+          "element": {
+            "code_down": 397
+          }
+        }
+      }
+    },
+    "theirs_down": {
+      "bind": {
+        "scroll_control_of": {
+          "list": "theirs",
+          "scrolls": "down",
+          "element": {
+            "code_down": 401
+          }
+        }
+      }
+    },
+    "prev": {
+      "type": "button",
+      "label": "Previous container",
+      "bind": {
+        "element": {
+          "window": "any",
+          "code_down": 329
+        }
+      },
+      "edges": {
+        "up": "theirs@memory",
+        "down": "edge",
+        "left": "edge",
+        "right": "next"
+      },
+      "glyph": {
+        "anchor": "on_button",
+        "always": "nav.page_up"
+      },
+      "asym": [
+        "up"
+      ],
+      "secondary": "click:take_all"
+    },
+    "next": {
+      "type": "button",
+      "label": "Next container",
+      "bind": {
+        "element": {
+          "window": "any",
+          "code_down": 337
+        }
+      },
+      "edges": {
+        "up": "theirs@memory",
+        "down": "edge",
+        "left": "prev",
+        "right": "take_all"
+      },
+      "glyph": {
+        "anchor": "on_button",
+        "always": "nav.page_down"
+      },
+      "asym": [
+        "up"
+      ],
+      "secondary": "click:take_all"
+    },
+    "take_all": {
+      "type": "button",
+      "label": "Take All",
+      "bind": {
+        "element": {
+          "code_down": 2502
+        }
+      },
+      "focus_rect": {
+        "pad": [
+          6,
+          10,
+          5,
+          40
+        ]
+      },
+      "edges": {
+        "up": "theirs@memory",
+        "down": "edge",
+        "left": "next",
+        "right": "done"
+      },
+      "activate": "click",
+      "secondary": "click",
+      "glyph": {
+        "anchor": "on_button",
+        "always": "nav.secondary"
+      }
+    },
+    "done": {
+      "type": "button",
+      "label": "Done",
+      "bind": {
+        "element": {
+          "code_up": 27
+        }
+      },
+      "focus_rect": {
+        "pad": [
+          84,
+          8,
+          18,
+          4
+        ]
+      },
+      "edges": {
+        "up": "theirs@memory",
+        "down": "edge",
+        "left": "take_all",
+        "right": "edge"
+      },
+      "glyph": {
+        "anchor": "on_button",
+        "always": "nav.back"
+      },
+      "asym": [
+        "up"
+      ],
+      "secondary": "click:take_all"
+    },
+    "yours_drop": {
+      "bind": {
+        "virtual": {
+          "anchor_node": "done",
+          "offset": [
+            -296,
+            -294
+          ],
+          "size": [
+            64,
+            48
+          ]
+        }
+      }
+    },
+    "theirs_drop": {
+      "bind": {
+        "virtual": {
+          "anchor_node": "done",
+          "offset": [
+            -179,
+            -294
+          ],
+          "size": [
+            64,
+            48
+          ]
+        }
+      }
+    }
+  },
+  "regions": [
+    {
+      "id": "pane_yours",
+      "nodes": [
+        "yours",
+        "yours_b"
+      ]
+    },
+    {
+      "id": "pane_theirs",
+      "nodes": [
+        "theirs",
+        "theirs_b"
+      ]
+    },
+    {
+      "id": "row_buttons",
+      "nodes": [
+        "prev",
+        "next",
+        "take_all",
+        "done"
+      ],
+      "entry": "done"
+    }
+  ],
+  "back": "done",
+  "ignore": [
+    {
+      "element": {
+        "code_enter": {
+          "from": 1000,
+          "to": 1011
+        }
+      },
+      "reason": "slot buttons (6 in the Fallout 2 window, 12 in the two-column Fallout 1 window): the lists are region_lists over the occupied rows only (inv.rows.yours), and their clicks are the pad's drags"
+    },
+    {
+      "element": {
+        "code_enter": {
+          "from": 2000,
+          "to": 2011
+        }
+      },
+      "reason": "slot buttons (6 or 12): the lists are region_lists over the occupied rows only (inv.rows.theirs)"
+    },
+    {
+      "element": {
+        "code_down": 2500
+      },
+      "reason": "left body view: only leaves an opened bag (inventory-only); nothing to open here"
+    },
+    {
+      "element": {
+        "code_down": 2501
+      },
+      "reason": "right body view: only leaves an opened bag (inventory-only); nothing to open here"
+    }
+  ]
+}

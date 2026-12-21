@@ -1,0 +1,473 @@
+{
+	"format":	"fgp-scene",
+	"version":	1,
+	"profile":	"fo1in2",
+	"tick":	215,
+	"on_map":	true,
+	"map_generation":	3,
+	"screen":	{
+		"w":	1280,
+		"h":	720
+	},
+	"player":	{
+		"tile":	22699,
+		"x":	640,
+		"y":	310,
+		"flags":	8
+	},
+	"camera_center_tile":	22699,
+	"in_combat":	false,
+	"candidates":	[{
+			"handle":	"0xa",
+			"kind":	"door",
+			"name":	"Door",
+			"hot":	{
+				"x":	567,
+				"y":	180
+			},
+			"rect":	{
+				"x":	549,
+				"y":	130,
+				"w":	37,
+				"h":	85
+			},
+			"tile":	21097,
+			"hex_distance":	9,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0xc",
+			"kind":	"item",
+			"name":	"Bookshelf",
+			"hot":	{
+				"x":	363,
+				"y":	263
+			},
+			"rect":	{
+				"x":	349,
+				"y":	206,
+				"w":	30,
+				"h":	96
+			},
+			"tile":	21507,
+			"hex_distance":	10,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0xb",
+			"kind":	"container",
+			"name":	"Bookshelf",
+			"hot":	{
+				"x":	333,
+				"y":	254
+			},
+			"rect":	{
+				"x":	306,
+				"y":	185,
+				"w":	73,
+				"h":	117
+			},
+			"tile":	21107,
+			"hex_distance":	12,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0xe",
+			"kind":	"container",
+			"name":	"Shelves",
+			"hot":	{
+				"x":	827,
+				"y":	413
+			},
+			"rect":	{
+				"x":	775,
+				"y":	353,
+				"w":	106,
+				"h":	102
+			},
+			"tile":	24897,
+			"hex_distance":	12,
+			"flags":	["has_loot", "on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0xf",
+			"kind":	"container",
+			"name":	"Shelves",
+			"hot":	{
+				"x":	683,
+				"y":	449
+			},
+			"rect":	{
+				"x":	631,
+				"y":	389,
+				"w":	106,
+				"h":	102
+			},
+			"tile":	24903,
+			"hex_distance":	13,
+			"flags":	["has_loot", "on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x8",
+			"kind":	"door",
+			"name":	"Door",
+			"hot":	{
+				"x":	302,
+				"y":	196
+			},
+			"rect":	{
+				"x":	291,
+				"y":	145,
+				"w":	23,
+				"h":	87
+			},
+			"tile":	20506,
+			"hex_distance":	14,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x6",
+			"kind":	"critter",
+			"name":	"Marcelles",
+			"hot":	{
+				"x":	367,
+				"y":	132
+			},
+			"rect":	{
+				"x":	356,
+				"y":	97,
+				"w":	23,
+				"h":	60
+			},
+			"tile":	19901,
+			"hex_distance":	15,
+			"flags":	["on_screen", "can_talk", "neutral", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x14",
+			"kind":	"container",
+			"name":	"Stuff",
+			"hot":	{
+				"x":	801,
+				"y":	492
+			},
+			"rect":	{
+				"x":	771,
+				"y":	463,
+				"w":	102,
+				"h":	84
+			},
+			"tile":	25902,
+			"hex_distance":	18,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x9",
+			"kind":	"container",
+			"name":	"Locker",
+			"hot":	{
+				"x":	992,
+				"y":	66
+			},
+			"rect":	{
+				"x":	976,
+				"y":	14,
+				"w":	34,
+				"h":	88
+			},
+			"tile":	21079,
+			"hex_distance":	20,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x13",
+			"kind":	"door",
+			"name":	"Door",
+			"hot":	{
+				"x":	1102,
+				"y":	412
+			},
+			"rect":	{
+				"x":	1091,
+				"y":	361,
+				"w":	23,
+				"h":	87
+			},
+			"tile":	25690,
+			"hex_distance":	20,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x5",
+			"kind":	"door",
+			"name":	"Door",
+			"hot":	{
+				"x":	586,
+				"y":	37
+			},
+			"rect":	{
+				"x":	575,
+				"y":	-23,
+				"w":	23,
+				"h":	87
+			},
+			"tile":	19290,
+			"hex_distance":	21,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x7",
+			"kind":	"container",
+			"name":	"Desk",
+			"hot":	{
+				"x":	51,
+				"y":	212
+			},
+			"rect":	{
+				"x":	17,
+				"y":	185,
+				"w":	84,
+				"h":	59
+			},
+			"tile":	19913,
+			"hex_distance":	21,
+			"flags":	["has_loot", "on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x10",
+			"kind":	"container",
+			"name":	"Shelves",
+			"hot":	{
+				"x":	374,
+				"y":	566
+			},
+			"rect":	{
+				"x":	338,
+				"y":	497,
+				"w":	74,
+				"h":	117
+			},
+			"tile":	25119,
+			"hex_distance":	22,
+			"flags":	["has_loot", "on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x16",
+			"kind":	"container",
+			"name":	"Shelves",
+			"hot":	{
+				"x":	1149,
+				"y":	473
+			},
+			"rect":	{
+				"x":	1122,
+				"y":	413,
+				"w":	74,
+				"h":	117
+			},
+			"tile":	26491,
+			"hex_distance":	23,
+			"flags":	["has_loot", "on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x11",
+			"kind":	"critter",
+			"name":	"Junktown Peasant",
+			"hot":	{
+				"x":	288,
+				"y":	578
+			},
+			"rect":	{
+				"x":	282,
+				"y":	550,
+				"w":	18,
+				"h":	51
+			},
+			"tile":	25122,
+			"hex_distance":	24,
+			"flags":	["on_screen", "can_talk", "neutral", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x12",
+			"kind":	"item",
+			"name":	"Shelves",
+			"hot":	{
+				"x":	394,
+				"y":	571
+			},
+			"rect":	{
+				"x":	394,
+				"y":	528,
+				"w":	18,
+				"h":	86
+			},
+			"tile":	25519,
+			"hex_distance":	24,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x18",
+			"kind":	"container",
+			"name":	"Bookshelf",
+			"hot":	{
+				"x":	1004,
+				"y":	569
+			},
+			"rect":	{
+				"x":	952,
+				"y":	508,
+				"w":	105,
+				"h":	103
+			},
+			"tile":	27298,
+			"hex_distance":	24,
+			"flags":	["has_loot", "on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x17",
+			"kind":	"item",
+			"name":	"Shelves",
+			"hot":	{
+				"x":	1186,
+				"y":	495
+			},
+			"rect":	{
+				"x":	1178,
+				"y":	444,
+				"w":	18,
+				"h":	86
+			},
+			"tile":	26891,
+			"hex_distance":	25,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x1",
+			"kind":	"door",
+			"name":	"Door",
+			"hot":	{
+				"x":	229,
+				"y":	4
+			},
+			"rect":	{
+				"x":	213,
+				"y":	-74,
+				"w":	37,
+				"h":	85
+			},
+			"tile":	17499,
+			"hex_distance":	26,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x3",
+			"kind":	"container",
+			"name":	"Fridge",
+			"hot":	{
+				"x":	175,
+				"y":	20
+			},
+			"rect":	{
+				"x":	155,
+				"y":	-31,
+				"w":	42,
+				"h":	66
+			},
+			"tile":	17702,
+			"hex_distance":	26,
+			"flags":	["has_loot", "on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x4",
+			"kind":	"container",
+			"name":	"Bookcase",
+			"hot":	{
+				"x":	692,
+				"y":	4
+			},
+			"rect":	{
+				"x":	665,
+				"y":	-65,
+				"w":	60,
+				"h":	76
+			},
+			"tile":	18884,
+			"hex_distance":	26,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x2",
+			"kind":	"door",
+			"name":	"Door",
+			"hot":	{
+				"x":	87,
+				"y":	27
+			},
+			"rect":	{
+				"x":	69,
+				"y":	-38,
+				"w":	37,
+				"h":	85
+			},
+			"tile":	17505,
+			"hex_distance":	29,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x19",
+			"kind":	"container",
+			"name":	"Locker",
+			"hot":	{
+				"x":	1174,
+				"y":	574
+			},
+			"rect":	{
+				"x":	1162,
+				"y":	534,
+				"w":	14,
+				"h":	78
+			},
+			"tile":	27894,
+			"hex_distance":	29,
+			"flags":	["has_loot", "locked", "on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x15",
+			"kind":	"door",
+			"name":	"Door",
+			"hot":	{
+				"x":	359,
+				"y":	610
+			},
+			"rect":	{
+				"x":	341,
+				"y":	598,
+				"w":	37,
+				"h":	85
+			},
+			"tile":	26323,
+			"hex_distance":	30,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0xd",
+			"kind":	"critter",
+			"name":	"Brahmin",
+			"hot":	{
+				"x":	5,
+				"y":	609
+			},
+			"rect":	{
+				"x":	-36,
+				"y":	589,
+				"w":	52,
+				"h":	55
+			},
+			"tile":	24733,
+			"hex_distance":	34,
+			"flags":	["on_screen", "can_talk", "neutral", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}],
+	"interactable_order":	["0xa", "0xc", "0xb", "0xe", "0xf", "0x8", "0x6", "0x14", "0x9", "0x13", "0x5", "0x7", "0x10", "0x16", "0x11", "0x12", "0x18", "0x17", "0x1", "0x3", "0x4", "0x2", "0x19", "0x15", "0xd"],
+	"targets_order":	["0x6", "0x11", "0xd", "0xa", "0xc", "0xb", "0xe", "0xf", "0x8", "0x14", "0x9", "0x13", "0x5", "0x7", "0x10", "0x16", "0x12", "0x18", "0x17", "0x1", "0x3", "0x4", "0x2", "0x19", "0x15"]
+}

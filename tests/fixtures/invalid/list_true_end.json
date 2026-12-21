@@ -1,0 +1,88 @@
+{
+ "$comment": "a list with a scroll arrow but no item_key: the end of the list cannot be seen",
+ "expect": "list_true_end",
+ "screens": {
+  "fo2": {
+   "menu": {
+    "screen": "menu",
+    "context": "menu",
+    "match": {
+     "screen_tag": "menu",
+     "window_tag": "menu"
+    },
+    "entry": {
+     "fixed": "rows[0]"
+    },
+    "fallback_chain": [
+     "cancel"
+    ],
+    "nodes": {
+     "rows": {
+      "type": "list",
+      "bind": {
+       "element": {
+        "code_enter": {
+         "from": 1000,
+         "to": 1009
+        }
+       }
+      },
+      "empty_fallback": "cancel",
+      "edges": {
+       "up": "edge",
+       "down": "cancel",
+       "left": "edge",
+       "right": "edge"
+      },
+      "glyph": {
+       "anchor": "on_button",
+       "focus": "nav.activate"
+      }
+     },
+     "rows_down": {
+      "bind": {
+       "scroll_control_of": {
+        "list": "rows",
+        "scrolls": "down",
+        "element": {
+         "code_up": 336
+        }
+       }
+      }
+     },
+     "cancel": {
+      "type": "button",
+      "bind": {
+       "element": {
+        "code_up": 12
+       }
+      },
+      "edges": {
+       "up": "rows@memory",
+       "down": "edge",
+       "left": "edge",
+       "right": "edge"
+      },
+      "glyph": {
+       "always": "nav.back",
+       "anchor": "on_button",
+       "focus": "nav.activate"
+      }
+     }
+    },
+    "back": "cancel",
+    "hints": [
+     {
+      "action": "nav.up",
+      "label": "hint.move"
+     },
+     {
+      "action": "nav.activate",
+      "label": "hint.select"
+     }
+    ],
+    "ignore": []
+   }
+  }
+ }
+}

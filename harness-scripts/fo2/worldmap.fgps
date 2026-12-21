@@ -1,0 +1,35 @@
+# fgps v1
+# S-skilldex: world-map location list graph (UX 4.16, the D-pad chain only). Loads the normal fixture (slot 1,
+# -L fo2/arroyo-temple -l 1), then the dev host action worldmap (engine branch dev/gamepad-s-skilldex) opens the world
+# map. The walker walks a list's up/down only when the list has one row, so this is the one-place state;
+# worldmap_scroll.fgps covers the full list. A on a row would travel, so nothing is activated.
+#   tools/fo-dev-run -g fallout2-s-skilldex -L fo2/arroyo-temple -l 1 -x harness-scripts/fo2/worldmap.fgps -o /tmp/fgp/worldmap-fo2
+profile fo2
+timeout 290s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+host worldmap
+wait_until conditions=worldmap 30s
+wait 2s
+step
+expect context=worldmap focus=towns
+walk_graph report=worldmap-walk.json frames=on activate=none lists=run
+exit

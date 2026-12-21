@@ -1,0 +1,92 @@
+{
+  "$comment": "Sex popup of the creation editor, UX \u00a74.2.5. 139x72 modal window tagged editorsex (GamepadScreenScope in characterEditorEditGender): Male 501 and Female 502 (radio buttons, down codes), Done 500. Entry is the current sex (query editor.sex: 0 male, 1 female); A on a sex selects it, Done accepts.",
+  "screen": "chareditorsex",
+  "context": "editor",
+  "match": {
+    "screen_tag": "editorsex",
+    "window_size": [
+      139,
+      72
+    ]
+  },
+  "entry": {
+    "rule": "editor.sex==1",
+    "then": "female",
+    "else": "male"
+  },
+  "fallback_chain": [
+    "male",
+    "done"
+  ],
+  "nodes": {
+    "male": {
+      "type": "toggle",
+      "label": "Male",
+      "bind": {
+        "element": {
+          "code_down": 501
+        }
+      },
+      "edges": {
+        "up": "edge",
+        "down": "done",
+        "left": "edge",
+        "right": "female"
+      },
+      "asym": [
+        "down"
+      ],
+      "glyph": {
+        "anchor": "on_button",
+        "focus": "nav.activate"
+      }
+    },
+    "female": {
+      "type": "toggle",
+      "label": "Female",
+      "bind": {
+        "element": {
+          "code_down": 502
+        }
+      },
+      "edges": {
+        "up": "edge",
+        "down": "done",
+        "left": "male",
+        "right": "edge"
+      },
+      "asym": [
+        "down"
+      ],
+      "glyph": {
+        "anchor": "on_button",
+        "focus": "nav.activate"
+      }
+    },
+    "done": {
+      "type": "button",
+      "label": "Done",
+      "bind": {
+        "element": {
+          "code_up": 500
+        }
+      },
+      "commit": true,
+      "edges": {
+        "up": "male",
+        "down": "edge",
+        "left": "edge",
+        "right": "edge"
+      },
+      "asym": [
+        "up"
+      ],
+      "glyph": {
+        "anchor": "on_button",
+        "focus": "nav.activate"
+      }
+    }
+  },
+  "back": "key:escape",
+  "ignore": []
+}

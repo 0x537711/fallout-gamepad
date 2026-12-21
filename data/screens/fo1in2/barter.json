@@ -1,0 +1,4 @@
+{
+  "$comment": "Fallout 1 in 2: the barter window is the same art and the same codes and rects as Fallout 2 (checked live against Killian's store, snapshots/fo1in2/barter-1.json), so nothing differs.",
+  "extends": "fo2"
+}

@@ -1,0 +1,32 @@
+# fgps v1
+# R02: drill scene "Crowd" (UX §8.4) on the fixture save fo1in2/scene-crowd: junkcsno.map (Gizmo's casino, new game)
+# (harness-scripts/saves.md). A casino floor with 20 or more critters and items: paging, near against screen selection.
+#   fo-dev-run -g fallout1in2 -L fo1in2/scene-crowd -l 1 -t 400 -x <this> -o <dir>
+# Writes the scene dump crowd.scene.json (committed as scenes/fo1in2/crowd.json, the offline
+# choose-audit's input) and runs the live audit (architecture §6.7): choose-audit-crowd.json.
+profile fo1in2
+timeout 400s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+# slot 1, whatever slot data/savegame/slotdat.ini remembers: page 1, first slot
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+snapshot scene crowd
+choose_audit report=choose-audit-crowd
+exit

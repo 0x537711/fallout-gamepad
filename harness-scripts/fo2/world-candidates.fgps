@@ -1,0 +1,41 @@
+# fgps v1
+# C01 acceptance on the Arroyo village fixture save (harness-scripts/saves.md):
+#   tools/fo-dev-run -g fallout2 -L fo2/arroyo-village -l 21 \
+#       -x harness-scripts/fo2/world-candidates.fgps -o /tmp/fgp/c01 -- --dev-load-game=21
+#   tools/hex-align-check /tmp/fgp/c01
+# 1. scene dump lists the village's things; 2. a pinned handle goes stale when the map is loaded
+# again; 3. three captures for the hex check: the engine's hex cursor placed at query_tile(t).x/y
+# (hex-engine), the same spot without it (hex-base), and FGP_DRAW_HEX_OUTLINE at t (hex-outline).
+profile fo2
+timeout 200s
+wait_until host.player_tile>=0 120s
+wait 2s
+press dpad_up                      # pad mode: the pointer is the pad's, the cursor is hidden
+wait 10 polls
+expect host.cursor_hidden=true
+snapshot scene arroyo-village
+expect candidates.count>=10 candidates.interactable>=10
+pin "Arroyo Elder"
+expect harness.pin.valid=1
+hex_probe cursor=@-192,96
+wait 40 polls
+dump hex-base
+hex_probe cursor=@96,48
+wait 40 polls
+dump hex-engine
+hex_probe cursor=@-192,96 outline=@96,48
+wait 40 polls
+dump hex-outline
+hex_probe off
+wait 5 polls
+# Load the same save again: a map load, so every handle of the old map is stale.
+key ctrl_l
+wait_until conditions=load_game 20s
+wait 1s
+key enter
+wait_until harness.pin.valid=0 60s
+wait_until host.player_tile>=0 conditions=!load_game 60s
+wait 2s
+expect harness.pin.valid=0
+snapshot scene arroyo-village-reloaded
+exit

@@ -1,0 +1,58 @@
+# fgps v1
+# S-chareditor: the character editor in creation mode (UX §4.2.2), reached from New Game with
+# Create Character. Entry is Strength; the walker presses every node and edge, and with
+# activate=safe opens and closes the Name, Age, Sex and Options popups (each is closed again with
+# its back rule), then walks each popup's own graph. Changes made by the SPECIAL adjusters are never committed: the script exits the
+# game without leaving the editor. Run from a game dir without saves (do not pass -L).
+profile fo2
+timeout 400s
+wait_until screen=mainmenu 90s
+step
+key n
+wait_until screen=charselect 30s
+step 5
+focus create
+step 2
+press a
+wait_until screen=editor 30s
+step 5
+expect screen=editor focus=special
+walk_graph report=chareditor-walk.json frames=on activate=safe safe=name,age,sex,options
+# The popups, each walked on its own graph (activate=none: Done and the option buttons stay unpressed),
+# then closed with Escape (the engine restores the old name, age and sex).
+focus age
+step 2
+press a
+wait_until screen=editorage 20s
+step 5
+expect screen=editorage focus=age
+walk_graph report=chareditorage-walk.json frames=on activate=none
+key escape
+wait_until screen=editor 20s
+focus sex
+step 2
+press a
+wait_until screen=editorsex 20s
+step 5
+walk_graph report=chareditorsex-walk.json frames=on activate=none
+key escape
+wait_until screen=editor 20s
+focus options
+step 2
+press a
+wait_until screen=editoropts 20s
+step 5
+expect screen=editoropts focus=save
+walk_graph report=chareditoropts-walk.json frames=on activate=none
+key escape
+wait_until screen=editor 20s
+focus name
+step 2
+press a
+wait_until focus=field 20s
+step 5
+expect screen=editor focus=field
+walk_graph report=chareditorname-walk.json frames=on activate=none
+key escape
+wait_until screen=editor 20s
+exit

@@ -1,0 +1,13 @@
+{
+  "$schema": "../schema/bindings.schema.json",
+  "name": "x-wheel",
+  "extends": "default",
+  "about": "Preset for players used to Baldur's Gate 3 (UX §9, defaults you can change: X reloads): tap X opens the action wheel on the focus (it stays open; A picks, B closes; hold RB still opens it too), and Reload moves to hold X. Data: CC0.",
+  "contexts": {
+    "world": {
+      "inputs": {
+        "x": { "tap": "radial.open:object", "hold": "host:reload", "pending": true }
+      }
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "$comment": "Fallout 1 in 2: same codes and neighbours; the plaque sits on the right of the screen and is wider, so only the highlight rects differ (measured on the E03 screenshot).",
+  "extends": "fo2",
+  "nodes": {
+    "intro":   { "focus_rect": { "pad": [13, 8, 236, 6] } },
+    "new":     { "focus_rect": { "pad": [13, 8, 236, 6] } },
+    "load":    { "focus_rect": { "pad": [13, 8, 236, 6] } },
+    "options": { "focus_rect": { "pad": [13, 8, 236, 6] } },
+    "credits": { "focus_rect": { "pad": [13, 8, 236, 6] } },
+    "exit":    { "focus_rect": { "pad": [13, 8, 236, 6] } }
+  }
+}

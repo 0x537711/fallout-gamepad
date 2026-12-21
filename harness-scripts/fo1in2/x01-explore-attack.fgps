@@ -1,0 +1,56 @@
+# fgps v1
+# X01: hold RT outside combat (UX §4.4 "Out-of-combat attack"). On the fixture save
+# fo1in2/junktown (slot 1; harness-scripts/saves.md: the Junktown entrance, Kalnor five hexes
+# away), in exploration, unarmed (an attack is ready): walk beside Kalnor (26708), hold RT on him:
+# "Attack Kalnor?" (not hostile), Yes: the engine's crosshair click, aimed, which starts combat;
+# the player's opening attack opens the body-part screen, Torso + A fires the aimed punch.
+#   fo-dev-run -g <scratch dir> -L fo1in2/junktown -l 1 -x <this> -o <dir>
+profile fo1in2
+timeout 200s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+expect engine.combat.in_combat=false
+move_to 26908
+wait_until host.player_moving=false 10s
+wait 1s
+expect world_focus.name=Kalnor
+dump x01x-beside
+
+# ---- hold RT: the non-hostile prompt, Yes ----
+trigger rt 1 800ms
+wait_until context=dbox 5s
+wait 500ms
+expect focus=second combat.counts.explore_attacks=1 combat.counts.aimed=1 combat.last.confirm=true
+focus first
+press a
+
+# ---- combat starts; the opening attack is aimed: the body-part screen ----
+wait_until screen=calledshot 10s
+wait 800ms
+expect context=calledshot focus=torso engine.combat.in_combat=true engine.combat.attacks=0
+dump x01x-calledshot
+press a
+wait_until screen!=calledshot 5s
+wait_until engine.combat.attacks=1 5s
+wait 1s
+expect engine.combat.in_combat=true engine.combat.hit_location=3 engine.combat.cmd.aimed=1 engine.combat.cmd.confirmed=1 engine.combat.cmd.result=1
+dump x01x-aimed
+exit

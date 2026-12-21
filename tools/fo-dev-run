@@ -1,0 +1,196 @@
+#!/usr/bin/env bash
+# Run a dev build of fallout2-ce inside its own Xephyr display, muted by default.
+# Each invocation gets a free display number, so many agents can run at once.
+#
+# Usage: fo-dev-run [-g fallout2|fallout1in2] [-b BINARY] [-s] [-t SECONDS]
+#                   [-S SECONDS:OUT.png]... [-r WxH]
+#                   [-x SCRIPT] [-o OUTDIR] [-L SAVE] [-l N] [-T PRESET]
+#                   [-- game args...]
+#   -g  game dir under ~/Games/fo-ce-dev (default fallout2)
+#   -b  engine binary (default: engine/fallout2-ce/build/fallout2-ce)
+#   -s  enable sound (default: muted via SDL's dummy audio driver)
+#   -t  kill the game after SECONDS (default: run until it exits)
+#   -S  take a screenshot of the Xephyr display after SECONDS (repeatable)
+#   -r  Xephyr screen size (default 1280x960)
+#   -x  harness script: exports FGP_SCRIPT=<absolute path>; implies -t 300
+#       if no -t is given
+#   -o  output dir: exports FGP_DUMP_DIR, creates it, and at exit copies the
+#       engine debug.log there; launcher.log (launcher + game output) is
+#       written there during the run
+#   -L  copy ~/Games/fo-ce-dev/saves/SAVE/ into <gamedir>/data/savegame/SLOTnn
+#       before launch and remove it after (nn from -l, default 10)
+#   -l  save slot number for -L (default 10)
+#   -T  tuning preset: exports FGP_PRESET
+# Any FGP_* variables already in the environment are passed through.
+# Exit status: the game's, or 124 if the -t timeout fired.
+# The engine debug log is per run (the game runs from a shadow dir of symlinks
+# to the game dir, so parallel runs do not share a debug.log). Its path is
+# printed as FO_DEV_DEBUG_LOG=...; at exit it is also copied to
+# <gamedir>/debug.log (last run wins) and to OUTDIR. DEBUGACTIVE= disables it.
+# Prints "FO_DEV_DISPLAY=:N" so callers can take their own screenshots with
+#   import -display :N -window root out.png
+set -euo pipefail
+
+# Workspace layout: <ws>/fallout-gamepad (this repo) and <ws>/engine/fallout2-ce.
+WS="${FO_WS:-$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd)}"
+game=fallout2
+bin="$WS/engine/fallout2-ce/build/fallout2-ce"
+sound=0
+timeout_s=""
+size=1280x960
+shots=()
+script=""
+outdir=""
+save=""
+slot=10
+preset=""
+
+usage() { sed -n '2,29p' "$0"; }
+
+while getopts "g:b:st:S:r:x:o:L:l:T:h" o; do
+    case "$o" in
+        g) game=$OPTARG ;;
+        b) bin=$(readlink -f "$OPTARG") ;;
+        s) sound=1 ;;
+        t) timeout_s=$OPTARG ;;
+        S) shots+=("$OPTARG") ;;
+        r) size=$OPTARG ;;
+        x) script=$OPTARG ;;
+        o) outdir=$OPTARG ;;
+        L) save=$OPTARG ;;
+        l) slot=$OPTARG ;;
+        T) preset=$OPTARG ;;
+        h) usage; exit 0 ;;
+        *) usage; exit 2 ;;
+    esac
+done
+shift $((OPTIND - 1))
+
+die() { echo "fo-dev-run: $*" >&2; exit 1; }
+
+gamedir="$HOME/Games/fo-ce-dev/$game"
+[[ -d $gamedir ]] || die "no game dir: $gamedir"
+[[ -x $bin ]] || die "no binary: $bin"
+[[ -z $timeout_s || $timeout_s =~ ^[0-9]+$ ]] || die "-t needs whole seconds, got: $timeout_s"
+[[ $slot =~ ^[0-9]+$ ]] || die "-l needs a slot number, got: $slot"
+for s in ${shots[@]+"${shots[@]}"}; do
+    [[ $s =~ ^[0-9]+:.+ ]] || die "-S needs SECONDS:OUT.png, got: $s"
+done
+
+if [[ -n $script ]]; then
+    [[ -f $script ]] || die "script not found: $script"
+    script=$(readlink -f "$script")
+    [[ -n $timeout_s ]] || timeout_s=300
+fi
+
+savedir=""
+mkdir_save=""
+if [[ -n $save ]]; then
+    savesrc="$HOME/Games/fo-ce-dev/saves/$save"
+    [[ -d $savesrc ]] || die "no save dir: $savesrc"
+    printf -v slotname 'SLOT%02d' "$slot"
+    savedir="$gamedir/data/savegame/$slotname"
+    [[ ! -e $savedir ]] || die "refusing to overwrite existing $savedir"
+fi
+
+if [[ -n $outdir ]]; then
+    mkdir -p "$outdir"
+    outdir=$(readlink -f "$outdir")
+fi
+for s in ${shots[@]+"${shots[@]}"}; do mkdir -p "$(dirname "${s#*:}")"; done
+
+# Per-run scratch: a shadow of the game dir (symlinks) so the engine's
+# debug.log, written to the cwd, is private to this run.
+shadow=$(mktemp -d "${TMPDIR:-/tmp}/fo-dev-run.XXXXXX")
+for e in "$gamedir"/* "$gamedir"/.[!.]*; do
+    [[ -e $e || -L $e ]] || continue
+    [[ ${e##*/} == debug.log ]] && continue
+    ln -s "$e" "$shadow/${e##*/}"
+done
+
+xpid=""
+game_pid=""
+bg_pids=()
+tfired="$shadow/.timeout-fired"
+logf() {
+    echo "$*"
+    [[ -z $outdir ]] || echo "$*" >>"$outdir/launcher.log"
+}
+
+cleanup() {
+    local p
+    [[ -n $game_pid ]] && kill "$game_pid" 2>/dev/null
+    for p in ${bg_pids[@]+"${bg_pids[@]}"}; do kill "$p" 2>/dev/null; done
+    [[ -n $xpid ]] && kill "$xpid" 2>/dev/null
+    wait 2>/dev/null
+    if [[ -f $shadow/debug.log ]]; then
+        cp "$shadow/debug.log" "$gamedir/debug.log" 2>/dev/null
+        [[ -z $outdir ]] || cp "$shadow/debug.log" "$outdir/debug.log" 2>/dev/null
+    fi
+    [[ -z $savedir ]] || rm -rf "$savedir"
+    # The engine writes slotdat.ini (the remembered slot) next to the slots on load and save.
+    [[ -z $mkdir_save ]] || { rm -f "$gamedir/data/savegame/slotdat.ini"; rmdir "$gamedir/data/savegame" 2>/dev/null; }
+    rm -rf "$shadow"
+    return 0
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+# Find a free display number (>=100 to stay clear of real displays). The lock
+# makes pick+start atomic so simultaneous runs cannot choose the same number.
+{
+    flock 9
+    n=100
+    while [[ -e /tmp/.X11-unix/X$n || -e /tmp/.X$n-lock ]]; do n=$((n + 1)); done
+    disp=":$n"
+    Xephyr "$disp" -screen "$size" -no-host-grab -title "FO dev $disp $game" >/dev/null 2>&1 9>&- &
+    xpid=$!
+    for _ in $(seq 50); do [[ -e /tmp/.X11-unix/X$n ]] && break; sleep 0.1; done
+} 9>/tmp/fo-dev-run.lock
+[[ -e /tmp/.X11-unix/X$n ]] || die "Xephyr failed to start on $disp"
+echo "FO_DEV_DISPLAY=$disp"
+
+export DISPLAY="$disp"
+export F2CE_RUN_IN_BACKGROUND=1
+[[ $sound == 1 ]] || export SDL_AUDIODRIVER=dummy
+# Engine debug log -> debug.log (set DEBUGACTIVE= to disable).
+export DEBUGACTIVE="${DEBUGACTIVE-log}"
+[[ -z $script ]] || export FGP_SCRIPT="$script"
+[[ -z $outdir ]] || export FGP_DUMP_DIR="$outdir"
+[[ -z $preset ]] || export FGP_PRESET="$preset"
+echo "FO_DEV_DEBUG_LOG=$shadow/debug.log"
+
+if [[ -n $savedir ]]; then
+    [[ -d $gamedir/data/savegame ]] || { mkdir -p "$gamedir/data/savegame"; mkdir_save=1; }
+    cp -a "$savesrc" "$savedir"
+    logf "save: $savesrc -> $savedir"
+fi
+
+cd "$shadow"
+if [[ -n $outdir ]]; then
+    "$bin" "$@" > >(tee -a "$outdir/launcher.log") 2>&1 &
+else
+    "$bin" "$@" &
+fi
+game_pid=$!
+
+for s in ${shots[@]+"${shots[@]}"}; do
+    ( sleep "${s%%:*}"; import -display "$disp" -window root "${s#*:}" && echo "screenshot: ${s#*:}" ) &
+    bg_pids+=($!)
+done
+
+if [[ -n $timeout_s ]]; then
+    ( sleep "$timeout_s"; : >"$tfired"; kill "$game_pid" 2>/dev/null ) &
+    bg_pids+=($!)
+fi
+
+set +e
+wait "$game_pid"
+rc=$?
+game_pid=""
+if [[ -e $tfired ]]; then
+    logf "timeout after ${timeout_s}s"
+    rc=124
+fi
+exit $rc

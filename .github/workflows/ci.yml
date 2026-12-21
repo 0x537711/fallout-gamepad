@@ -1,0 +1,114 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CLANG_FORMAT_VERSION: "23.1.8"
+
+jobs:
+  # Job 1: gcc/clang x (Debug + ASan/UBSan, Release), then ctest.
+  build-test:
+    name: ${{ matrix.cc }} / ${{ matrix.preset }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        cc: [gcc, clang]
+        preset: [asan, ci]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build libsdl2-dev clang python3-jsonschema
+      - name: Select compiler
+        run: |
+          if [ "${{ matrix.cc }}" = clang ]; then
+            echo "CC=clang" >> "$GITHUB_ENV"; echo "CXX=clang++" >> "$GITHUB_ENV"
+          else
+            echo "CC=gcc" >> "$GITHUB_ENV"; echo "CXX=g++" >> "$GITHUB_ENV"
+          fi
+      - run: cmake --preset ${{ matrix.preset }}
+      - run: cmake --build --preset ${{ matrix.preset }}
+      - run: ctest --preset ${{ matrix.preset }}
+
+  # Job 2: core only, without exceptions or RTTI (flags are always on for core).
+  core-no-eh-rtti:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build
+      - run: cmake --preset core-only
+      - run: cmake --build --preset core-only -v | tee build.log
+      - name: Check that the flags were really used
+        run: grep -q -- '-fno-exceptions -fno-rtti' build.log
+
+  # Job 3: data validation. fgp-validate over every shipped profile (with the committed
+  # snapshots once they exist), JSON Schemas of the data files, feel-literal grep.
+  # Harness scripts are parsed with the runner's parser (fgps-check, L13). The glyph atlas is
+  # regenerated with the pinned rasteriser and must be byte-identical to the committed one (G01).
+  data:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build python3-jsonschema
+      - name: Build fgp-validate and fgps-check
+        run: |
+          cmake -S . -B build/data -G Ninja -DCMAKE_BUILD_TYPE=Release -DFGP_WERROR=ON \
+            -DFGP_BUILD_TESTS=OFF -DFGP_BUILD_SDL2=OFF -DFGP_BUILD_TOOLS=ON
+          cmake --build build/data --target fgp-validate fgps-check
+      - name: fgp-validate --all
+        run: |
+          set -eu
+          args="--all --data data"
+          if [ -d snapshots ]; then args="$args --snapshots snapshots"; fi
+          build/data/fgp-validate $args
+      - name: Harness script syntax
+        run: build/data/fgps-check harness-scripts
+      - name: Data schemas
+        run: |
+          set -eu
+          set -- tunables:tunables.json "preset:presets/*.json" "wheel:wheels/*.json"
+          if ls data/screens/*/*.json >/dev/null 2>&1; then set -- "$@" "screen:screens/*/*.json"; fi
+          if ls snapshots/*/*.json >/dev/null 2>&1; then set -- "$@" "snapshot:$PWD/snapshots/*/*.json"; fi
+          python3 tools/check-data-schemas.py data "$@"
+      - name: Feel literals
+        run: sh tools/check-feel-literals.sh .
+      - name: Glyph atlas regeneration is byte-identical
+        run: |
+          set -eu
+          pip install -r tools/requirements-glyphs.txt
+          python3 tools/build_glyphs.py --check
+
+  # Job 4: formatting.
+  clang-format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install "clang-format==${CLANG_FORMAT_VERSION}"
+      - run: tools/check-format.sh
+
+  # Job 5: C99 smoke (-pedantic -Werror). The test itself arrives with L02; it is also built
+  # and run by job 1 through ctest.
+  c99-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile the public header and smoke test as strict C99
+        run: |
+          set -eu
+          if [ -f tests/c_api_smoke.c ]; then
+            gcc -std=c99 -pedantic -Wall -Wextra -Werror -Iinclude -c tests/c_api_smoke.c -o /dev/null
+          else
+            echo "tests/c_api_smoke.c not present yet (L02); nothing to compile"
+          fi

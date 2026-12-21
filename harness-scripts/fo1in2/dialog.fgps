@@ -1,0 +1,106 @@
+# fgps v1
+# S-dialog: dialogue and dialogue-review graphs, fo1in2. Fixture save fo1in2/shady-sands (harness-scripts/saves.md), slot 1:
+#   fo-dev-run -g fallout1in2 -L fo1in2/shady-sands -l 1 -x <this> -o <dir>
+# Talks to the NPC through the pad (world focus + A), then walks the graph live.
+profile fo1in2
+timeout 240s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+# slot 1, whatever slot data/savegame/slotdat.ini remembers: page 1, first slot
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+press dpad_up
+wait 1s
+move_to 22711 run
+wait_until host.player_moving=true 3s
+wait_until host.player_moving=false 40s
+wait 1s
+# Curtis stands beside the player: browse down to him, A talks
+hold_with lb stick right 0.0 1.0 400ms
+wait 20 polls
+wait_until world_focus.name=Curtis 5s
+press a
+wait_until conditions=dialog 20s
+wait 1s
+step
+# Curtis opens with a single reply ("Hello."); picking it (A, after the dialogue guard) brings the
+# real reply list, which wraps
+press a
+wait 2s
+step
+expect modules.focus.screen=dialog focus=replies
+# right: Barter; left: back on the remembered reply; left again: Review; right: the reply
+press dpad_right
+step
+expect focus=barter
+press dpad_down
+step
+expect focus=tell_me
+press dpad_up
+step
+expect focus=barter
+press dpad_left
+step
+expect focus=replies
+press dpad_left
+step
+expect focus=review
+press dpad_right
+step
+expect focus=replies
+# replies wrap, in both directions
+press dpad_up
+step
+expect focus=replies modules.focus.item=2
+press dpad_down
+step
+expect focus=replies modules.focus.item=0
+# B from the Review node moves focus to the last reply without picking it
+press dpad_left
+step
+expect focus=review
+press b
+step
+expect focus=replies modules.focus.item=2
+expect conditions=dialog
+# Y is Review (tertiary on every node). From a reply the pointer leaves the reply for the Review
+# button first; B closes the review and the dialogue graph is back on the node it left
+press y
+wait_until conditions=dialog_review 10s
+step
+expect modules.focus.screen=review focus=done
+press b
+wait_until conditions=!dialog_review 10s
+step
+expect modules.focus.screen=dialog focus=replies
+# and from the Review node itself
+press dpad_left
+step
+expect focus=review
+press y
+wait_until conditions=dialog_review 10s
+step
+expect modules.focus.screen=review focus=done
+press b
+wait_until conditions=!dialog_review 10s
+step
+expect modules.focus.screen=dialog focus=review
+# X (Barter, the 'b' hotkey) is not pressed: the barter screen is S-barter's
+walk_graph report=dialog-walk.json frames=on activate=safe safe=review screen=dialog
+exit

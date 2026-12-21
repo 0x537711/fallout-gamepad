@@ -1,0 +1,59 @@
+# fgps v1
+# S-saveload: Save and Load screens, the save description popup and the overwrite confirm (never confirmed).
+# Run (slot 1 holds the fixture save, harness-scripts/saves.md):
+#   tools/fo-dev-run -g fallout2 -L fo2/arroyo-temple -l 1 -x harness-scripts/fo2/saveload.fgps -o /tmp/fgp/saveload-fo2
+profile fo2
+timeout 290s
+wait_until screen=mainmenu 90s
+step
+expect focus=load                          # a save exists
+press a
+wait_until conditions=load_game 20s
+wait 800ms
+step
+expect context=saveload                    # entry mirrors the engine cursor (the remembered slot)
+walk_graph report=load-walk.json frames=on activate=none
+focus slot1
+step
+wait 1200ms                                # past the engine's double-click window
+press a                                    # A on slot 1 = Done: loads the fixture save
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 1500ms
+
+host save
+wait_until conditions=save_game 20s
+wait 800ms
+step
+expect context=saveload focus=slot1
+walk_graph report=save-walk.json frames=on activate=none
+
+# an empty slot: A opens the description popup
+focus slot2
+step
+press a
+wait_until screen=textinput 15s
+wait 500ms
+step
+expect context=dbox focus=desc
+walk_graph report=desc-walk.json frames=on activate=none screen=saveload_desc
+press b                                    # Cancel: nothing is saved
+wait 800ms
+step
+expect context=saveload
+
+# an occupied slot: A asks the overwrite confirm, which enters on No
+focus slot1
+step
+press a
+wait_until screen=dialogbox 15s
+wait 500ms
+step
+expect context=dbox focus=second
+walk_graph report=overwrite-walk.json frames=on activate=none screen=dbox
+press b                                    # B is No: nothing is overwritten
+wait 800ms
+step
+expect context=saveload
+press b                                    # Cancel closes the Save screen
+wait_until context=world.walk 15s
+exit

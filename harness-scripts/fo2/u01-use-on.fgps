@@ -1,0 +1,97 @@
+# fgps v1
+# U01 live acceptance (targeting.use, UX §4.5) on the fixture save fo2/u01-klamath
+# (harness-scripts/saves.md): Klamath downtown, Lockpick 300 %, a Stimpak in the active hand, the
+# Door at 23290 locked.
+#   fo-dev-run -g fallout2-u01 -L fo2/u01-klamath -l 21 -x <this> -o <dir> -- --dev-load-game=21
+# 1. First Aid on self: Skilldex -> First Aid -> targeting.use starts on Self -> A. The engine
+#    applies it (host last_act type 6 = FGP_CMD_USE_SKILL_ON on the player, "You look healthy
+#    already.") and half an hour passes (game_time + 18000 ticks).
+# 2. Lockpick a door: Skilldex -> Lockpick -> four D-pad steps to the locked Door at 23290
+#    (doors[29]) -> A: the player walks there and the door is unlocked.
+# 3. Item on scenery: beside the Bulletin Board, RT (the item button) with the Stimpak ->
+#    targeting.use in item mode -> hold LB and point at the board -> A: last_act type 7 =
+#    FGP_CMD_USE_ITEM_ON on it, and the engine answers "That does nothing.".
+# 4. B in targeting.use cancels (host action cancel_use).
+# The pad mode starts with B: D-pad up would swap hands, away from the Stimpak.
+profile fo2
+timeout 200s
+wait_until host.player_tile>=0 90s
+wait 3s
+press b
+wait 10 polls
+expect engine.game_time>=302480 engine.game_time<=302500 engine.messages.count=1
+
+# 1. First Aid on self
+key s
+wait_until conditions=skilldex 10s
+wait 500ms
+key skilldex_first_aid
+wait_until context=targeting.use 10s
+wait 300ms
+expect modules.world_use.mode=first_aid modules.world_use.focus.name=Self modules.world_focus.source=use
+expect "modules.hud.world_badge=a First aid" modules.world_use.targets[0].name=Self
+dump u01-firstaid-before
+press a
+wait_until context=world.walk 15s
+wait_until engine.game_time>=320480 15s
+expect engine.last_act.type=6 engine.last_act.arg=-1 engine.last_act.kind=player engine.last_act.result=1
+expect "engine.messages.last=You look healthy already." modules.world_use.confirms=1
+dump u01-firstaid-after
+
+# 2. Lockpick the locked door at 23290 (doors[29] in the host JSON). Still on the start tile:
+#    the set is doors and containers (none move), the first selection is the automatic focus
+#    (the Door at 23476), and four steps reach 23290.
+expect engine.doors[29].tile=23290 engine.doors[29].locked=true
+key s
+wait_until conditions=skilldex 10s
+wait 500ms
+key skilldex_lockpick
+wait_until context=targeting.use 10s
+wait 300ms
+expect modules.world_use.mode=lockpick modules.world_use.focus.tile=23476
+press dpad_right 4
+wait 300ms
+expect modules.world_use.focus.name=Door modules.world_use.focus.tile=23290
+dump u01-lockpick-before
+press a
+wait_until context=world.walk 15s
+wait_until engine.doors[29].locked=false 40s
+expect engine.last_act.type=6 engine.last_act.kind=door engine.last_act.tile=23290 engine.last_act.locked=false
+expect modules.world_use.confirms=2
+dump u01-lockpick-after
+
+# 3. A Stimpak on the Bulletin Board (usable scenery at 25086): walk beside it (25085), RT, then
+#    hold LB and point left at it (browsing; it is west of the player there, the nearest thing
+#    that way owns the direction).
+move_to 25085 walk
+wait_until host.player_tile=25085 host.player_moving=false 40s
+wait 1s
+trigger rt 1.0 100ms
+wait_until context=targeting.use 10s
+wait 300ms
+expect modules.world_use.mode=item modules.world_use.label=Stimpak modules.world_use.targets[0].name=Self
+dump u01-item-entry
+hold_with lb stick right -1.0 0.0 300ms
+wait 300ms
+expect "modules.world_use.focus.name=Bulletin Board" modules.world_use.focus.tile=25086 modules.world_focus.source=browse
+dump u01-item-before
+press a
+wait_until context=world.walk 15s
+wait_until "engine.messages.last=That does nothing." 20s
+expect engine.last_act.type=7 engine.last_act.arg=-1 engine.last_act.kind=scenery "engine.last_act.name=Bulletin Board"
+expect engine.last_act.tile=25086 modules.world_use.confirms=3
+dump u01-item-after
+
+# 4. B cancels at no cost: Skilldex -> Doctor -> targeting.use -> B: the engine's cursor is back
+#    in move mode (cursor.game_mode 0) and no time passed.
+key s
+wait_until conditions=skilldex 10s
+wait 500ms
+key skilldex_doctor
+wait_until context=targeting.use 10s
+wait 300ms
+expect modules.world_use.mode=doctor modules.world_use.focus.name=Self
+press b
+wait_until context=world.walk 5s
+expect engine.cursor.game_mode=0 modules.world_use.cancels=1 modules.world_use.confirms=3
+exit

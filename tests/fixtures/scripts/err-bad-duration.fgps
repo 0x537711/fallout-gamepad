@@ -1,0 +1,2 @@
+# fgps v1
+wait_until screen=mainmenu 20sec

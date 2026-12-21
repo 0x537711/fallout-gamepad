@@ -1,0 +1,74 @@
+# fgps v1
+# Q01 live smoke in Fallout 1in2 on the fixture save fo1in2/scene-row (Killian's store,
+# harness-scripts/saves.md), slot 1:
+#   fo-dev-run -g fallout1in2 -L fo1in2/scene-row -l 1 -x <this> -o <dir>
+# The same checks as fo2/q01-wheels-door.fgps: hold A + left stick up on a door = Use (it opens:
+# dump q01-door-after, host doors[tile=21097].open); hold A centred does nothing; hold Menu + left
+# stick up = Inventory; stick-walk then hold A stops the walk, and the centred release does nothing.
+profile fo1in2
+timeout 240s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+press dpad_up
+
+# 1. the door: the first D-pad step from the start is the Door at tile 21097 (closed, unlocked)
+press dpad_right
+wait_until modules.world_focus.name=Door 5s
+hold_with a wait 450ms then stick left 0.0 -1.0 300ms
+wait_until modules.wheel.picks=1 3s
+expect modules.wheel.last.label=Use modules.wheel.last.dir=up modules.wheel.last.opener=a modules.wheel.last.steps=1
+wait_until host.player_moving=true 3s
+wait_until host.player_moving=false 20s
+wait 2s
+dump q01-door-after
+
+# 2. centred release
+hold a 700ms
+wait 5 polls
+expect modules.wheel.open=false modules.wheel.cancels=1 modules.wheel.picks=1 modules.wheel.last.result=centred
+
+# 3. Menu -> Inventory
+hold_with menu wait 450ms then stick left 0.0 -1.0 300ms
+wait_until conditions=inventory 5s
+expect modules.wheel.picks=2 modules.wheel.last.wheel=shortcuts modules.wheel.last.label=Inventory
+wait 1s
+dump q01-inventory
+key escape
+wait_until conditions=!inventory 5s
+# closing a screen holds the left stick until it has been neutral for a poll (release-all)
+wait 300ms
+
+# 4. walking, then hold A
+stick left 0.0 1.0 2000ms nowait
+wait_until host.player_moving=true 2s
+hold a 2300ms nowait
+wait_until modules.wheel.open=true 2s
+expect modules.wheel.kind=object modules.wheel.opener=a
+wait_until host.player_moving=false 2s
+wait 300ms
+expect modules.wheel.open=true host.player_moving=false
+dump q01-walk-stopped
+wait_until modules.wheel.open=false 3s
+wait 500ms
+expect modules.wheel.cancels=2 modules.wheel.picks=2 modules.wheel.last.result=centred
+expect host.player_moving=false
+
+exit

@@ -1,0 +1,48 @@
+# fgps v1
+# S-final: called-shot screen on the fixture save fo2/arroyo-temple (Arroyo temple, not in combat).
+#   FGP_DEV_CALLED=1 tools/fo-dev-run -g fallout2 -L fo2/arroyo-temple -l 1 -x <this> -o <dir>
+# The aimed-attack click needs a hostile target in reach in combat and no fo2 fixture has one, so the screen is opened by a local dev hook (key u under FGP_DEV_CALLED=1, calls the
+# engine's own calledShotSelectHitLocation; not in any branch). The window is the engine's own.
+profile fo2
+timeout 200s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 60s
+wait 2s
+wait_until context=world.walk 60s
+wait 1s
+key u
+wait_until screen=calledshot 10s
+wait 800ms
+step
+snapshot ui calledshot
+dump calledshot
+expect context=calledshot focus=torso     # no part chosen yet: Torso
+walk_graph report=calledshot-walk.json frames=on activate=none
+focus groin
+step
+press dpad_down 3
+step
+expect focus=cancel
+press dpad_up
+step
+expect focus=lleg                          # Cancel up: the last part (region memory)
+press b                                    # B is Cancel: no shot, no AP spent
+wait_until screen!=calledshot 10s
+exit

@@ -1,0 +1,105 @@
+# fgps v1
+# W01: walk primitives on the fixture save fo2/arroyo-temple (harness-scripts/saves.md), loaded
+# into slot 1:  fo-dev-run -g fallout2 -L fo2/arroyo-temple -l 1 -x <this> -o <dir>
+# Checks: FGP_CMD_MOVE_TO_TILE changes the player tile and the walked tiles equal query_path's
+# tiles; FGP_CMD_STOP_MOVE during a walk ends it within one hex; query_tile / screen_to_tile.
+# Targets are @DX,DY screen offsets from the player's tile centre (hex lattice: E +32,0,
+# SE +16,+12, SW -16,+12).
+profile fo2
+timeout 200s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+# slot 1, whatever slot data/savegame/slotdat.ini remembers: page 1, first slot
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+dump w01-start
+expect host.player_tile=17488
+
+# screen_to_tile(query_tile(player).x/y) is the player's tile; the E and SE neighbours' centres
+# sit at the lattice offsets (+32,0) and (+16,+12) from it
+query_tile @0,0
+expect harness.tile.valid=true harness.tile.walkable=true harness.tile.in_scroll_bounds=true
+expect harness.tile.tile=17488 harness.tile.x=640 harness.tile.y=310
+dump w01-tile-player
+query_tile @32,0
+expect harness.tile.x=672 harness.tile.y=310
+query_tile @16,12
+expect harness.tile.x=656 harness.tile.y=322
+
+# 1. a blocked destination: query_path says unreachable (as the hex cursor's red X), while the
+#    move walks to the hex next to it (animateMoveObjectToTile shortens the path by one)
+query_tile @-64,48
+expect harness.tile.walkable=false
+query_path @-64,48
+expect harness.path.reachable=false
+move_to @-64,48 walk
+wait_until host.player_moving=true 3s
+wait_until host.player_moving=false 15s
+wait 500ms
+expect harness.trail.count>0 harness.trail.path_match=none
+dump w01-blocked
+
+# 2. walk 4 hexes east, then run back west: the walked tiles are the queried path
+query_path @128,0
+expect harness.path.reachable=true harness.path.ap_cost=-1
+move_to @128,0 walk
+wait_until host.player_moving=true 3s
+wait_until host.player_moving=false 15s
+wait 500ms
+expect harness.trail.count>0 harness.trail.path_match=full
+dump w01-walk1
+
+query_path @-128,0
+expect harness.path.reachable=true
+move_to @-128,0 run
+wait_until host.player_moving=true 3s
+wait_until host.player_moving=false 15s
+wait 500ms
+expect harness.trail.count>0 harness.trail.path_match=full
+dump w01-run1
+
+# 2. a long walk stopped after two hexes ends within one hex of where the stop was issued
+query_path @-160,120
+expect harness.path.reachable=true harness.path.length>=6
+move_to @-160,120 walk
+wait_until harness.trail.count>=2 10s
+expect host.player_flags=9  # MOVING | CAN_RUN: walking
+stop_move
+wait_until host.player_moving=false 5s
+wait 500ms
+expect harness.trail.stopped=true harness.trail.after_stop<=1 harness.trail.path_match=prefix
+dump w01-stop-walk
+
+# 3. the same while running
+query_path @256,-48
+expect harness.path.reachable=true harness.path.length>=6
+move_to @256,-48 run
+wait_until harness.trail.count>=2 10s
+expect host.player_flags=11  # MOVING | RUNNING | CAN_RUN
+stop_move
+wait_until host.player_moving=false 5s
+wait 500ms
+expect harness.trail.stopped=true harness.trail.after_stop<=1 harness.trail.path_match=prefix
+dump w01-stop-run
+
+# 4. stop with nothing moving is accepted and changes nothing
+stop_move
+wait 500ms
+dump w01-stop-idle
+exit

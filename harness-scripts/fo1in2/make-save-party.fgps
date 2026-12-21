@@ -1,0 +1,57 @@
+# fgps v1
+# S-dialog: fixture save "fo1in2/party-ian" (harness-scripts/saves.md). Loads fo1in2/vault13
+# from slot 1 in an engine build with the one-off FGP_DEV_PARTY patch (saves.md; not committed),
+# run with FGP_DEV_PARTY=16777292 FGP_DEV_PARTY_SCRIPT=234 (Ian, ian.int), so Ian stands beside the player as a party member,
+# then quick saves into slot 2 with the description "party".
+#   FGP_DEV_PARTY=16777292 FGP_DEV_PARTY_SCRIPT=234 fo-dev-run -g <scratch fallout1in2> -b <patched build> -L fo1in2/vault13 -l 1 -x <this> -o <dir>
+profile fo1in2
+timeout 200s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 3s
+dump party-start
+key f6
+wait 2s
+# slot 2 in the picker (slot 1 holds the loaded save)
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+key arrow_down
+wait 500ms
+key enter
+wait 2s
+key p
+key a
+key r
+key t
+key y
+key enter
+wait 3s
+expect conditions=!save_game
+dump party-saved
+exit

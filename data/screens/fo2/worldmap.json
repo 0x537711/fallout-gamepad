@@ -1,0 +1,110 @@
+{
+  "$comment": "World-map location list panel, UX \u00a74.16 (the D-pad chain only; steering, place stepping with \u2190/\u2192 and A to travel are batch 4, WM1). Matched on the worldmap game-mode condition (the engine sets no screen tag). The list rows are the engine's quick-destination buttons (2000+; seven in Fallout 2, fifteen in Fallout 1in2's larger layout); rows with no place on them are disabled by the adapter, and the row identity is the area id (query worldmap.row_area). Scroll arrows are Ctrl-Up / Ctrl-Down (397, 401). A on a row travels there (the engine's click), so walks never activate it. Town/World is button T (84); X (worldmap.town, its hotkey) from anywhere, and A when the D-pad has focused it. D-pad \u2190/\u2192 and X belong to the worldmap context (WM1: place stepping and Town/World, module worldmap), so every \u2190/\u2192 edge here is an edge; \u2193 past the last row goes to Town/World and \u2191 from Town/World returns to the remembered row (UX \u00a74.16). A row focused by the D-pad is the chosen place: A travels there (module worldmap, through item_key).",
+  "screen": "worldmap",
+  "context": "worldmap",
+  "match": {
+    "conditions": [
+      "worldmap"
+    ],
+    "has_element": [
+      {
+        "code_up": 84
+      },
+      {
+        "code_up": 2000
+      }
+    ]
+  },
+  "entry": {
+    "fixed": "towns"
+  },
+  "fallback_chain": [
+    "towns",
+    "townworld"
+  ],
+  "nodes": {
+    "towns": {
+      "type": "list",
+      "label": "Locations",
+      "bind": {
+        "element": {
+          "code_up": {
+            "from": 2000,
+            "to": 2006
+          }
+        }
+      },
+      "item_key": "worldmap.row_area",
+      "empty_fallback": "townworld",
+      "focus_rect": {
+        "pad": [
+          4,
+          4,
+          95,
+          4
+        ]
+      },
+      "edges": {
+        "up": "edge",
+        "down": "townworld",
+        "left": "edge",
+        "right": "edge"
+      },
+      "glyph": {
+        "anchor": "left_outer",
+        "focus": "worldmap.activate"
+      }
+    },
+    "towns_up": {
+      "bind": {
+        "scroll_control_of": {
+          "list": "towns",
+          "scrolls": "up",
+          "element": {
+            "code_up": 397
+          }
+        }
+      }
+    },
+    "towns_down": {
+      "bind": {
+        "scroll_control_of": {
+          "list": "towns",
+          "scrolls": "down",
+          "element": {
+            "code_up": 401
+          }
+        }
+      }
+    },
+    "townworld": {
+      "type": "button",
+      "label": "Town/World",
+      "bind": {
+        "element": {
+          "code_up": 84
+        }
+      },
+      "focus_rect": {
+        "pad": [
+          4,
+          4,
+          60,
+          4
+        ]
+      },
+      "edges": {
+        "up": "towns@memory",
+        "down": "edge",
+        "left": "edge",
+        "right": "edge"
+      },
+      "glyph": {
+        "anchor": "left_outer",
+        "always": "worldmap.town"
+      }
+    }
+  },
+  "back": "focus:towns",
+  "ignore": []
+}

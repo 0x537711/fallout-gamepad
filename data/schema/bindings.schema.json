@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/0x537711/fallout-gamepad/data/schema/bindings.schema.json",
+  "title": "fallout-gamepad bindings (data/bindings/<name>.json, or the \"bindings\" section of a config layer)",
+  "description": "Gesture-to-action bindings per context (architecture §3.3, UX §2). A context without an entry for an input inherits it from its parent chain; \"none\" blocks inheritance. Binding sets layer: data/bindings/default.json, then the chosen preset, then the \"bindings\" sections of the profile, mod and user layers; each replaces whole input entries.",
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string" },
+    "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$", "maxLength": 63 },
+    "extends": { "type": "string", "description": "Preset files: the set they apply over (only \"default\")" },
+    "about": { "type": "string" },
+    "preset": { "type": "string", "description": "Config layers only: the binding preset to use (data/bindings/<preset>.json)" },
+    "remap": {
+      "type": "object",
+      "description": "Physical input -> the logical input it acts as (swap confirm/cancel, mirror bumpers, ...). Stick clicks cannot be remapped.",
+      "propertyNames": { "$ref": "#/$defs/input" },
+      "additionalProperties": { "$ref": "#/$defs/input" }
+    },
+    "swap_sticks": { "type": "boolean", "description": "Southpaw: the right stick does the left stick's jobs and vice versa; stick clicks follow" },
+    "contexts": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$" },
+      "additionalProperties": { "$ref": "#/$defs/context" }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "input": {
+      "enum": ["a", "b", "x", "y", "view", "guide", "menu", "l3", "r3", "lb", "rb", "dpad_up", "dpad_down", "dpad_left", "dpad_right", "misc1", "paddle_l4", "paddle_r4", "paddle_l5", "paddle_r5", "touchpad", "lt", "rt", "ls_up", "ls_down", "ls_left", "ls_right", "rs_up", "rs_down"]
+    },
+    "role": { "enum": ["off", "walk", "dest", "steer_party", "select", "pan", "scroll", "nav", "wheel"] },
+    "context": {
+      "type": "object",
+      "properties": {
+        "provisional": { "type": "string", "description": "Follows a recommendation on an open owner question; names the question" },
+        "doc": { "type": "string" },
+        "sticks": {
+          "type": "object",
+          "properties": { "ls": { "$ref": "#/$defs/role" }, "rs": { "$ref": "#/$defs/role" } },
+          "additionalProperties": false
+        },
+        "inputs": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/input" },
+          "additionalProperties": { "$ref": "#/$defs/entry" }
+        }
+      },
+      "additionalProperties": false
+    },
+    "action": {
+      "description": "none | nav.* | a library action id | key:<name> | host:<name> | cmd:<type>[:arg[:arg2]] | movie.skip:<action> | seq:[a,b,...] | an array (a sequence)",
+      "oneOf": [
+        { "type": "string", "minLength": 1 },
+        { "type": "array", "items": { "type": "string", "minLength": 1 }, "minItems": 1 }
+      ]
+    },
+    "body": {
+      "type": "object",
+      "properties": {
+        "press": { "$ref": "#/$defs/action" },
+        "repeat": { "enum": ["none", "nav", "adjust"] },
+        "tap": { "$ref": "#/$defs/action" },
+        "hold": { "$ref": "#/$defs/action" },
+        "hold_confirm": { "$ref": "#/$defs/action" },
+        "wheel": { "$ref": "#/$defs/action" },
+        "held": { "$ref": "#/$defs/action" },
+        "threshold": { "type": "string", "description": "Tunable key: tap/hold boundary (ms)" },
+        "confirm": { "type": "string", "description": "Tunable key: hold-to-confirm time (ms)" },
+        "aim": { "enum": ["left", "right", "either"] },
+        "toggle": { "type": "boolean", "description": "wheel: the release after opening reports nothing (the wheel stays open)" },
+        "pending": { "type": "boolean", "description": "The consuming module is not built yet; unresolved host actions are warnings" },
+        "label": { "type": "string" },
+        "note": { "type": "string" }
+      }
+    },
+    "entry": {
+      "oneOf": [
+        { "$ref": "#/$defs/action" },
+        {
+          "allOf": [ { "$ref": "#/$defs/body" } ],
+          "type": "object",
+          "properties": {
+            "press": true, "repeat": true, "tap": true, "hold": true, "hold_confirm": true, "wheel": true, "held": true,
+            "threshold": true, "confirm": true, "aim": true, "toggle": true, "pending": true, "label": true, "note": true,
+            "variants": {
+              "type": "object",
+              "required": ["tunable"],
+              "description": "Alternative entries selected by an enum or bool tunable's current value (\"true\"/\"false\" for bools); the base entry applies to every other value",
+              "properties": { "tunable": { "type": "string" } },
+              "additionalProperties": {
+                "allOf": [ { "$ref": "#/$defs/body" } ],
+                "type": "object",
+                "properties": {
+                  "press": true, "repeat": true, "tap": true, "hold": true, "hold_confirm": true, "wheel": true, "held": true,
+                  "threshold": true, "confirm": true, "aim": true, "toggle": true, "pending": true, "label": true, "note": true
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

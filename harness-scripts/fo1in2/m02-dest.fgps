@@ -1,0 +1,108 @@
+# fgps v1
+# M02: the combat destination hex on the fixture save fo1in2/scene-fight (v13ent.map, cave rats,
+# the player's turn at load, 6 AP; harness-scripts/saves.md):
+#   fo-dev-run -g fallout1in2 -L fo1in2/scene-fight -l 1 -t 300 -x <this> -o <dir>
+# Mechanics only: three pushes east put the destination three hexes east, where the engine draws
+# its own hex cursor with the AP preview (host JSON hex_cursor: tile, hidden, preview); B clears
+# it; A walks there and the AP spent equals that preview; held pushes never leave the reachable
+# area (ap_cost <= AP left, the preview is never "X"); tap LT and the end of the turn clear it.
+# The fence's query cost is in dest.measure (queries per step) and engine.walk.path_us (us).
+profile fo1in2
+timeout 300s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+# slot 1, whatever slot data/savegame/slotdat.ini remembers: page 1, first slot
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 60s
+wait 2s
+wait_until context=combat.turn 60s
+wait 1s
+expect host.player_tile=18688 engine.player.ap=6 dest.shown=false
+
+# ---- three pushes east: three hexes east, the engine's hex cursor there with "3" ----
+stick left 1 0 60ms
+wait 200ms
+expect dest.shown=true dest.tile=18887 dest.ap_cost=1 dest.dir=e
+stick left 1 0 60ms
+wait 200ms
+stick left 1 0 60ms
+wait 500ms
+expect dest.tile=19085 dest.ap_cost=3 dest.path_len=3 dest.cursor=true dest.measure.steps=3
+expect engine.hex_cursor.tile=19085 engine.hex_cursor.hidden=false engine.hex_cursor.preview=3
+expect engine.cursor.game_mode=0 engine.player.ap=6
+dump m02-three-east
+
+# ---- B clears it (the hex cursor goes away); pushes bring it back from the player's hex ----
+press b
+wait 300ms
+expect dest.shown=false dest.measure.clears.cancel=1 engine.hex_cursor.hidden=true
+stick left 1 0 60ms
+wait 200ms
+stick left 1 0 60ms
+wait 200ms
+stick left 1 0 60ms
+wait 500ms
+expect dest.tile=19085 engine.hex_cursor.preview=3
+
+# ---- A walks there; the AP spent equals the preview (6 - 3) ----
+press a
+wait 500ms
+wait_until host.player_moving=false 10s
+wait 500ms
+expect dest.shown=false dest.measure.commits=1 dest.measure.clears.walk=1
+expect host.player_tile=19085 engine.player.ap=3 engine.walk.last_move.to=19085
+dump m02-walked
+
+# ---- the fence: held pushes stop at the edge of what 3 AP reach ----
+stick left 1 0 1500ms
+wait 300ms
+expect dest.shown=true dest.ap_cost<=3 dest.measure.refused>=1 engine.hex_cursor.preview!=X
+dump m02-fence-east
+stick left 0 -1 1500ms
+wait 300ms
+expect dest.ap_cost<=3 engine.hex_cursor.preview!=X
+stick left -1 0 2500ms
+wait 300ms
+expect dest.ap_cost<=3 engine.hex_cursor.preview!=X
+stick left 0 1 2000ms
+wait 300ms
+expect dest.ap_cost<=3 engine.hex_cursor.preview!=X
+stick left 0.7 0.7 2000ms
+wait 300ms
+expect dest.ap_cost<=3 engine.hex_cursor.preview!=X engine.player.ap=3
+dump m02-fence-around
+
+# ---- tap LT clears it ----
+trigger lt 1 100ms
+wait 300ms
+expect dest.shown=false dest.measure.clears.center=1
+
+# ---- the end of the turn clears it (hold Y: here the engine ends combat, the rats are not in
+#      sight); afterwards the stick walks and no destination shows ----
+stick left -1 0 60ms
+wait 300ms
+expect dest.shown=true
+hold y 700ms
+wait_until context!=combat.turn 10s
+wait 300ms
+expect dest.shown=false dest.measure.clears.turn_end=1 engine.hex_cursor.hidden=true
+dump m02-turn-ended
+stick left -1 0 300ms
+wait 500ms
+expect dest.shown=false dest.measure.steps>=3
+exit

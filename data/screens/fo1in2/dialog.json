@@ -1,0 +1,20 @@
+{
+  "$comment": "Fallout 1 in 2: the same dialogue window, plus the 'Tell Me About' button under Barter. A script (the Fallout 1 interface mod) draws it in its own 15x15 window at 912,476, which the engine tags 'script'; it has no event codes, so it is a region of that window (UX §4.7: chained under Barter on the right side). It opens a typed-keyword prompt, so the walk never activates it. The button is only there for NPCs with topics. The engine's Combat Control button (party members, fo2 graph) sits in the same spot (dialog window 593,116), so Barter's down goes to Tell Me About, else Combat Control, else stays on Barter.",
+  "extends": "fo2",
+  "nodes": {
+    "barter": { "edges": { "down": "tell_me" } },
+    "combat_control": { "asym": ["left", "up"] },
+    "tell_me": {
+      "type": "button",
+      "label": "Tell Me About",
+      "bind": { "region": { "window": "script", "rect": [0, 0, 15, 15] } },
+      "focus_rect": { "pad": [24, 44, 21, 6] },
+      "edges": { "up": "barter", "down": "edge", "left": "replies@memory", "right": "edge" },
+      "fallback": "combat_control",
+      "secondary": { "do": "key:b", "label": "hint.barter" },
+      "tertiary": { "do": "click:review", "label": "hint.review" },
+      "asym": ["left"],
+      "glyph": { "anchor": "on_button", "focus": "nav.activate" }
+    }
+  }
+}

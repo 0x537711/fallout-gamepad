@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/0x537711/fallout-gamepad/data/schema/snapshot.schema.json",
+  "title": "fallout-gamepad screen snapshot",
+  "description": "Format emitted by fgp_debug_dump_screen and the harness 'snapshot ui' command; loaded by the test FakeHost and the snapshot validator. All coordinates are logical pixels. Event codes are -1 when the element has none.",
+  "type": "object",
+  "required": ["format", "version", "screen", "screen_tag", "conditions", "windows"],
+  "additionalProperties": false,
+  "properties": {
+    "format": { "const": "fgp-snapshot" },
+    "version": { "const": 1 },
+    "name": { "type": "string", "description": "Fixture name, e.g. the screen id the harness was asked for." },
+    "profile": { "type": ["string", "null"], "description": "Active profile: fo2, fo1in2, fo1ce, or null." },
+    "screen": {
+      "type": "object",
+      "required": ["w", "h"],
+      "additionalProperties": false,
+      "properties": { "w": { "type": "integer", "minimum": 1 }, "h": { "type": "integer", "minimum": 1 } }
+    },
+    "screen_tag": { "type": ["string", "null"], "description": "Innermost GamepadScreenScope tag (fgp_host_state.screen_tag)." },
+    "conditions": {
+      "type": "array",
+      "description": "Condition bits that are set, with their registered names.",
+      "items": {
+        "type": "object",
+        "required": ["name", "bit"],
+        "additionalProperties": false,
+        "properties": { "name": { "type": "string" }, "bit": { "type": "integer", "minimum": 0, "maximum": 63 } }
+      }
+    },
+    "windows": {
+      "type": "array",
+      "description": "Top-most first (as enum_windows returns them).",
+      "items": { "$ref": "#/$defs/window" }
+    },
+    "focus": {
+      "type": "object",
+      "description": "Written by fgp_debug_dump_screen when a focus graph matches: the matched screen and every node resolved against the windows above. Ignored by the snapshot loader.",
+      "required": ["screen", "window", "nodes"],
+      "additionalProperties": false,
+      "properties": {
+        "screen": { "type": "string" },
+        "origin": { "type": "string", "description": "Most-derived screen file." },
+        "window": { "type": ["integer", "null"], "description": "Id of the window the screen matched." },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["node", "bind", "item", "window", "element", "rect", "focus_rect"],
+            "additionalProperties": false,
+            "properties": {
+              "node": { "type": "string" },
+              "bind": { "enum": ["element", "region", "region_list", "scroll_control_of", "adjust_control_of", "virtual"] },
+              "item": { "type": "integer", "minimum": -1, "description": "List item index; -1 for single nodes." },
+              "window": { "type": "integer" },
+              "element": { "type": "integer", "description": "Element id; -1 for region and virtual binds." },
+              "rect": { "$ref": "#/$defs/rect", "description": "What is clicked (absolute logical)." },
+              "focus_rect": { "$ref": "#/$defs/rect", "description": "What is highlighted; may extend beyond rect." },
+              "disabled": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "rect": {
+      "type": "object",
+      "required": ["x", "y", "w", "h"],
+      "additionalProperties": false,
+      "properties": {
+        "x": { "type": "integer" }, "y": { "type": "integer" },
+        "w": { "type": "integer", "minimum": 0 }, "h": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "code": { "type": "integer", "description": "Engine event code; -1 = absent. The engine also uses other negative codes (e.g. -20 on the interface bar's item button)." },
+    "window": {
+      "type": "object",
+      "required": ["id", "z", "rect", "elements"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "integer" },
+        "z": { "type": "integer", "minimum": 0, "description": "0 = top-most." },
+        "rect": { "$ref": "#/$defs/rect" },
+        "tag": { "type": ["string", "null"] },
+        "flags": {
+          "type": "array", "uniqueItems": true,
+          "items": { "enum": ["modal", "hidden", "transparent"] }
+        },
+        "elements": { "type": "array", "items": { "$ref": "#/$defs/element" } }
+      }
+    },
+    "element": {
+      "type": "object",
+      "required": ["id", "rect", "codes"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "integer" },
+        "rect": { "$ref": "#/$defs/rect", "description": "Absolute logical." },
+        "codes": {
+          "type": "object",
+          "required": ["enter", "exit", "down", "up", "rdown", "rup"],
+          "additionalProperties": false,
+          "properties": {
+            "enter": { "$ref": "#/$defs/code" }, "exit": { "$ref": "#/$defs/code" },
+            "down": { "$ref": "#/$defs/code" }, "up": { "$ref": "#/$defs/code" },
+            "rdown": { "$ref": "#/$defs/code" }, "rup": { "$ref": "#/$defs/code" }
+          }
+        },
+        "flags": {
+          "type": "array", "uniqueItems": true,
+          "items": { "enum": ["disabled", "checkable", "checked", "radio", "transparent", "right_click", "hovered"] }
+        }
+      }
+    }
+  }
+}

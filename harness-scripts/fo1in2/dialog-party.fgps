@@ -1,0 +1,113 @@
+# fgps v1
+# S-dialog: a party member's dialogue (Combat Control), the Combat Control panel and speech
+# paging, fo1in2. Fixture save fo1in2/party-ian (harness-scripts/saves.md), slot 1:
+#   fo-dev-run -g fallout1in2 -L fo1in2/party-ian -l 1 -x <this> -o <dir>
+# Ian opens with "What's your name?"; "I'm <name>." then "What do you do here?" gives a two-page
+# answer (paging), whose reply list is then walked.
+profile fo1in2
+timeout 300s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+# slot 1, whatever slot data/savegame/slotdat.ini remembers: page 1, first slot
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+press dpad_up
+wait_until world_focus.set_count>=5 10s
+expect world_focus.name=Bones
+press dpad_right
+wait 10 polls
+wait_until world_focus.name=Ian 5s
+press a
+wait_until conditions=dialog 20s
+wait 2s
+step
+expect modules.focus.screen=dialog focus=replies engine.dialog.party_member=true engine.dialog.reply_too_big=false
+press dpad_down
+step
+expect focus=replies modules.focus.item=1
+press a
+wait 2s
+step
+expect focus=replies modules.focus.item=0
+press a
+wait 2s
+step
+expect engine.dialog.reply_too_big=true engine.dialog.reply_page=0
+# RT pages the speech down, LT back up; RS down / up step it the same way (the engine pages per
+# arrow key); focus stays on the reply
+trigger rt 1 150ms
+wait 30 polls
+step
+expect engine.dialog.reply_page=1 focus=replies modules.focus.item=0
+trigger lt 1 150ms
+wait 30 polls
+step
+expect engine.dialog.reply_page=0 focus=replies modules.focus.item=0
+stick right 0 1 300ms
+wait 30 polls
+step
+expect engine.dialog.reply_page=1 focus=replies
+stick right 0 -1 300ms
+wait 30 polls
+step
+expect engine.dialog.reply_page=0 focus=replies modules.focus.text_scrolls=4
+# from the side buttons too
+press dpad_right
+step
+expect focus=barter
+trigger rt 1 150ms
+wait 30 polls
+step
+expect engine.dialog.reply_page=1 focus=barter
+press dpad_left
+step
+# Combat Control (party members only) is under Barter/Trade on the right side
+press dpad_right
+step
+expect focus=barter
+press dpad_down
+step
+expect focus=combat_control
+press dpad_up
+step
+expect focus=barter
+press dpad_down
+step
+press dpad_left
+step
+expect focus=replies
+walk_graph report=dialog-party-walk.json frames=on activate=safe safe=review screen=dialog
+# A on Combat Control opens the party member's panel: its own graph (the engine tags the window
+# 'partycontrol'), entry Talk
+press dpad_right
+step
+press dpad_down
+step
+expect focus=combat_control
+press a
+wait_until modules.focus.screen=partycontrol 10s
+step
+expect focus=talk engine.dialog.panel="partycontrol"
+walk_graph report=partycontrol-walk.json frames=on activate=none screen=partycontrol
+# B is Talk: back in the dialogue
+press b
+wait_until modules.focus.screen=dialog 10s
+step
+expect engine.dialog.panel="talk"
+exit

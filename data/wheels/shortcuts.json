@@ -1,0 +1,15 @@
+{
+  "$schema": "../schema/wheel.schema.json",
+  "about": "Shortcuts wheel slots (hold Menu, UX §2.5, architecture §3.14). Each direction runs a host action (resolve_action); one the host does not know is dimmed. `icon`: game:<name> is the host's own art (query icon.<name>, then fetch_icon), lib:<glyph> our own (data/glyphs; quick save and load, which have no game art). Data: CC0.",
+  "wheel": "shortcuts",
+  "slots": [
+    { "dir": "up", "label": "Inventory", "icon": "game:inventory", "action": "host:inventory" },
+    { "dir": "up_right", "label": "Skilldex", "icon": "game:skilldex", "action": "host:skilldex" },
+    { "dir": "right", "label": "Pip-Boy", "icon": "game:pipboy", "action": "host:pipboy", "combat": false, "reason": "Not in combat" },
+    { "dir": "down_right", "label": "Automap", "icon": "game:automap", "action": "host:automap" },
+    { "dir": "down", "label": "Rest", "icon": "game:rest", "action": "host:rest", "combat": false, "reason": "Not in combat" },
+    { "dir": "down_left", "label": "Quick load", "icon": "lib:wheel_quickload", "action": "host:quickload_ask", "doc": "The host asks \"Load quick save? Unsaved progress is lost.\" first" },
+    { "dir": "left", "label": "Quick save", "icon": "lib:wheel_quicksave", "action": "host:quicksave", "toast": "Quick saved", "doc": "The first use opens the native slot picker" },
+    { "dir": "up_left", "label": "Character", "icon": "game:character", "action": "host:character", "badge": { "query": "player.level_up", "text": "LEVEL UP" } }
+  ]
+}

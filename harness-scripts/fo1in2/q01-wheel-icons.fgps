@@ -1,0 +1,56 @@
+# fgps v1
+# Q01/G02b: every wedge of the action wheel and the shortcuts wheel has art (the wheel state's
+# slots[i].icon is "host" for the game's own art via fetch_icon, "lib" for ours, "box" for the
+# plain fallback box). Fixture save fo1in2/scene-row (harness-scripts/saves.md), slot 1:
+#   fo-dev-run -g fallout1in2 -L fo1in2/scene-row -l 1 -x <this> -o <dir> -S <seconds>:<png>...
+# The action wheel's down-left wedge (extra) has no word and is not drawn unless the host
+# reports a second verb there (its icon is then absent). Each wheel stays open about 12 s for
+# screenshots (dumps wheel-object, wheel-shortcuts).
+profile fo1in2
+timeout 240s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+press dpad_up
+step 3
+
+# 1. the action wheel on the focus (hold A)
+hold a 12000ms nowait
+wait_until modules.wheel.open=true 3s
+wait 1s
+expect modules.wheel.kind=object
+expect modules.wheel.slots[0].icon!=box modules.wheel.slots[1].icon!=box modules.wheel.slots[2].icon!=box modules.wheel.slots[3].icon!=box
+expect modules.wheel.slots[4].icon!=box modules.wheel.slots[5].icon=none modules.wheel.slots[6].icon!=box modules.wheel.slots[7].icon!=box
+dump wheel-object
+wait_until modules.wheel.open=false 15s
+wait 1s
+
+# 2. the shortcuts wheel (hold Menu, released unaimed: it stays open)
+hold menu 700ms
+wait_until modules.wheel.open=true 3s
+wait 1s
+expect modules.wheel.kind=shortcuts
+expect modules.wheel.slots[0].icon=host modules.wheel.slots[1].icon=host modules.wheel.slots[2].icon=host modules.wheel.slots[3].icon=host
+expect modules.wheel.slots[4].icon=host modules.wheel.slots[5].icon=lib modules.wheel.slots[6].icon=lib modules.wheel.slots[7].icon=host
+dump wheel-shortcuts
+wait 11s
+press b
+wait_until modules.wheel.open=false 3s
+exit

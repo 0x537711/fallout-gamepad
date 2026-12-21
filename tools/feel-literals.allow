@@ -1,0 +1,135 @@
+# Numeric literals allowed in feel modules (see tools/check-feel-literals.sh).
+# Every entry needs a reason; feel values (speeds, thresholds, curves, timings) never belong here.
+#
+# <path>  <literal>  <reason>
+src/pointer/arbiter.cc  1000  microseconds per millisecond (unit conversion)
+src/pointer/arbiter.cc  2     array size: the two triggers (LT, RT)
+src/pointer/driver.cc   64    step queue capacity (a few queued clicks; not a timing)
+src/pointer/driver.cc   2     both sides of an inset; step counts of a drag move/release (move or up + yield)
+src/pointer/driver.cc   3     step count of hold_click besides hover yields (move, down, yield)
+src/pointer/driver.cc   4     step count of click besides hover/hold yields (move, down, up, yield)
+src/device/device.cc  4  array size: the four menu directions
+src/device/device.cc  2  array size: the two triggers (LT, RT)
+src/input/gesture.cc  1000.0  microseconds per millisecond (unit conversion)
+src/input/gesture.h   64    capacity of the 64-bit input set (static_assert)
+src/input/bindings.cc  1000.0  microseconds per millisecond (unit conversion)
+src/input/bindings.cc  2       count of sticks (ls, rs)
+src/context/context.cc  64     capacity of the window list read for window-tag rules (not a timing)
+src/focus/runtime.cc   1000.0       microseconds per millisecond (unit conversion)
+src/focus/runtime.cc   31u          multiplier of a list-identity signature hash (not a timing)
+src/focus/runtime.cc   2            polls an injected adjuster step gets before its value is compared (engine mechanics: injected input shows on the next poll; not feel)
+src/focus/runtime.cc   10           polls a tab's content gets to appear after the tab click before focus stays on the tab (engine mechanics; not feel)
+src/focus/fallback.cc  2            halving a rect or grid for its centre (geometry); buffer size of a one-digit key name
+src/focus/fallback.cc  3            rung number of the cell grid (UX §3.9 names the rungs 1-3)
+src/focus/fallback.cc  9            X steps through the digit keys 1..9 (UX §3.9)
+src/focus/fallback.cc  100.0        fallback.catch_all_pct and fallback.area_max_pct are percentages (unit conversion)
+src/focus/fallback.cc  2166136261u  FNV-1a offset basis (screen signature hash)
+src/focus/fallback.cc  16777619u    FNV-1a prime (screen signature hash)
+src/focus/fallback.cc  0xFFu        byte mask (screen signature hash)
+src/focus/fallback.cc  8            bits per byte (screen signature hash)
+src/focus/fallback.cc  4            bytes per element code (screen signature hash)
+src/focus/fallback.cc  64           signature text buffer size
+src/world/candidates.cc  1e6  microseconds per second (unit conversion of the rate tunables)
+src/world/candidates.cc  64   initial enum_objects buffer size (grown to the host's total; not a feel value)
+src/world/candidates.cc  24   text buffer size for a hex handle
+src/world/candidates.cc  2    target group index (0 hostiles, 1 other critters, 2 objects; architecture §3.7)
+src/world/use.cc  1e6  microseconds per second (unit conversion of candidates.enum_hz)
+src/world/use.cc  64   initial enum_objects buffer size (grown to the host's total; not a feel value)
+src/world/use.cc  24   text buffer size for a hex handle
+src/world/use.cc  2    sentinel -2 = host action not resolved yet; stepping group 2 (steal: containers after critters, UX §4.5)
+src/world/lattice.cc   2     a between direction alternates exactly two neighbours (data shape check)
+src/world/geometry.h    360.0  degrees in a turn (unit constant)
+src/world/geometry.h    180.0  degrees in a half turn (unit constant)
+src/world/geometry.h    90.0   degrees in a quarter turn (unit constant)
+src/world/geometry.h    1000.0 microseconds per millisecond (unit conversion)
+src/world/select.cc     1e-6   floating point slack when comparing angles (not a feel value)
+src/world/select.cc     2      halving: the middle of a gap, the midpoint between neighbours, half the gap caps hysteresis
+src/world/focus.cc      24     text buffer size for a hex handle
+src/world/focus.cc      96     text buffer size for a bump event
+src/world/focus.cc      2.0    halving: the view centre is the origin with the player off screen
+src/world/focus.cc      2      halving: centring the label
+src/world/walk.cc  180.0  degrees per half turn (unit conversion)
+src/world/walk.cc  3.14159265358979323846  pi (unit conversion)
+src/world/walk.cc  1000.0  microseconds per millisecond (unit conversion)
+src/world/walk.cc  1e-9  floating-point tolerance of the hex cone test (not a feel value)
+src/world/walk.cc  2  grace ticks before a just-performed move must report FGP_PF_MOVING; 2 pi (full turn); median index (half)
+src/world/walk.cc  8  path-query budget of one walk attempt (architecture §2.4 budget, not a feel value)
+src/world/walk.cc  1000000  measurement definition: "stuck" = more than 1 s (UX §1.3 step 1), in microseconds
+src/world/walk.cc  60  measurement definition: latency ends at the first frame moving within 60 deg of the new direction
+src/world/walk.cc  4096  cap of the overshoot / latency sample lists
+src/world/walk.cc  512  event text buffer size
+src/world/walk.cc  320  event text buffer size
+src/world/walk.h  6  number of attempt reasons (enum Why)
+src/world/walk.h  4  number of stop causes (enum StopCause)
+src/world/act.cc  24      buffer size for a handle printed in the state JSON
+src/world/camera.cc  32          px per FGP_CMD_SCROLL_MAP x step (the engine's mapScroll step; host geometry)
+src/world/camera.cc  24          px per FGP_CMD_SCROLL_MAP y step (the engine's mapScroll step; host geometry)
+src/world/camera.cc  100000      cap on one tick's gap in microseconds (a stalled frame is not a pan; safety clamp)
+src/world/camera.cc  1000.0      microseconds per millisecond (unit conversion)
+src/world/camera.cc  1e6         microseconds per second (unit conversion of camera.pan_speed)
+src/world/camera.cc  640.0       reference width camera.dead_box_w is given at (UX §1.3, scaled to the screen)
+src/world/camera.cc  480.0       reference height camera.dead_box_h is given at (UX §1.3, scaled to the screen)
+src/world/camera.cc  0x4B3000    first overlay image id of the Survey label cache (an id range, not a value)
+src/world/camera.cc  96          Survey label cache capacity (distinct names; not a timing)
+src/world/camera.cc  0xE8E8E8FFu Survey label text colour (presentation; the §3.16 label styling replaces it)
+src/world/camera.cc  0x000000A0u Survey label backing colour (presentation)
+src/world/camera.cc  18          edge arrow tip distance from the view edge, px (presentation geometry)
+src/world/camera.cc  16          edge arrow length, px (presentation geometry)
+src/world/camera.cc  8           edge arrow half width, px (presentation geometry)
+src/world/camera.cc  2           halving (view centre, half dead box) and label padding; -2 = "no blocked scroll" sentinel
+src/world/camera.cc  2.0         halving a rect for its centre (geometry)
+src/world/camera.cc  3           label gap above the sprite, px; arrow stroke width (presentation)
+src/world/camera.cc  4           label padding, px; point count of the closed arrow triangle
+src/world/camera.cc  5           arrow rim stroke width, px (presentation)
+src/widgets/wheel.cc  1000.0      microseconds per millisecond (unit conversion)
+src/widgets/wheel.cc  1000        millidegrees per degree (FGP_DRAW_ARC unit)
+src/widgets/wheel.cc  360000      a full circle in millidegrees (the ring)
+src/widgets/wheel.cc  3.14159265358979323846  pi (degrees <-> radians)
+src/widgets/wheel.cc  180.0       degrees per half turn (radians conversion, angular distance)
+src/widgets/wheel.cc  360.0       degrees per turn; the eight wedges split it evenly (geometry, not a feel value)
+src/widgets/wheel.cc  0.5         rounding to the nearest wedge (geometry)
+src/widgets/wheel.cc  2           halving widths for centring, both sides of a padding (geometry)
+src/widgets/wheel.cc  16          query_object_actions buffer size (the host reports at most 8)
+src/widgets/wheel.cc  0x574800    first overlay image id of this module (an id range, not a value)
+src/widgets/wheel.cc  0x303030C0u  colour of the fallback box of a wedge without a host icon (presentation, like the other wheel colours)
+src/widgets/wheel.cc  20          px size of the fallback icon box when no wedge has a host icon (presentation)
+src/widgets/wheel.cc  8           layout search cap: the radius never grows past 8x its base (a bound, not a value)
+src/widgets/wheel.cc  32          icon cache capacity (distinct icon ids; not a timing)
+src/widgets/wheel.cc  64          image id offset of the wedge labels (id range)
+src/widgets/wheel.cc  80          image id offset of the centre name (id range)
+src/widgets/wheel.cc  81          image id offset of the centre note (id range)
+src/widgets/wheel.cc  100         the interface bar's height in logical px (layout)
+src/widgets/wheel.cc  3           padding round an icon and its word, px; ring stroke (presentation)
+src/widgets/wheel.cc  4           margin between the wheel and the screen edge, px (layout)
+src/widgets/wheel.cc  24          buffer size for a handle printed in the state JSON
+src/widgets/wheel.cc  0x000000B0u wedge backing colour (presentation)
+src/widgets/wheel.cc  0x000000A0u darkening over a dimmed wedge's icon (presentation)
+src/widgets/wheel.cc  0x00000080u ring colour (presentation)
+src/widgets/wheel.cc  0xE8E8E8FFu wedge label colour (presentation)
+src/widgets/wheel.cc  0x808080FFu dimmed wedge label colour (presentation)
+src/widgets/wheel.cc  0xFF4040FFu badge outline colour (presentation; G02 badges replace it)
+src/world/dest.cc  1000000  microseconds per second (unit conversion of the rate tunables)
+src/world/dest.cc  9    number of clear reasons (enum Clear)
+src/world/dest.cc  2    sentinel "no key yet" for the fence cache key (-2 is never a tile or AP value)
+src/world/dest.cc  256  event text buffer size
+src/world/dest.cc  48   event text buffer size
+src/world/dest.cc  96   event text buffer size
+src/world/dest.cc  64   event text buffer size
+src/world/hexgrid.cc  3.14159265358979323846  pi (unit conversion)
+src/world/worldmap.cc  180.0    degrees per half turn (unit conversion)
+src/world/worldmap.cc  1000     microseconds per millisecond (unit conversion)
+src/world/worldmap.cc  360000   a full circle in millidegrees (ring drawing; unit conversion)
+src/world/worldmap.cc  64       first enum_map_points buffer size; grown when the host reports more (capacity, not feel)
+src/world/worldmap.cc  1000000  measurement window of the stuck and runaway counters (a mechanical check, not feel)
+src/world/worldmap.cc  160      event JSON buffer size (capacity)
+src/world/worldmap.cc  2        halves: "less than half the look-ahead remains" (architecture §3.12) and centring a label or glyph
+src/world/worldmap.h   5        the engine's click-on-the-party radius (worldmap.cc), engine mechanics not feel
+src/world/candidates.cc  3   target group of the "Ground" pseudo-candidate: after hostiles (0), other critters (1) and objects (2) (X01)
+src/world/combat.cc  24   buffer size of a handle's hex text
+src/world/combat.cc  128  buffer size of an event line
+src/world/combat.cc  96   buffer size of a bump event line
+src/world/combat.cc  2    halving a width for centring; the two rim pixels of the panel box (geometry)
+src/world/combat.cc  16   half the 32x16 hex box (lattice geometry, arch §3.10): the Ground pseudo-candidate's sprite rect
+src/world/combat.cc  8    half the 32x16 hex box (lattice geometry, arch §3.10)
+src/world/combat.cc  32   width of the 32x16 hex box (lattice geometry, arch §3.10)
+src/world/combat.cc  100  a hit chance is a percentage (0..100); other values are unknown

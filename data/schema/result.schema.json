@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/0x537711/fallout-gamepad/data/schema/result.schema.json",
+  "title": "fallout-gamepad harness result (<FGP_DUMP_DIR>/result.json)",
+  "description": "Written by the harness runner when a .fgps script ends (architecture §6.3-6.4). exit_code is also the game's process exit code when the adapter honours request_exit: 0 pass, 1 expectation failures, 2 script error, 3 timeout or watchdog. 'aborted' means the context was destroyed mid-script; no exit was requested then.",
+  "type": "object",
+  "required": ["format", "version", "script", "profile", "status", "exit_code", "line", "error", "failures", "warnings", "timings", "files"],
+  "properties": {
+    "format": { "const": "fgp-result" },
+    "version": { "const": 1 },
+    "script": { "type": "string", "description": "fgp_init.script_path as given" },
+    "profile": { "type": "string" },
+    "status": { "enum": ["pass", "fail", "error", "timeout", "aborted"] },
+    "exit_code": { "enum": [0, 1, 2, 3] },
+    "line": { "type": "integer", "minimum": 0, "description": "Script line the run ended on; 0 when it ran off the end or never started" },
+    "error": {
+      "description": "Why the script stopped early (exit 2 or 3); null otherwise",
+      "oneOf": [
+        { "type": "null" },
+        { "$ref": "#/$defs/note" }
+      ]
+    },
+    "failures": { "type": "array", "items": { "$ref": "#/$defs/note" }, "description": "Failed expectations (exit 1 when non-empty and nothing worse happened)" },
+    "warnings": { "type": "array", "items": { "$ref": "#/$defs/note" } },
+    "timings": {
+      "type": "object",
+      "required": ["start_us", "end_us", "duration_ms", "polls", "commands"],
+      "properties": {
+        "start_us": { "type": "number", "minimum": 0, "description": "fgp_tick clock at the first tick" },
+        "end_us": { "type": "number", "minimum": 0 },
+        "duration_ms": { "type": "number", "minimum": 0 },
+        "polls": { "type": "integer", "minimum": 0 },
+        "commands": {
+          "type": "array",
+          "description": "Completed commands in execution order",
+          "items": {
+            "type": "object",
+            "required": ["line", "command", "start_ms", "duration_ms", "polls"],
+            "properties": {
+              "line": { "type": "integer", "minimum": 1 },
+              "command": { "type": "string" },
+              "start_ms": { "type": "number", "minimum": 0, "description": "Relative to timings.start_us" },
+              "duration_ms": { "type": "number", "minimum": 0 },
+              "polls": { "type": "integer", "minimum": 0 }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "walks": {
+      "type": "array",
+      "description": "One summary per completed walk_graph (src/harness/walker.h); the full report is the named file (walk-report.schema.json). A walk's failures and warnings are also in failures/warnings, on the walk_graph line.",
+      "items": {
+        "type": "object",
+        "required": ["line", "screen", "report", "ok", "nodes", "visited", "absent", "edges", "edges_ok", "edges_failed", "edges_skipped", "activations", "activations_ok", "validation_errors", "validation_warnings"],
+        "properties": {
+          "line": { "type": "integer", "minimum": 1 },
+          "screen": { "type": "string", "description": "Empty when no focus-graph screen was on top" },
+          "report": { "type": "string", "minLength": 1 },
+          "ok": { "type": "boolean" },
+          "nodes": { "type": "integer", "minimum": 0, "description": "Focus stops of the screen" },
+          "visited": { "type": "integer", "minimum": 0 },
+          "absent": { "type": "integer", "minimum": 0, "description": "Never resolved on the live screen (not a failure)" },
+          "edges": { "type": "integer", "minimum": 0 },
+          "edges_ok": { "type": "integer", "minimum": 0 },
+          "edges_failed": { "type": "integer", "minimum": 0 },
+          "edges_skipped": { "type": "integer", "minimum": 0 },
+          "activations": { "type": "integer", "minimum": 0 },
+          "activations_ok": { "type": "integer", "minimum": 0 },
+          "validation_errors": { "type": "integer", "minimum": 0 },
+          "validation_warnings": { "type": "integer", "minimum": 0 }
+        },
+        "additionalProperties": false
+      }
+    },
+    "files": {
+      "type": "array",
+      "description": "Files written or requested (PNG captures) in the dump dir, relative to it",
+      "items": { "type": "string", "minLength": 1 }
+    }
+  },
+  "allOf": [
+    { "if": { "properties": { "status": { "const": "pass" } } }, "then": { "properties": { "exit_code": { "const": 0 }, "error": { "type": "null" }, "failures": { "maxItems": 0 } } } },
+    { "if": { "properties": { "status": { "const": "fail" } } }, "then": { "properties": { "exit_code": { "const": 1 }, "error": { "type": "null" }, "failures": { "minItems": 1 } } } },
+    { "if": { "properties": { "status": { "const": "error" } } }, "then": { "properties": { "exit_code": { "const": 2 }, "error": { "type": "object" } } } },
+    { "if": { "properties": { "status": { "enum": ["timeout", "aborted"] } } }, "then": { "properties": { "exit_code": { "const": 3 }, "error": { "type": "object" } } } }
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "note": {
+      "type": "object",
+      "required": ["line", "command", "message"],
+      "properties": {
+        "line": { "type": "integer", "minimum": 0, "description": "1-based script line; 0 when not tied to a line" },
+        "command": { "type": "string", "description": "The source line without its comment" },
+        "message": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false
+    }
+  }
+}

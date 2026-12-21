@@ -1,0 +1,16 @@
+{
+  "$comment": "Fallout 1 in 2: the larger world-map layout has fifteen list rows (codes 2000-2014).",
+  "extends": "fo2",
+  "nodes": {
+    "towns": {
+      "bind": {
+        "element": {
+          "code_up": {
+            "from": 2000,
+            "to": 2014
+          }
+        }
+      }
+    }
+  }
+}

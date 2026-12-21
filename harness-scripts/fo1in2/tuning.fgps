@@ -1,0 +1,71 @@
+# fgps v1
+# T01: the library-drawn screens live. The in-game way in is Options (in a loaded game), Y, then
+# "Tuning..."; scripts have no saved game to load, so this one opens the pages with open_screen
+# over character selection (the main menu plays its intro movie after 120 s, which the long
+# Tuning walk would run into).
+# Controller settings: walk_graph, activating "Tuning..." and backing out with B. Tuning page:
+# change walk.lookahead_hexes with the D-pad (state JSON shows the value and the session
+# override), change it back, walk_graph over every group, B back to Controller settings, B
+# (Done) closes and saves the Controller page (its rows are back at their defaults, so nothing
+# changes on disk). Then a report on demand; the library writes another at exit.
+# Run with FGP_USER_DIR set (reports land in $FGP_USER_DIR/reports/, the tuning file there too).
+profile fo1in2
+timeout 900s
+wait_until screen=mainmenu 90s
+step
+key n
+wait_until screen=charselect 20s
+step
+open_screen controller
+wait_until context=libscreen focus=v_glyph 15s
+step
+expect libscreens.top=controller
+walk_graph report=controller-walk.json frames=on activate=safe safe=b_settings_open
+# the walk steps each value both ways; X puts every row back to its default so that Done (which
+# saves this page) writes nothing new
+focus v_glyph
+step
+press x
+focus v_hold
+step
+press x
+focus v_rumble
+step
+press x
+focus c_layout
+step
+press x
+focus c_swap
+step
+press x
+step
+expect libscreens.item=c_swap libscreens.value=off tunables.values.overlay.glyph_set=auto
+open_screen tuning
+wait_until focus=v_walk_lookahead_hexes 15s
+step
+expect libscreens.top=tuning tunables.values.walk.lookahead_hexes=4
+dump tuning-before
+press dpad_right
+step
+expect tunables.values.walk.lookahead_hexes>4 tunables.overridden.walk.lookahead_hexes=session
+expect libscreens.key=walk.lookahead_hexes
+dump tuning-changed
+press dpad_left
+step
+expect tunables.values.walk.lookahead_hexes=4
+walk_graph report=tuning-walk.json frames=off
+# the walk leaves values at their limits (bools on, enums at the last entry): drop them all
+focus b_presets_clear
+step
+press a
+step
+expect tunables.values.overlay.glyph_set=auto libscreens.status="Session changes dropped"
+press b
+wait_until libscreens.top=controller 15s
+step
+press b
+wait_until libscreens.depth=0 15s
+step
+expect screen=charselect
+report t01
+exit

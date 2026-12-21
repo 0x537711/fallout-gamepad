@@ -1,0 +1,210 @@
+{
+  "$comment": "Dialogue, UX \u00a74.7. Matched on the DIALOG game-mode condition and the control window the engine tags 'dialog' (S-dialog engine hook; it holds the Review, Barter/Trade and, for a party member, Combat Control buttons, which have no event codes, so they are regions of it, 1280x720 logical, rects relative to that window at 320,360; the engine tags the same window 'partycontrol' / 'partycustom' while it holds a party member's Combat Control or Custom panel, so this graph does not match those). The reply buttons (code_enter 1200+) and the speech scroll arrows live in two other windows: window 'any'. Replies wrap; Review is left of them, Barter right, Combat Control (game_dialog.cc _gdialog_window_create, only while the speaker is a party member) under Barter: a region with require_element, so it is absent while the engine has made no button there. Reply options that do not fit the window get no button in the engine, so the list has no scroll. The speech text's two scroll arrows are the two halves of the reply window (_gdProcessInit, keys arrow_up/arrow_down); the engine pages the speech one page per arrow key (_gdProcess, only while _gdReplyTooBig), so text_scroll sends those keys for RS and LT/RT from every node, with no pointer move. They stay in ignore: a list with scroll controls cannot wrap. No RS badge: the arrows are the speech text itself (a badge between them would cover the text, UX \u00a76.1) and the speech is never the focused control (G02c). X is Barter (the engine's own 'b' hotkey, which needs no pointer move) and Y is Review (a click on its button: no hotkey exists) from every node. B moves focus to the last reply and never selects.",
+  "screen": "dialog",
+  "context": "dialog",
+  "match": {
+    "window_tag": "dialog",
+    "conditions": [
+      "dialog",
+      "!dialog_review",
+      "!barter"
+    ]
+  },
+  "entry": {
+    "fixed": "replies[0]"
+  },
+  "fallback_chain": [
+    "review"
+  ],
+  "guards": [
+    {
+      "kind": "reply_set",
+      "list": "replies",
+      "tunable": "guard.dialogue_ms"
+    }
+  ],
+  "nodes": {
+    "replies": {
+      "type": "list",
+      "item_type": "button",
+      "label": "Replies",
+      "bind": {
+        "element": {
+          "window": "any",
+          "code_enter": {
+            "from": 1200,
+            "to": 1299
+          }
+        }
+      },
+      "empty_fallback": "review",
+      "edges": {
+        "up": "wrap",
+        "down": "wrap",
+        "left": "review",
+        "right": "barter"
+      },
+      "secondary": {
+        "do": "key:b",
+        "label": "hint.barter"
+      },
+      "tertiary": {
+        "do": "click:review",
+        "label": "hint.review"
+      },
+      "glyph": {
+        "anchor": "left_outer",
+        "focus": "nav.activate"
+      }
+    },
+    "review": {
+      "type": "button",
+      "label": "Review",
+      "bind": {
+        "region": {
+          "rect": [
+            13,
+            154,
+            51,
+            29
+          ]
+        }
+      },
+      "focus_rect": {
+        "pad": [
+          4,
+          24,
+          4,
+          4
+        ]
+      },
+      "edges": {
+        "up": "edge",
+        "down": "edge",
+        "left": "edge",
+        "right": "replies@memory"
+      },
+      "secondary": {
+        "do": "key:b",
+        "label": "hint.barter"
+      },
+      "tertiary": {
+        "do": "click:review",
+        "label": "hint.review"
+      },
+      "glyph": {
+        "anchor": "on_button",
+        "always": "nav.tertiary"
+      }
+    },
+    "barter": {
+      "type": "button",
+      "label": "Barter",
+      "bind": {
+        "region": {
+          "rect": [
+            593,
+            41,
+            14,
+            14
+          ]
+        }
+      },
+      "focus_rect": {
+        "pad": [
+          26,
+          26,
+          20,
+          6
+        ]
+      },
+      "edges": {
+        "up": "edge",
+        "down": "combat_control",
+        "left": "replies@memory",
+        "right": "edge"
+      },
+      "activate": "click",
+      "secondary": {
+        "do": "key:b",
+        "label": "hint.barter"
+      },
+      "tertiary": {
+        "do": "click:review",
+        "label": "hint.review"
+      },
+      "glyph": {
+        "anchor": "on_button",
+        "always": "nav.secondary"
+      }
+    },
+    "combat_control": {
+      "type": "button",
+      "label": "Combat Control",
+      "bind": {
+        "region": {
+          "rect": [
+            593,
+            116,
+            14,
+            14
+          ],
+          "require_element": true
+        }
+      },
+      "focus_rect": {
+        "pad": [
+          26,
+          46,
+          20,
+          6
+        ]
+      },
+      "edges": {
+        "up": "barter",
+        "down": "edge",
+        "left": "replies@memory",
+        "right": "edge"
+      },
+      "fallback": "barter",
+      "activate": "click",
+      "secondary": {
+        "do": "key:b",
+        "label": "hint.barter"
+      },
+      "tertiary": {
+        "do": "click:review",
+        "label": "hint.review"
+      },
+      "asym": [
+        "left"
+      ],
+      "glyph": {
+        "anchor": "on_button",
+        "focus": "nav.activate"
+      }
+    }
+  },
+  "back": "focus:replies[-1]",
+  "ignore": [
+    {
+      "element": {
+        "window": "any",
+        "code_down": 328
+      },
+      "reason": "speaker-text scroll arrow (key arrow_up); not a focus stop: the screen's text_scroll pages the speech with the same key on RS and LT/RT. A list with scroll controls may not wrap, and the replies wrap (UX \u00a73.4)"
+    },
+    {
+      "element": {
+        "window": "any",
+        "code_down": 336
+      },
+      "reason": "speaker-text scroll arrow (key arrow_down); not a focus stop: the screen's text_scroll pages the speech with the same key on RS and LT/RT. A list with scroll controls may not wrap, and the replies wrap (UX \u00a73.4)"
+    }
+  ],
+  "text_scroll": {
+    "label": "Speech",
+    "up": "key:arrow_up",
+    "down": "key:arrow_down"
+  }
+}

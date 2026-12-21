@@ -1,0 +1,55 @@
+# fgps v1
+# S-skilldex: Skilldex graph (UX 4.12). Opens it from the world with the host action, walks it with
+# activate=none (a skill's A picks it and closes the screen), then closes it with A on Cancel.
+#   tools/fo-dev-run -g fallout1in2 -L fo1in2/vault13 -l 1 -x harness-scripts/fo1in2/skilldex.fgps -o /tmp/fgp/skilldex-fo1in2   (saves.md)
+profile fo1in2
+timeout 290s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+host skilldex
+wait_until conditions=skilldex 15s
+wait 800ms
+step
+expect context=skilldex focus=sneak
+press dpad_up
+step
+expect focus=cancel                        # up from the first skill wraps to Cancel
+press dpad_down
+step
+expect focus=sneak
+walk_graph report=skilldex-walk.json frames=on activate=none
+focus sneak
+step
+press dpad_up
+step
+expect focus=cancel
+press a
+wait_until conditions=!skilldex 10s
+step
+expect context=world.walk
+host skilldex
+wait_until conditions=skilldex 15s
+wait 800ms
+step
+expect focus=cancel                        # entry memory: the node focused when the screen was left
+press b
+wait_until conditions=!skilldex 10s
+exit

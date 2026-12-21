@@ -1,0 +1,83 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+/*
+ * Camera (architecture §3.9, UX §4.3 "Camera rules"). The engine does not follow the player, so
+ * every camera move is ours: FGP_CMD_SCROLL_MAP (tile steps, 32 px in x and 24 px in y, the
+ * engine's own scroll step and limits) and FGP_CMD_CENTER_ON, performed in this module's
+ * safe_point hook (WORLD and COMBAT_TURN phases).
+ *
+ * States (state JSON modules.camera.state):
+ *   follow   Keep the subject inside camera.dead_box_w x camera.dead_box_h (given at 640x480,
+ *            scaled per axis to the logical screen), scrolling just enough when it leaves.
+ *            The subject is the player, or in combat the destination hex when one is set
+ *            (set_subject_tile, M02). camera.follow = false turns following off.
+ *   look     The world.look overlay is up (LT held; or toggled, hold.camera_mode = toggle).
+ *            Following is suspended; the stick with role `pan` scrolls at camera.pan_speed
+ *            screen heights per second at full deflection (camera.invert_x / _y), accumulated
+ *            from sub-step velocity. Survey (camera.look_survey): every candidate (Interactable;
+ *            in combat Targets) gets FGP_HL_FAINT and a small name label; a thing whose outline
+ *            is FGP_HL_FOCUS keeps it and gets no Survey label (the focus has its own).
+ *   parked   After look ends the camera stays. With camera.return_mode = next_step, the
+ *            subject's next move (a new player tile, or FGP_PF_MOVING) starts the return; if the
+ *            player is already walking when look ends, the return starts at once.
+ *   return   Eases the subject back to the view centre as tile-step scrolls spread over
+ *            camera.recenter_ms (0 = one cut), then follow. Done when the subject is within half a
+ *            step of the centre; a refused scroll (map limit), or a second ease time passing,
+ *            ends it early.
+ * Tap LT (camera.center), a double tap in toggle mode, and (camera.recenter_on_turn) combat
+ * start or the start of the player's turn centre on the player at once (FGP_CMD_CENTER_ON -1)
+ * and go to follow. A pan step marks the LT hold as used, so its release is not a tap.
+ *
+ * Always, on the map: when the subject's point is outside the view, an arrow at the view edge
+ * points to it. The view is derived from the camera's centre tile (query_tile): its width is the
+ * logical screen and its height twice the centre's y (the engine centres the view tile in the
+ * iso window, which ends at the interface bar).
+ *
+ * Off the hex map (player_tile < 0, a screen tag, or a non-world context) nothing scrolls and
+ * nothing is drawn; a map change goes back to follow.
+ */
+#ifndef FGP_WORLD_CAMERA_H
+#define FGP_WORLD_CAMERA_H
+
+#include "core/ctx_internal.h"
+
+#include <cstdint>
+
+namespace fgp {
+namespace camera {
+
+enum class Mode { Follow, Look, Parked, Return };
+
+const char *mode_name(Mode m);
+
+/** Current state (Follow when the module is absent). */
+Mode mode(Ctx &ctx);
+
+/** Combat subject: the destination hex (M02) while one is shown, -1 = the player. */
+void set_subject_tile(Ctx &ctx, int32_t tile);
+
+/* ---- pure helpers (unit-tested) ---- */
+
+/** Whole steps nearest to an offset, ties towards zero (|offset| <= step/2 gives 0). */
+int nearest_steps(int offset_px, int step_px);
+
+/** Tile steps that bring an offset back inside +-half (0 when already inside). */
+int follow_steps(int offset_px, int half_px, int step_px);
+
+/** Steps to issue this tick of `remaining` when `left_us` of the ease are left and the tick took
+ *  `dt_us`: all of it when the time is up, else the proportional share, with the fraction carried
+ *  to the next tick in *carry (may be nullptr). */
+int ease_steps(int remaining, uint64_t left_us, uint64_t dt_us, double *carry);
+
+/** Point on the border of `view` inset by `inset` where the ray from the view centre towards
+ *  (px, py) leaves it. */
+void edge_point(const fgp_rect &view, int inset, int px, int py, int *ex, int *ey);
+
+} // namespace camera
+} // namespace fgp
+
+extern const fgp::Module fgp_module_camera;
+
+#endif

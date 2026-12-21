@@ -1,0 +1,66 @@
+# fgps v1
+# S-chareditor: the character screen in play (level-up and skill points) and the perk picker
+# (UX §4.2.3), then takes the perk with A, A. Fixture save fo2/chareditor-levelup
+# (harness-scripts/saves.md): level 3 with 20 unspent skill points and one perk owed, so C opens the perk picker first, then the character screen.
+#   fo-dev-run -g <game> -L fo2/chareditor-levelup -l 1 -x <this> -o <dir>
+profile fo2
+timeout 500s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+key c
+wait_until screen=perk 20s
+step 5
+expect screen=perk focus=perks
+walk_graph report=perk-walk.json frames=on activate=none
+focus cancel
+step 2
+press a
+wait_until screen=editorplay 20s
+step 5
+expect screen=editorplay focus=skills
+walk_graph report=chareditorplay-walk.json frames=on activate=none
+# Take the perk: B leaves the editor (nothing changed, the perk is still owed), C opens the picker
+# again; A on a row moves focus to Done (focus:done), a second A takes the perk (host perk_owed).
+press b
+wait_until context=world.walk 20s
+step 5
+expect engine.perk_owed=1
+key c
+wait_until screen=perk 20s
+step 5
+expect screen=perk focus=perks
+press dpad_down
+step 3
+press a
+step 3
+expect screen=perk focus=done engine.perk_owed=1
+dump perk-take-focus
+press a
+wait_until screen=editorplay 20s
+step 5
+expect engine.perk_owed=0
+focus done
+step 2
+press a
+wait_until context=world.walk 20s
+step 5
+expect engine.perk_owed=0
+exit

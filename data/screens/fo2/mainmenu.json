@@ -1,0 +1,55 @@
+{
+  "$comment": "Main menu, UX §4.1. Bound by code_up (button codes from the E03 enumeration; all share code_down 1111), 1280x720 logical. The 39x39 click rect is only the round button; focus_rect pad (l, t, r, b) widens the highlight to the whole plaque with its label, measured against the D01 snapshot screenshot (plaque x 184..471, y 330..381 for the exit row).",
+  "screen": "mainmenu",
+  "context": "mainmenu",
+  "root": true,
+  "match": { "screen_tag": "mainmenu", "window_tag": "mainmenu" },
+  "entry": { "rule": "saves.exist", "then": "load", "else": "new" },
+  "fallback_chain": ["new", "exit"],
+  "nodes": {
+    "intro": {
+      "type": "button", "label": "Intro",
+      "bind": { "element": { "code_up": 105 } },
+      "focus_rect": { "pad": [21, 6, 227, 6] },
+      "edges": { "up": "exit", "down": "new", "left": "edge", "right": "edge" },
+      "glyph": { "anchor": "on_button", "focus": "nav.activate" }
+    },
+    "new": {
+      "type": "button", "label": "New Game",
+      "bind": { "element": { "code_up": 110 } },
+      "focus_rect": { "pad": [21, 6, 227, 6] },
+      "edges": { "up": "intro", "down": "load", "left": "edge", "right": "edge" },
+      "glyph": { "anchor": "on_button", "focus": "nav.activate" }
+    },
+    "load": {
+      "type": "button", "label": "Load Game",
+      "bind": { "element": { "code_up": 108 } },
+      "focus_rect": { "pad": [21, 6, 227, 6] },
+      "edges": { "up": "new", "down": "options", "left": "edge", "right": "edge" },
+      "glyph": { "anchor": "on_button", "focus": "nav.activate" }
+    },
+    "options": {
+      "type": "button", "label": "Options",
+      "bind": { "element": { "code_up": 111 } },
+      "focus_rect": { "pad": [21, 6, 227, 6] },
+      "edges": { "up": "load", "down": "credits", "left": "edge", "right": "edge" },
+      "glyph": { "anchor": "on_button", "focus": "nav.activate" }
+    },
+    "credits": {
+      "type": "button", "label": "Credits",
+      "bind": { "element": { "code_up": 99 } },
+      "focus_rect": { "pad": [21, 6, 227, 6] },
+      "edges": { "up": "options", "down": "exit", "left": "edge", "right": "edge" },
+      "glyph": { "anchor": "on_button", "focus": "nav.activate" }
+    },
+    "exit": {
+      "type": "button", "label": "Exit",
+      "bind": { "element": { "code_up": 101 } },
+      "focus_rect": { "pad": [21, 6, 227, 6] },
+      "edges": { "up": "credits", "down": "intro", "left": "edge", "right": "edge" },
+      "glyph": { "anchor": "on_button", "focus": "nav.activate" }
+    }
+  },
+  "back": "edge",
+  "ignore": []
+}

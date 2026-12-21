@@ -1,0 +1,27 @@
+# fgps v1
+# D01: drive the main menu with scripted pad input, unfocused. Entry node, six Downs wrap back
+# to it. M01: A on Options opens Preferences, B closes it and focus is back on Options (focus
+# memory, UX §3.6; nothing is changed or started). Then walk_graph over every node and declared
+# edge (activate=none: nothing is selected).
+# Entry is New Game because the dev game dirs hold no saves (do not pass -L).
+# walk_graph (L13) writes mainmenu-walk.json and one PNG per node; its summary is in result.json.
+profile fo1in2
+timeout 120s
+wait_until screen=mainmenu 90s
+step
+expect screen=mainmenu focus=new
+press dpad_down 6
+step
+expect focus=new
+press dpad_down 2
+step
+expect focus=options
+press a
+wait_until conditions=preferences 15s
+step
+press b
+wait_until conditions=!preferences screen=mainmenu 15s
+step
+expect screen=mainmenu focus=options
+walk_graph report=mainmenu-walk.json frames=on activate=none
+exit

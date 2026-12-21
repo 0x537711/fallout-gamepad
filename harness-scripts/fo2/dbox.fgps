@@ -1,0 +1,53 @@
+# fgps v1
+# S-saveload: Confirm boxes: the quit confirm from the Options menu (entry No, B is No; never confirmed).
+# Run (slot 1 holds the fixture save, harness-scripts/saves.md):
+#   tools/fo-dev-run -g fallout2 -L fo2/arroyo-temple -l 1 -x harness-scripts/fo2/dbox.fgps -o /tmp/fgp/dbox-fo2
+profile fo2
+timeout 290s
+wait_until screen=mainmenu 90s
+step
+expect focus=load                          # a save exists
+press a
+wait_until conditions=load_game 20s
+wait 800ms
+step
+expect context=saveload
+focus slot1                                # the entry is the engine's remembered slot
+step
+wait 1200ms                                # past the engine's double-click window
+press a                                    # A on slot 1 = Done: loads the fixture save
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 1500ms
+host options
+wait_until conditions=options 15s
+wait 800ms
+step
+focus exit
+step
+press a
+wait_until screen=dialogbox 15s
+wait 500ms
+step
+expect context=dbox focus=second          # entry is the safe button, No
+walk_graph report=dbox-walk.json frames=on activate=none screen=dbox
+focus first
+step
+press dpad_right
+step
+expect focus=second
+press b                                    # B is No
+wait 800ms
+step
+expect context=options focus=exit
+press a
+wait_until screen=dialogbox 15s
+wait 500ms
+step
+expect focus=second
+press a                                    # A on the entry (No)
+wait 800ms
+step
+expect context=options focus=exit
+press b
+wait_until context=world.walk 15s
+exit

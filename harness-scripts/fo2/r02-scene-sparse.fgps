@@ -1,0 +1,32 @@
+# fgps v1
+# R02: drill scene "Sparse" (UX §8.4) on the fixture save fo2/scene-sparse: V15SENT.MAP (Vault 15 entrance, new game)
+# (harness-scripts/saves.md). A few things in the open: automatic focus, one or two steps.
+#   fo-dev-run -g fallout2 -L fo2/scene-sparse -l 1 -t 400 -x <this> -o <dir>
+# Writes the scene dump sparse.scene.json (committed as scenes/fo2/sparse.json, the offline
+# choose-audit's input) and runs the live audit (architecture §6.7): choose-audit-sparse.json.
+profile fo2
+timeout 400s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+# slot 1, whatever slot data/savegame/slotdat.ini remembers: page 1, first slot
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+snapshot scene sparse
+choose_audit report=choose-audit-sparse
+exit

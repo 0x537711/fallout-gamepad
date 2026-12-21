@@ -1,0 +1,23 @@
+{
+  "$comment": "Fallout 1in2: the larger world-map layout has fifteen location list rows (2000-2014); everything else is the Fallout 2 town map.",
+  "extends": "fo2",
+  "ignore": [
+    { "element": { "code_up": 2000 }, "reason": "location list row: on the town map a click travels; UX §4.17 gives the pad the entrances and the map button only" },
+    { "element": { "code_up": 2001 }, "reason": "location list row (see 2000)" },
+    { "element": { "code_up": 2002 }, "reason": "location list row (see 2000)" },
+    { "element": { "code_up": 2003 }, "reason": "location list row (see 2000)" },
+    { "element": { "code_up": 2004 }, "reason": "location list row (see 2000)" },
+    { "element": { "code_up": 2005 }, "reason": "location list row (see 2000)" },
+    { "element": { "code_up": 2006 }, "reason": "location list row (see 2000)" },
+    { "element": { "code_up": 2007 }, "reason": "location list row (see 2000)" },
+    { "element": { "code_up": 2008 }, "reason": "location list row (see 2000)" },
+    { "element": { "code_up": 2009 }, "reason": "location list row (see 2000)" },
+    { "element": { "code_up": 2010 }, "reason": "location list row (see 2000)" },
+    { "element": { "code_up": 2011 }, "reason": "location list row (see 2000)" },
+    { "element": { "code_up": 2012 }, "reason": "location list row (see 2000)" },
+    { "element": { "code_up": 2013 }, "reason": "location list row (see 2000)" },
+    { "element": { "code_up": 2014 }, "reason": "location list row (see 2000)" },
+    { "element": { "code_up": 397 }, "reason": "location list scroll up (Ctrl+Up), list not on the town map's pad ring" },
+    { "element": { "code_up": 401 }, "reason": "location list scroll down (Ctrl+Down), list not on the town map's pad ring" }
+  ]
+}

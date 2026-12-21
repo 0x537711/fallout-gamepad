@@ -1,0 +1,13 @@
+# fgps v1
+# E02 smoke test: the adapter hosts the library, the harness sees the main menu, writes
+# state JSON, host JSON and a composited PNG, and an injected key with no main-menu binding
+# leaves the menu alone. (Esc is not used: on the main menu it means Exit.)
+profile fo2
+timeout 120s
+wait_until screen=mainmenu 90s
+step
+dump smoke
+key z
+step
+expect screen=mainmenu
+exit

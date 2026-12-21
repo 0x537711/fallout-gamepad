@@ -1,0 +1,1 @@
+{ "$comment": "Character screen in play, Fallout 1 in 2: same window, buttons and codes as Fallout 2 (checked against the fo1in2 snapshot).", "extends": "fo2" }

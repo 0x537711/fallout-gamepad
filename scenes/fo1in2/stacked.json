@@ -1,0 +1,185 @@
+{
+	"format":	"fgp-scene",
+	"version":	1,
+	"profile":	"fo1in2",
+	"tick":	215,
+	"on_map":	true,
+	"map_generation":	3,
+	"screen":	{
+		"w":	1280,
+		"h":	720
+	},
+	"player":	{
+		"tile":	27294,
+		"x":	784,
+		"y":	322,
+		"flags":	8
+	},
+	"camera_center_tile":	26698,
+	"in_combat":	false,
+	"candidates":	[{
+			"handle":	"0x1e",
+			"kind":	"exit_grid",
+			"name":	"Exit Grid",
+			"hot":	{
+				"x":	1200,
+				"y":	322
+			},
+			"rect":	{
+				"x":	1184,
+				"y":	310,
+				"w":	96,
+				"h":	24
+			},
+			"tile":	28681,
+			"hex_distance":	13,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x6",
+			"kind":	"critter",
+			"name":	"Ghoul",
+			"hot":	{
+				"x":	430,
+				"y":	35
+			},
+			"rect":	{
+				"x":	423,
+				"y":	2,
+				"w":	19,
+				"h":	60
+			},
+			"tile":	22894,
+			"hex_distance":	22,
+			"flags":	["on_screen", "can_talk", "neutral", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x3",
+			"kind":	"critter",
+			"name":	"Ghoul",
+			"hot":	{
+				"x":	479,
+				"y":	15
+			},
+			"rect":	{
+				"x":	470,
+				"y":	-34,
+				"w":	20,
+				"h":	61
+			},
+			"tile":	22691,
+			"hex_distance":	25,
+			"flags":	["on_screen", "can_talk", "neutral", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0xe",
+			"kind":	"container",
+			"name":	"Desk",
+			"hot":	{
+				"x":	112,
+				"y":	405
+			},
+			"rect":	{
+				"x":	79,
+				"y":	368,
+				"w":	68,
+				"h":	63
+			},
+			"tile":	26319,
+			"hex_distance":	25,
+			"flags":	["has_loot", "on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x2",
+			"kind":	"critter",
+			"name":	"Ghoul",
+			"hot":	{
+				"x":	367,
+				"y":	8
+			},
+			"rect":	{
+				"x":	358,
+				"y":	-46,
+				"w":	20,
+				"h":	61
+			},
+			"tile":	22094,
+			"hex_distance":	26,
+			"flags":	["on_screen", "can_talk", "neutral", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x4",
+			"kind":	"scenery",
+			"name":	"Sewer Hole",
+			"hot":	{
+				"x":	280,
+				"y":	77
+			},
+			"rect":	{
+				"x":	256,
+				"y":	51,
+				"w":	65,
+				"h":	32
+			},
+			"tile":	22699,
+			"hex_distance":	26,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x5",
+			"kind":	"door",
+			"name":	"Cover",
+			"hot":	{
+				"x":	288,
+				"y":	72
+			},
+			"rect":	{
+				"x":	267,
+				"y":	54,
+				"w":	43,
+				"h":	32
+			},
+			"tile":	22699,
+			"hex_distance":	26,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x1",
+			"kind":	"critter",
+			"name":	"Ghoul",
+			"hot":	{
+				"x":	420,
+				"y":	0
+			},
+			"rect":	{
+				"x":	407,
+				"y":	-58,
+				"w":	19,
+				"h":	60
+			},
+			"tile":	22092,
+			"hex_distance":	27,
+			"flags":	["on_screen", "can_talk", "neutral", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x7",
+			"kind":	"critter",
+			"name":	"Ghoul",
+			"hot":	{
+				"x":	4,
+				"y":	242
+			},
+			"rect":	{
+				"x":	-10,
+				"y":	206,
+				"w":	20,
+				"h":	61
+			},
+			"tile":	24116,
+			"hex_distance":	27,
+			"flags":	["on_screen", "can_talk", "neutral", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}],
+	"interactable_order":	["0x1e", "0x6", "0x3", "0xe", "0x2", "0x4", "0x5", "0x1", "0x7"],
+	"targets_order":	["0x6", "0x3", "0x2", "0x1", "0x7", "0x1e", "0xe", "0x4", "0x5"]
+}

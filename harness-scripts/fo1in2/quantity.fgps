@@ -1,0 +1,52 @@
+# fgps v1
+# S-inventory: the quantity prompt (move N items) and the explosive timer (UX §4.13), walked with activate=none.
+# There is no pad route to either prompt in the engine UI yet: both open from the engine's hold-and-drag
+# click menu or a drag between panes, which no node activation can do (V01 adds the verbs). This script
+# opens them with a LOCAL dev hook in the engine (keys q and t in the inventory, active only with
+# FGP_DEV_QTY=1; not in any branch). It used to need the preset click-hover-2 for jumps between the
+# +/- buttons; pointer.click_leave_polls covers that now (not re-run live: needs the dev hook). Run:
+#   FGP_DEV_QTY=1 tools/fo-dev-run -g fallout1in2 -L fo1in2/vault13 -l 1 -x <this> -o <dir>   (save: harness-scripts/saves.md)
+profile fo1in2
+timeout 240s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+key i
+wait_until conditions=inventory 15s
+wait 1s
+key q
+wait_until conditions=counter 10s
+step
+expect focus=value focus.value=1
+snapshot ui quantity
+walk_graph report=quantity-walk.json frames=on activate=none screen=quantity
+key escape
+wait_until conditions=!counter 5s
+key t
+wait_until conditions=counter 10s
+step
+expect focus=value focus.value=60
+snapshot ui timer
+walk_graph report=timer-walk.json frames=on activate=none screen=quantity
+key escape
+wait_until conditions=!counter 5s
+key escape
+wait_until conditions=!inventory 5s
+exit

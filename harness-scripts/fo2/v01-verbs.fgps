@@ -1,0 +1,225 @@
+# fgps v1
+# V01: the inventory verbs through the game's own UI, plus the world host actions without
+# hotkeys (reload without cycling, sneak toggle, rest list). Holding A holds the pointer on the
+# item, which opens the engine's click menu; D-pad down moves the held pointer one icon and the
+# release picks it. X / Y drag a list item onto Item 1 / Item 2 (equip, load the weapon held
+# there, put into the bag held there), X on armour onto the Armor slot (wear); X on a slot drags
+# its item back to the list. Each verb
+# asserts where the item went in the host JSON (engine.inv: hands, armour, list, bags, ground,
+# cursor; harness/script.h `engine.` paths). `focus items` lands on the remembered row, so D-pad up
+# to the top first; rows are checked by identity (pid) before acting.
+#   tools/fo-dev-run -g fallout2 -L fo2/v01-items -l 1 -x <this> -o <dir>   (save: harness-scripts/saves.md)
+# Fixture list, top to bottom: Back Pack 90, 10mm JHP 29 x24, 10mm Pistol 8, Leather Armor 1,
+# Healing Powder 273, Fruit 71, Knife 4 x2; nothing equipped; active hand Item 2 (right).
+# Menus (engine): weapon Look / Unload / Drop / Cancel; usable Look / Use / Drop / Cancel.
+profile fo2
+timeout 280s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+expect engine.inv.item2=none engine.inv.list.8=1 engine.inv.active_hand=1
+key i
+wait_until conditions=inventory 15s
+step
+# the first pad press takes over from the mouse
+press dpad_down
+press dpad_up
+step
+expect engine.inv.cursor=0
+dump v01-start
+
+# -- wear armour: X on the leather armour drags it onto the Armor slot (X on armour targets the
+#    Armor slot, on anything else Item 1)
+focus items
+press dpad_up 8
+step
+press dpad_down 3
+step
+expect focus=items focus.identity=1
+press x
+wait 600ms
+step
+expect engine.inv.armor.pid=1 engine.inv.list.1=none
+dump v01-worn
+
+# -- take it off: X on the Armor slot drags it back to the list (it comes first)
+focus armor
+step
+press x
+wait 600ms
+step
+expect engine.inv.armor=none engine.inv.list.1=1
+# list: Leather, Back Pack, JHP, Pistol, Powder, Fruit, Knife x2
+
+# -- equip left: X drags the pistol onto Item 1
+focus items
+press dpad_up 8
+step
+press dpad_down 3
+step
+expect focus=items focus.identity=8
+press x
+wait 600ms
+step
+expect engine.inv.item1.pid=8 engine.inv.list.8=none
+# list: Leather, Back Pack, JHP, Powder, Fruit, Knife x2
+
+# -- unload: hold A on Item 1, one icon down (Unload), release
+focus item1
+step
+hold_with a wait 1s then press dpad_down then wait 400ms
+wait 600ms
+step
+expect engine.inv.item1.pid=8 engine.inv.item1.ammo=0 engine.inv.list.29>24 engine.inv.cursor=0
+dump v01-unloaded
+
+# -- load ammunition: X drags the 10mm JHP onto the pistol in Item 1
+focus items
+press dpad_up 8
+step
+press dpad_down 2
+step
+expect focus.identity=29
+press x
+wait 600ms
+step
+expect engine.inv.item1.pid=8 engine.inv.item1.ammo>0
+dump v01-loaded
+
+# -- equip right: Y drags a knife onto Item 2
+focus items
+press dpad_up 8
+step
+press dpad_down 5
+step
+expect focus.identity=4
+press y
+wait 600ms
+step
+expect engine.inv.item2.pid=4 engine.inv.list.4=1
+
+# -- Y drags the Back Pack onto Item 2: it takes the hand, the knife goes back to the list
+focus items
+press dpad_up 8
+step
+press dpad_down
+step
+expect focus.identity=90
+press y
+wait 600ms
+step
+expect engine.inv.item2.pid=90 engine.inv.list.90=none engine.inv.list.4=2
+# list: Leather, JHP, Powder, Fruit, Knife x2
+
+# -- put in a bag: Y drags the leather armour onto the Back Pack in Item 2
+focus items
+press dpad_up 8
+step
+expect focus.identity=1
+press y
+wait 600ms
+step
+expect engine.inv.bags.90.1=1 engine.inv.list.1=none
+dump v01-in-bag
+# list: JHP, Powder, Fruit, Knife x2
+
+# -- use: hold A on the fruit, one icon down (Use), release
+focus items
+press dpad_up 8
+step
+press dpad_down 2
+step
+expect focus.identity=71
+hold_with a wait 1s then press dpad_down then wait 400ms
+wait 800ms
+step
+expect screen=inventory engine.inv.list.71=none engine.inv.cursor=0
+# list: JHP, Powder, Knife x2
+
+# -- drop: hold A on the healing powder, two icons down (Drop), release
+focus items
+press dpad_up 8
+step
+press dpad_down
+step
+expect focus.identity=273
+hold_with a wait 1s then press dpad_down 2 then wait 400ms
+wait 800ms
+step
+expect engine.inv.list.273=none engine.inv.ground.273=1 engine.inv.cursor=0
+dump v01-dropped
+
+# -- look: hold A on the JHP and release on the first icon (Look); the menu is held long enough
+#    for a screenshot of its A badge; nothing moves and the hand cursor comes back
+focus items
+press dpad_up 8
+step
+expect focus.identity=29
+hold a 2500ms nowait
+wait 1500ms
+expect engine.inv.cursor!=0
+dump v01-menu-held
+wait 1500ms
+step
+expect screen=inventory engine.inv.list.29>0 engine.inv.item1.pid=8 engine.inv.cursor=0
+
+# -- unequip: X on Item 2 drags the Back Pack onto the list
+focus item2
+step
+press x
+wait 600ms
+step
+expect engine.inv.item2=none engine.inv.list.90=1 engine.inv.bags.90.1=1
+
+# unload the pistol again for the reload check in the world
+focus item1
+step
+hold_with a wait 1s then press dpad_down then wait 400ms
+wait 600ms
+step
+expect engine.inv.item1.ammo=0 engine.inv.cursor=0
+key escape
+wait_until conditions=!inventory context=world.walk 10s
+wait 1s
+
+# -- reload without cycling: make Item 1 active (D-pad up), then X
+press dpad_up
+wait 500ms
+expect engine.inv.active_hand=0
+press x
+wait 1s
+expect engine.inv.item1.ammo>0
+dump v01-reloaded
+
+# -- sneak toggle: hold D-pad down, twice
+hold dpad_down 1s
+wait 500ms
+expect engine.inv.sneaking=true
+hold dpad_down 1s
+wait 500ms
+expect engine.inv.sneaking=false
+
+# -- rest list: the host action opens the Pip-Boy on its alarm clock
+host rest
+wait_until conditions=pipboy 10s
+dump v01-rest
+press b
+wait_until conditions=!pipboy 10s
+exit

@@ -1,0 +1,30 @@
+# fgps v1
+# Q01 live smoke, part 2, on the fixture save fo2/arroyo-village (harness-scripts/saves.md):
+#   fo-dev-run -g fallout2 -L fo2/arroyo-village -l 21 -x <this> -o <dir> -- --dev-load-game=21
+# 1. Hold RB, right stick up = the default wedge (Talk) on the automatic focus, the Arroyo
+#    Villager beside the start: dialogue opens.
+# 2. (after leaving the dialogue) Hold RB, right stick left = Look: the description goes to the
+#    message window (host last_act arg 3).
+# 3. Hold Menu, steer to Quick save (left), release: the toast event and the native picker.
+profile fo2
+timeout 240s
+wait_until host.player_tile>=0 context=world.walk 120s
+wait 2s
+press dpad_up
+wait_until modules.world_focus.name="Arroyo Villager" 10s
+
+# 2 first (Look leaves the game where it was)
+hold_with rb wait 450ms then stick right -1.0 0.0 300ms
+wait_until modules.wheel.picks=1 3s
+expect modules.wheel.last.label=Look modules.wheel.last.dir=left modules.wheel.last.opener=rb modules.wheel.last.stick=right
+wait 1s
+dump q01-look
+
+# 1. Talk
+hold_with rb wait 450ms then stick right 0.0 -1.0 300ms
+wait_until modules.wheel.picks=2 3s
+expect modules.wheel.last.label=Talk modules.wheel.last.dir=up modules.wheel.last.opener=rb
+wait_until conditions=dialog 15s
+wait 2s
+dump q01-dialog
+exit

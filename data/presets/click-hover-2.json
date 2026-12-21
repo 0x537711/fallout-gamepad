@@ -1,0 +1,8 @@
+{
+  "$schema": "../schema/preset.schema.json",
+  "name": "click-hover-2",
+  "description": "Pointer rests two polls on an element before the press (default 1). Kept for diagnosis only: the S-inventory counter walks used it because the engine dropped the first click after the pointer jumped between its +/- buttons; pointer.click_leave_polls now adds that poll whenever a click moves the pointer. A mechanical reliability setting, not a feel value.",
+  "values": {
+    "pointer.click_hover_polls": 2
+  }
+}

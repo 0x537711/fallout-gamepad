@@ -1,0 +1,31 @@
+# fgps v1
+# S-saveload: the one-button message box (UX §4.20). Slot 2 holds an unreadable save, so A on it in
+# the Load screen shows "Error loading save": one button, entry is that button, B closes it.
+#   tools/fo-dev-run -g fallout1in2 -L fo1in2/corrupt-slot -l 2 -x harness-scripts/fo1in2/dbox_message.fgps -o /tmp/fgp/dbox_message-fo1in2
+# The fixture is one slot directory holding a random SAVE.DAT (harness-scripts/saves.md).
+profile fo1in2
+timeout 200s
+wait_until screen=mainmenu 90s
+step
+expect focus=load                          # a (broken) save exists
+press a
+wait_until conditions=load_game 20s
+wait 800ms
+step
+focus slot2
+step
+press a
+wait_until screen=dialogbox 15s
+wait 500ms
+step
+expect context=dbox focus=first            # one button: the entry falls back to it
+walk_graph report=message-walk.json frames=on activate=none screen=dbox
+press b                                    # Esc closes the box
+wait 800ms
+step
+expect context=saveload
+press b                                    # Cancel closes the Load screen
+wait 500ms
+step
+expect screen=mainmenu focus=load
+exit

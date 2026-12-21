@@ -1,0 +1,78 @@
+# fgps v1
+# Q01 live smoke, part 1, on the fixture save fo2/klamath-downtown (harness-scripts/saves.md):
+#   fo-dev-run -g fallout2 -L fo2/klamath-downtown -l 1 -x <this> -o <dir>
+# 1. Stick-walk, then hold A: the action wheel opens, the walk stops though the stick is still
+#    pushed; the stick goes neutral before A is let go, so the release is centred and nothing is
+#    done.
+# 2. Beside the Door at tile 23290 (from 23291): hold A, left stick up = the default wedge (Use),
+#    release: the door opens (dump q01-door-after: host last_act type 14 = FGP_CMD_RADIAL_PICK,
+#    arg 100 = the default action, open true).
+# 3. Hold A with the stick centred: the wheel opens and closes, nothing is done.
+# 4. Hold Menu, left stick up = Inventory, release: the inventory opens.
+profile fo2
+timeout 240s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+press dpad_up
+
+# 1. walking, then hold A
+stick left 0.0 1.0 2000ms nowait
+wait_until host.player_moving=true 2s
+hold a 2300ms nowait
+wait_until modules.wheel.open=true 2s
+expect modules.wheel.kind=object modules.wheel.opener=a
+wait_until host.player_moving=false 2s
+wait 300ms
+expect modules.wheel.open=true host.player_moving=false
+dump q01-walk-stopped
+wait_until modules.wheel.open=false 3s
+wait 500ms
+expect modules.wheel.cancels=1 modules.wheel.picks=0 modules.wheel.last.result=centred
+expect host.player_moving=false
+
+# 2. the door
+move_to 23291 run
+wait_until host.player_moving=true 3s
+wait_until host.player_moving=false 40s
+wait 1s
+expect host.player_tile=23291
+press b
+wait_until modules.world_focus.name=Door 5s
+hold_with a wait 450ms then stick left 0.0 -1.0 300ms
+wait_until modules.wheel.picks=1 3s
+expect modules.wheel.last.label=Use modules.wheel.last.dir=up modules.wheel.last.opener=a modules.wheel.last.steps=1
+wait 4s
+dump q01-door-after
+
+# 3. centred release
+hold a 700ms
+wait 5 polls
+expect modules.wheel.open=false modules.wheel.cancels=2 modules.wheel.picks=1 modules.wheel.last.result=centred
+
+# 4. Menu -> Inventory
+hold_with menu wait 450ms then stick left 0.0 -1.0 300ms
+wait_until conditions=inventory 5s
+expect modules.wheel.picks=2 modules.wheel.last.wheel=shortcuts modules.wheel.last.label=Inventory
+wait 1s
+dump q01-inventory
+key escape
+wait_until conditions=!inventory 5s
+exit

@@ -1,0 +1,50 @@
+{
+	"format":	"fgp-choose-audit",
+	"version":	1,
+	"live":	true,
+	"profile":	"fo1in2",
+	"player_tile":	18688,
+	"pass":	true,
+	"set":	"targets",
+	"candidates":	13,
+	"automatic_focus":	"Bones (0xa)",
+	"still_s":	60,
+	"duration_s":	125.3,
+	"names":	["Cave Rat (0xc)", "Cave Rat (0xf)", "Cave Rat (0x10)", "Cave Rat (0x9)", "Cave Rat (0xb)", "Cave Rat (0x11)", "Cave Rat (0xd)", "Cave Rat (0xe)", "Bones (0xa)", "Door Entry Computer (0x8)", "Exit Grid: Entrance (0x2)", "Vault 13 Outer Door (0x6)", "Security Door (0x1)"],
+	"gates":	{
+		"stepping":	{
+			"pass":	true,
+			"failures":	[]
+		},
+		"pointing":	{
+			"pass":	true,
+			"failures":	[]
+		},
+		"highlight":	{
+			"pass":	true,
+			"failures":	[]
+		},
+		"still":	{
+			"pass":	true,
+			"failures":	[]
+		},
+		"drawn":	{
+			"pass":	true,
+			"failures":	[]
+		}
+	},
+	"notes":	[],
+	"data":	{
+		"pages":	2,
+		"share_beyond_first_page":	0.076923076923076927,
+		"slice_width_min_deg":	15,
+		"slice_width_median_deg":	18.863589040569025,
+		"direction_error_max_deg":	68.7467613113839,
+		"direction_error_median_deg":	10.286485837615373,
+		"steps_max":	9,
+		"steps_median":	6,
+		"still_focus_changes":	0,
+		"pointed_choices":	13,
+		"pointed_choices_ok":	13
+	}
+}

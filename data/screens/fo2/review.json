@@ -1,0 +1,95 @@
+{
+  "$comment": "Dialogue review, UX \u00a74.7 (edge-case table): its own small graph with one Done node. Up/down on Done scroll the history one line (the two arrow buttons are the list's scroll controls, so RS and LT/RT scroll and page it too); A or B closes. Done is a one-row list only so that it can own the scroll controls. Matched on the 'review' screen tag the S-dialog engine hook sets while the review loop runs (the review window is a modal, 640x480 at 320,120; Done 82x46 at 819,518). History is the text panel as a plain info stop (always present, so the fallback chain can end on it); Done is the entry and owns the scrolling.",
+  "screen": "review",
+  "context": "review",
+  "match": {
+    "screen_tag": "review"
+  },
+  "entry": {
+    "fixed": "done"
+  },
+  "fallback_chain": [
+    "history"
+  ],
+  "nodes": {
+    "done": {
+      "type": "list",
+      "item_type": "button",
+      "label": "Done",
+      "bind": {
+        "element": {
+          "code_up": 27
+        }
+      },
+      "empty_fallback": "edge",
+      "edges": {
+        "up": "scroll",
+        "down": "scroll",
+        "left": "history",
+        "right": "edge",
+        "page_up": "scroll",
+        "page_down": "scroll"
+      },
+      "glyph": {
+        "anchor": "on_button",
+        "focus": "nav.activate", "always": "nav.back"
+      }
+    },
+    "history_up": {
+      "bind": {
+        "scroll_control_of": {
+          "list": "done",
+          "scrolls": "up",
+          "element": {
+            "code_up": 328
+          }
+        }
+      },
+      "glyph": {
+        "anchor": "between",
+        "always": "nav.scroll"
+      }
+    },
+    "history_down": {
+      "bind": {
+        "scroll_control_of": {
+          "list": "done",
+          "scrolls": "down",
+          "element": {
+            "code_up": 336
+          }
+        }
+      },
+      "glyph": {
+        "anchor": "none",
+        "reason": "the RS badge sits on history_up, between the pair"
+      }
+    },
+    "history": {
+      "type": "info",
+      "label": "History",
+      "bind": {
+        "region": {
+          "rect": [
+            65,
+            65,
+            380,
+            360
+          ]
+        }
+      },
+      "edges": {
+        "up": "edge",
+        "down": "edge",
+        "left": "edge",
+        "right": "done"
+      },
+      "glyph": {
+        "anchor": "none",
+        "reason": "the text panel only shows where the history is; nothing to press (A closes from Done)"
+      }
+    }
+  },
+  "back": "done",
+  "ignore": []
+}

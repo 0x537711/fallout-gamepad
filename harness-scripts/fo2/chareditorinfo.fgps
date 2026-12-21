@@ -1,0 +1,33 @@
+# fgps v1
+# S-chareditor: the character screen in play with no unspent skill points (the info variant of the
+# skill rows, UX §4.2.3: ← and → leave the rows). Fixture save fo2/arroyo-temple (harness-scripts/saves.md),
+# level 1, nothing owed, so C opens the character screen directly and the entry is Strength.
+#   fo-dev-run -g <game> -L fo2/arroyo-temple -l 1 -x <this> -o <dir>
+profile fo2
+timeout 300s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+key c
+wait_until screen=editorplay 20s
+step 5
+expect screen=editorplay focus=special
+walk_graph report=chareditorinfo-walk.json frames=on activate=none
+exit

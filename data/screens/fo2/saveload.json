@@ -1,0 +1,537 @@
+{
+  "$comment": "Save and load, UX \u00a74.19.3. One graph for both (same window, same codes). The slot list is one click region, so the ten slots are ten region nodes; focus selects the slot with the engine's own select key (ls_slot_N, loadsave.cc) instead of a click, because two clicks on one row within a second are the engine's double-click Done. A on a slot is Enter (Done for that slot). Entry mirrors the engine's own cursor (saveload.row). The page row (<< BACK MORE >>) is four click regions under the list; the scroll arrows at the left of the list only repeat Up/Down, which the slot nodes already do.",
+  "screen": "saveload",
+  "context": "saveload",
+  "match": {
+    "modal": true,
+    "window_size": [
+      640,
+      480
+    ],
+    "has_element": [
+      {
+        "code_up": 500
+      },
+      {
+        "code_up": 501
+      },
+      {
+        "code_up": 502
+      }
+    ]
+  },
+  "entry": {
+    "rule": "saveload.row == 1",
+    "then": "slot2",
+    "else": {
+      "rule": "saveload.row == 2",
+      "then": "slot3",
+      "else": {
+        "rule": "saveload.row == 3",
+        "then": "slot4",
+        "else": {
+          "rule": "saveload.row == 4",
+          "then": "slot5",
+          "else": {
+            "rule": "saveload.row == 5",
+            "then": "slot6",
+            "else": {
+              "rule": "saveload.row == 6",
+              "then": "slot7",
+              "else": {
+                "rule": "saveload.row == 7",
+                "then": "slot8",
+                "else": {
+                  "rule": "saveload.row == 8",
+                  "then": "slot9",
+                  "else": {
+                    "rule": "saveload.row == 9",
+                    "then": "slot10",
+                    "else": "slot1"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "fallback_chain": [
+    "slot1",
+    "cancel"
+  ],
+  "regions": [
+    {
+      "id": "slots",
+      "nodes": [
+        "slot1",
+        "slot2",
+        "slot3",
+        "slot4",
+        "slot5",
+        "slot6",
+        "slot7",
+        "slot8",
+        "slot9",
+        "slot10",
+        "page_back10",
+        "page_back",
+        "page_more",
+        "page_more10"
+      ],
+      "entry": "slot1"
+    },
+    {
+      "id": "buttons",
+      "nodes": [
+        "done",
+        "cancel"
+      ]
+    }
+  ],
+  "nodes": {
+    "slot1": {
+      "type": "button",
+      "label": "Slot 1",
+      "bind": {
+        "region": {
+          "rect": [
+            55,
+            87,
+            230,
+            34
+          ]
+        }
+      },
+      "on_focus": "key:ls_slot_0",
+      "activate": "key:enter",
+      "edges": {
+        "up": "edge",
+        "down": "slot2",
+        "left": "edge",
+        "right": "done"
+      },
+      "glyph": {
+        "anchor": "right_outer",
+        "focus": "nav.activate"
+      }
+    },
+    "slot2": {
+      "type": "button",
+      "label": "Slot 2",
+      "bind": {
+        "region": {
+          "rect": [
+            55,
+            121,
+            230,
+            34
+          ]
+        }
+      },
+      "on_focus": "key:ls_slot_1",
+      "activate": "key:enter",
+      "edges": {
+        "up": "slot1",
+        "down": "slot3",
+        "left": "edge",
+        "right": "done"
+      },
+      "glyph": {
+        "anchor": "right_outer",
+        "focus": "nav.activate"
+      }
+    },
+    "slot3": {
+      "type": "button",
+      "label": "Slot 3",
+      "bind": {
+        "region": {
+          "rect": [
+            55,
+            155,
+            230,
+            34
+          ]
+        }
+      },
+      "on_focus": "key:ls_slot_2",
+      "activate": "key:enter",
+      "edges": {
+        "up": "slot2",
+        "down": "slot4",
+        "left": "edge",
+        "right": "done"
+      },
+      "glyph": {
+        "anchor": "right_outer",
+        "focus": "nav.activate"
+      }
+    },
+    "slot4": {
+      "type": "button",
+      "label": "Slot 4",
+      "bind": {
+        "region": {
+          "rect": [
+            55,
+            189,
+            230,
+            34
+          ]
+        }
+      },
+      "on_focus": "key:ls_slot_3",
+      "activate": "key:enter",
+      "edges": {
+        "up": "slot3",
+        "down": "slot5",
+        "left": "edge",
+        "right": "done"
+      },
+      "glyph": {
+        "anchor": "right_outer",
+        "focus": "nav.activate"
+      }
+    },
+    "slot5": {
+      "type": "button",
+      "label": "Slot 5",
+      "bind": {
+        "region": {
+          "rect": [
+            55,
+            223,
+            230,
+            34
+          ]
+        }
+      },
+      "on_focus": "key:ls_slot_4",
+      "activate": "key:enter",
+      "edges": {
+        "up": "slot4",
+        "down": "slot6",
+        "left": "edge",
+        "right": "done"
+      },
+      "glyph": {
+        "anchor": "right_outer",
+        "focus": "nav.activate"
+      }
+    },
+    "slot6": {
+      "type": "button",
+      "label": "Slot 6",
+      "bind": {
+        "region": {
+          "rect": [
+            55,
+            257,
+            230,
+            34
+          ]
+        }
+      },
+      "on_focus": "key:ls_slot_5",
+      "activate": "key:enter",
+      "edges": {
+        "up": "slot5",
+        "down": "slot7",
+        "left": "edge",
+        "right": "done"
+      },
+      "glyph": {
+        "anchor": "right_outer",
+        "focus": "nav.activate"
+      }
+    },
+    "slot7": {
+      "type": "button",
+      "label": "Slot 7",
+      "bind": {
+        "region": {
+          "rect": [
+            55,
+            291,
+            230,
+            34
+          ]
+        }
+      },
+      "on_focus": "key:ls_slot_6",
+      "activate": "key:enter",
+      "edges": {
+        "up": "slot6",
+        "down": "slot8",
+        "left": "edge",
+        "right": "done"
+      },
+      "glyph": {
+        "anchor": "right_outer",
+        "focus": "nav.activate"
+      }
+    },
+    "slot8": {
+      "type": "button",
+      "label": "Slot 8",
+      "bind": {
+        "region": {
+          "rect": [
+            55,
+            325,
+            230,
+            34
+          ]
+        }
+      },
+      "on_focus": "key:ls_slot_7",
+      "activate": "key:enter",
+      "edges": {
+        "up": "slot7",
+        "down": "slot9",
+        "left": "edge",
+        "right": "done"
+      },
+      "glyph": {
+        "anchor": "right_outer",
+        "focus": "nav.activate"
+      }
+    },
+    "slot9": {
+      "type": "button",
+      "label": "Slot 9",
+      "bind": {
+        "region": {
+          "rect": [
+            55,
+            359,
+            230,
+            34
+          ]
+        }
+      },
+      "on_focus": "key:ls_slot_8",
+      "activate": "key:enter",
+      "edges": {
+        "up": "slot8",
+        "down": "slot10",
+        "left": "edge",
+        "right": "done"
+      },
+      "glyph": {
+        "anchor": "right_outer",
+        "focus": "nav.activate"
+      }
+    },
+    "slot10": {
+      "type": "button",
+      "label": "Slot 10",
+      "bind": {
+        "region": {
+          "rect": [
+            55,
+            393,
+            230,
+            34
+          ]
+        }
+      },
+      "on_focus": "key:ls_slot_9",
+      "activate": "key:enter",
+      "edges": {
+        "up": "slot9",
+        "down": "page_more",
+        "left": "edge",
+        "right": "done"
+      },
+      "glyph": {
+        "anchor": "right_outer",
+        "focus": "nav.activate"
+      }
+    },
+    "page_back10": {
+      "type": "button",
+      "label": "<<",
+      "bind": {
+        "region": {
+          "rect": [
+            55,
+            427,
+            31,
+            10
+          ]
+        }
+      },
+      "activate": "click",
+      "edges": {
+        "up": "slot10",
+        "down": "edge",
+        "left": "edge",
+        "right": "page_back"
+      },
+      "glyph": {
+        "anchor": "above",
+        "focus": "nav.activate"
+      },
+      "asym": [
+        "up"
+      ]
+    },
+    "page_back": {
+      "type": "button",
+      "label": "BACK",
+      "bind": {
+        "region": {
+          "rect": [
+            86,
+            427,
+            94,
+            10
+          ]
+        }
+      },
+      "activate": "click",
+      "edges": {
+        "up": "slot10",
+        "down": "edge",
+        "left": "page_back10",
+        "right": "page_more"
+      },
+      "glyph": {
+        "anchor": "above",
+        "focus": "nav.activate"
+      },
+      "asym": [
+        "up"
+      ]
+    },
+    "page_more": {
+      "type": "button",
+      "label": "MORE",
+      "bind": {
+        "region": {
+          "rect": [
+            195,
+            427,
+            56,
+            10
+          ]
+        }
+      },
+      "activate": "click",
+      "edges": {
+        "up": "slot10",
+        "down": "edge",
+        "left": "page_back",
+        "right": "page_more10"
+      },
+      "glyph": {
+        "anchor": "above",
+        "focus": "nav.activate"
+      }
+    },
+    "page_more10": {
+      "type": "button",
+      "label": ">>",
+      "bind": {
+        "region": {
+          "rect": [
+            251,
+            427,
+            35,
+            10
+          ]
+        }
+      },
+      "activate": "click",
+      "edges": {
+        "up": "slot10",
+        "down": "edge",
+        "left": "page_more",
+        "right": "done"
+      },
+      "glyph": {
+        "anchor": "above",
+        "focus": "nav.activate"
+      },
+      "asym": [
+        "up",
+        "right"
+      ]
+    },
+    "done": {
+      "type": "button",
+      "label": "Done",
+      "bind": {
+        "element": {
+          "code_up": 500
+        }
+      },
+      "focus_rect": {
+        "pad": [
+          12,
+          4,
+          70,
+          4
+        ]
+      },
+      "commit": true,
+      "activate": "click",
+      "edges": {
+        "up": "edge",
+        "down": "edge",
+        "left": "slots@memory",
+        "right": "cancel"
+      },
+      "glyph": {
+        "anchor": "on_button",
+        "focus": "nav.activate"
+      }
+    },
+    "cancel": {
+      "type": "button",
+      "label": "Cancel",
+      "bind": {
+        "element": {
+          "code_up": 501
+        }
+      },
+      "focus_rect": {
+        "pad": [
+          11,
+          4,
+          72,
+          4
+        ]
+      },
+      "edges": {
+        "up": "edge",
+        "down": "edge",
+        "left": "done",
+        "right": "edge"
+      },
+      "glyph": {
+        "anchor": "on_button",
+        "focus": "nav.activate",
+        "always": "nav.back"
+      }
+    }
+  },
+  "back": "cancel",
+  "ignore": [
+    {
+      "element": {
+        "code_up": 503
+      },
+      "reason": "selection arrow (down): the slot nodes do Up/Down"
+    },
+    {
+      "element": {
+        "code_up": 505
+      },
+      "reason": "selection arrow (up): the slot nodes do Up/Down"
+    }
+  ]
+}

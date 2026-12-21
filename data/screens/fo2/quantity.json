@@ -1,0 +1,58 @@
+{
+  "$comment": "Quantity prompt (move N items) and explosive timer, UX §4.13: one window description in the engine, so one graph; the timer has no All button. Matched by the engine screen tag counter (it also opens over the inventory, loot and barter). The screen id is quantity because R01's tests define their own screen called counter; the context is counter. The number is drawn, not a button: it is a region adjuster stepped by the +/- buttons (code_down 6000 / 7000; one click is 1 item, or 10 s on the timer). Layout fix to UX §4.13 (screen-authoring.md §4): with adjusters, left/right belong to the value, so every node must be reachable with up/down. Value down goes to All (to Done where the timer has none), All down to Done, Done down to Cancel; Done left is an edge instead of All (All would be absent on the timer). X is the minimum by typing 1 (move only; the timer ignores it), Y is All.",
+  "screen": "quantity",
+  "context": "counter",
+  "match": { "screen_tag": "counter", "modal": true },
+  "entry": { "fixed": "value" },
+  "fallback_chain": ["value", "cancel"],
+  "regions": [
+    { "id": "amount", "nodes": ["value", "all"] },
+    { "id": "bottom", "nodes": ["done", "cancel"], "entry": "done" }
+  ],
+  "nodes": {
+    "value": {
+      "type": "adjuster", "label": "Quantity",
+      "bind": { "region": { "rect": [125, 45, 70, 45] } },
+      "value_query": "counter.value",
+      "edges": { "up": "edge", "down": "all", "left": "adjust:-1", "right": "adjust:+1",
+                 "page_up": "adjust:-10", "page_down": "adjust:+10" },
+      "activate": { "do": "click:done", "label": "hint.accept" },
+      "secondary": { "do": "key:1", "label": "hint.minimum" },
+      "tertiary": { "do": "click:all", "label": "hint.all" },
+      "glyph": { "anchor": "ends", "focus": "nav.left" }
+    },
+    "minus": {
+      "bind": { "adjust_control_of": { "node": "value", "role": "dec", "element": { "code_down": 7000 } } }
+    },
+    "plus": {
+      "bind": { "adjust_control_of": { "node": "value", "role": "inc", "element": { "code_down": 6000 } } }
+    },
+    "all": {
+      "type": "button", "label": "All",
+      "bind": { "element": { "code_up": 5000 } },
+      "fallback": "done",
+      "edges": { "up": "value", "down": "done", "left": "edge", "right": "done" },
+      "asym": ["down", "right"],
+      "secondary": { "do": "key:1", "label": "hint.minimum" },
+      "tertiary": { "do": "click:all", "label": "hint.all" },
+      "glyph": { "anchor": "on_button", "focus": "nav.activate", "always": "nav.tertiary" }
+    },
+    "done": {
+      "type": "button", "label": "Done", "commit": true,
+      "bind": { "element": { "code_up": 500 } },
+      "edges": { "up": "value", "down": "cancel", "left": "edge", "right": "cancel" },
+      "asym": ["up"],
+      "secondary": { "do": "key:1", "label": "hint.minimum" },
+      "tertiary": { "do": "click:all", "label": "hint.all" },
+      "glyph": { "anchor": "on_button", "focus": "nav.activate" }
+    },
+    "cancel": {
+      "type": "button", "label": "Cancel",
+      "bind": { "element": { "code_up": 27 } },
+      "edges": { "up": "done", "down": "edge", "left": "done", "right": "edge" },
+      "glyph": { "anchor": "on_button", "focus": "nav.activate", "always": "nav.back" }
+    }
+  },
+  "back": "cancel",
+  "ignore": []
+}

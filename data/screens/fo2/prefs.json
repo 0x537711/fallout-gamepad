@@ -1,0 +1,648 @@
+{
+  "$comment": "Preferences, UX \u00a74.19.2. Knobs, switches, sliders and the player-speed box are adjusters: Left/Right step them (a knob or switch one position, a slider a tenth of its range, LT/RT three tenths), A cycles a knob, switch or the box. The engine has no keyboard stepping, so steps are the adapter's pref_inc_N / pref_dec_N / pref_cycle_N keys (preferences.cc) and values come from prefs.value(N), N = the engine's control number (event code - 505). Columns are regions for LB/RB; every column's bottom goes to Buttons, and Default / Done / Cancel go back up to the left / middle / right column; Down steps along the button row too (Default, Done, Cancel), so the row is reachable without Left/Right, which the adjusters own. The engine has no 'Discard changes?' box and Default does not ask first, so neither is drawn here.",
+  "screen": "prefs",
+  "context": "prefs",
+  "match": {
+    "modal": true,
+    "window_size": [
+      640,
+      480
+    ],
+    "has_element": [
+      {
+        "code_up": 504
+      },
+      {
+        "code_up": 527
+      },
+      {
+        "code_up": 528
+      }
+    ]
+  },
+  "entry": {
+    "fixed": "game_difficulty"
+  },
+  "fallback_chain": [
+    "game_difficulty",
+    "done"
+  ],
+  "regions": [
+    {
+      "id": "left",
+      "nodes": [
+        "game_difficulty",
+        "combat_difficulty",
+        "violence",
+        "target_highlight",
+        "combat_looks"
+      ]
+    },
+    {
+      "id": "middle",
+      "nodes": [
+        "combat_messages",
+        "combat_taunts",
+        "language_filter",
+        "running",
+        "subtitles",
+        "item_highlight"
+      ]
+    },
+    {
+      "id": "right",
+      "nodes": [
+        "combat_speed",
+        "player_speed",
+        "text_delay",
+        "master_volume",
+        "music_volume",
+        "sfx_volume",
+        "speech_volume",
+        "brightness",
+        "mouse_sens"
+      ]
+    },
+    {
+      "id": "buttons",
+      "nodes": [
+        "default",
+        "done",
+        "cancel"
+      ]
+    }
+  ],
+  "nodes": {
+    "game_difficulty": {
+      "type": "adjuster",
+      "label": "Game difficulty",
+      "bind": {
+        "element": {
+          "code_up": 505
+        }
+      },
+      "value_query": "prefs.value(0)",
+      "inc": "key:pref_inc_0",
+      "dec": "key:pref_dec_0",
+      "activate": "key:pref_cycle_0",
+      "edges": {
+        "up": "edge",
+        "down": "combat_difficulty",
+        "left": "adjust:-1",
+        "right": "adjust:+1"
+      },
+      "glyph": {
+        "anchor": "ends",
+        "focus": "nav.left"
+      }
+    },
+    "combat_difficulty": {
+      "type": "adjuster",
+      "label": "Combat difficulty",
+      "bind": {
+        "element": {
+          "code_up": 506
+        }
+      },
+      "value_query": "prefs.value(1)",
+      "inc": "key:pref_inc_1",
+      "dec": "key:pref_dec_1",
+      "activate": "key:pref_cycle_1",
+      "edges": {
+        "up": "game_difficulty",
+        "down": "violence",
+        "left": "adjust:-1",
+        "right": "adjust:+1"
+      },
+      "glyph": {
+        "anchor": "ends",
+        "focus": "nav.left"
+      }
+    },
+    "violence": {
+      "type": "adjuster",
+      "label": "Violence level",
+      "bind": {
+        "element": {
+          "code_up": 507
+        }
+      },
+      "value_query": "prefs.value(2)",
+      "inc": "key:pref_inc_2",
+      "dec": "key:pref_dec_2",
+      "activate": "key:pref_cycle_2",
+      "edges": {
+        "up": "combat_difficulty",
+        "down": "target_highlight",
+        "left": "adjust:-1",
+        "right": "adjust:+1"
+      },
+      "glyph": {
+        "anchor": "ends",
+        "focus": "nav.left"
+      }
+    },
+    "target_highlight": {
+      "type": "adjuster",
+      "label": "Target highlight",
+      "bind": {
+        "element": {
+          "code_up": 508
+        }
+      },
+      "value_query": "prefs.value(3)",
+      "inc": "key:pref_inc_3",
+      "dec": "key:pref_dec_3",
+      "activate": "key:pref_cycle_3",
+      "edges": {
+        "up": "violence",
+        "down": "combat_looks",
+        "left": "adjust:-1",
+        "right": "adjust:+1"
+      },
+      "glyph": {
+        "anchor": "ends",
+        "focus": "nav.left"
+      }
+    },
+    "combat_looks": {
+      "type": "adjuster",
+      "label": "Combat looks",
+      "bind": {
+        "element": {
+          "code_up": 509
+        }
+      },
+      "value_query": "prefs.value(4)",
+      "inc": "key:pref_inc_4",
+      "dec": "key:pref_dec_4",
+      "activate": "key:pref_cycle_4",
+      "edges": {
+        "up": "target_highlight",
+        "down": "buttons@memory",
+        "left": "adjust:-1",
+        "right": "adjust:+1"
+      },
+      "glyph": {
+        "anchor": "ends",
+        "focus": "nav.left"
+      }
+    },
+    "combat_messages": {
+      "type": "adjuster",
+      "label": "Combat messages",
+      "bind": {
+        "element": {
+          "code_up": 510
+        }
+      },
+      "value_query": "prefs.value(5)",
+      "inc": "key:pref_inc_5",
+      "dec": "key:pref_dec_5",
+      "activate": "key:pref_cycle_5",
+      "edges": {
+        "up": "edge",
+        "down": "combat_taunts",
+        "left": "adjust:-1",
+        "right": "adjust:+1"
+      },
+      "glyph": {
+        "anchor": "ends",
+        "focus": "nav.left"
+      }
+    },
+    "combat_taunts": {
+      "type": "adjuster",
+      "label": "Combat taunts",
+      "bind": {
+        "element": {
+          "code_up": 511
+        }
+      },
+      "value_query": "prefs.value(6)",
+      "inc": "key:pref_inc_6",
+      "dec": "key:pref_dec_6",
+      "activate": "key:pref_cycle_6",
+      "edges": {
+        "up": "combat_messages",
+        "down": "language_filter",
+        "left": "adjust:-1",
+        "right": "adjust:+1"
+      },
+      "glyph": {
+        "anchor": "ends",
+        "focus": "nav.left"
+      }
+    },
+    "language_filter": {
+      "type": "adjuster",
+      "label": "Language filter",
+      "bind": {
+        "element": {
+          "code_up": 512
+        }
+      },
+      "value_query": "prefs.value(7)",
+      "inc": "key:pref_inc_7",
+      "dec": "key:pref_dec_7",
+      "activate": "key:pref_cycle_7",
+      "edges": {
+        "up": "combat_taunts",
+        "down": "running",
+        "left": "adjust:-1",
+        "right": "adjust:+1"
+      },
+      "glyph": {
+        "anchor": "ends",
+        "focus": "nav.left"
+      }
+    },
+    "running": {
+      "type": "adjuster",
+      "label": "Running",
+      "bind": {
+        "element": {
+          "code_up": 513
+        }
+      },
+      "value_query": "prefs.value(8)",
+      "inc": "key:pref_inc_8",
+      "dec": "key:pref_dec_8",
+      "activate": "key:pref_cycle_8",
+      "edges": {
+        "up": "language_filter",
+        "down": "subtitles",
+        "left": "adjust:-1",
+        "right": "adjust:+1"
+      },
+      "glyph": {
+        "anchor": "ends",
+        "focus": "nav.left"
+      }
+    },
+    "subtitles": {
+      "type": "adjuster",
+      "label": "Subtitles",
+      "bind": {
+        "element": {
+          "code_up": 514
+        }
+      },
+      "value_query": "prefs.value(9)",
+      "inc": "key:pref_inc_9",
+      "dec": "key:pref_dec_9",
+      "activate": "key:pref_cycle_9",
+      "edges": {
+        "up": "running",
+        "down": "item_highlight",
+        "left": "adjust:-1",
+        "right": "adjust:+1"
+      },
+      "glyph": {
+        "anchor": "ends",
+        "focus": "nav.left"
+      }
+    },
+    "item_highlight": {
+      "type": "adjuster",
+      "label": "Item highlight",
+      "bind": {
+        "element": {
+          "code_up": 515
+        }
+      },
+      "value_query": "prefs.value(10)",
+      "inc": "key:pref_inc_10",
+      "dec": "key:pref_dec_10",
+      "activate": "key:pref_cycle_10",
+      "edges": {
+        "up": "subtitles",
+        "down": "buttons@memory",
+        "left": "adjust:-1",
+        "right": "adjust:+1"
+      },
+      "glyph": {
+        "anchor": "ends",
+        "focus": "nav.left"
+      }
+    },
+    "combat_speed": {
+      "type": "adjuster",
+      "label": "Combat speed",
+      "bind": {
+        "element": {
+          "code_down": 516
+        }
+      },
+      "value_query": "prefs.value(11)",
+      "inc": "key:pref_inc_11",
+      "dec": "key:pref_dec_11",
+      "edges": {
+        "up": "edge",
+        "down": "player_speed",
+        "left": "adjust:-1",
+        "right": "adjust:+1",
+        "page_up": "adjust:-3",
+        "page_down": "adjust:+3"
+      },
+      "glyph": {
+        "anchor": "ends",
+        "focus": "nav.left"
+      }
+    },
+    "player_speed": {
+      "type": "adjuster",
+      "label": "Affect player speed",
+      "bind": {
+        "element": {
+          "code_up": 524
+        }
+      },
+      "value_query": "prefs.value(19)",
+      "inc": "key:pref_inc_19",
+      "dec": "key:pref_dec_19",
+      "activate": "key:pref_cycle_19",
+      "edges": {
+        "up": "combat_speed",
+        "down": "text_delay",
+        "left": "adjust:-1",
+        "right": "adjust:+1"
+      },
+      "glyph": {
+        "anchor": "ends",
+        "focus": "nav.left"
+      }
+    },
+    "text_delay": {
+      "type": "adjuster",
+      "label": "Text delay",
+      "bind": {
+        "element": {
+          "code_down": 517
+        }
+      },
+      "value_query": "prefs.value(12)",
+      "inc": "key:pref_inc_12",
+      "dec": "key:pref_dec_12",
+      "edges": {
+        "up": "player_speed",
+        "down": "master_volume",
+        "left": "adjust:-1",
+        "right": "adjust:+1",
+        "page_up": "adjust:-3",
+        "page_down": "adjust:+3"
+      },
+      "glyph": {
+        "anchor": "ends",
+        "focus": "nav.left"
+      }
+    },
+    "master_volume": {
+      "type": "adjuster",
+      "label": "Master volume",
+      "bind": {
+        "element": {
+          "code_down": 518
+        }
+      },
+      "value_query": "prefs.value(13)",
+      "inc": "key:pref_inc_13",
+      "dec": "key:pref_dec_13",
+      "edges": {
+        "up": "text_delay",
+        "down": "music_volume",
+        "left": "adjust:-1",
+        "right": "adjust:+1",
+        "page_up": "adjust:-3",
+        "page_down": "adjust:+3"
+      },
+      "glyph": {
+        "anchor": "ends",
+        "focus": "nav.left"
+      }
+    },
+    "music_volume": {
+      "type": "adjuster",
+      "label": "Music volume",
+      "bind": {
+        "element": {
+          "code_down": 519
+        }
+      },
+      "value_query": "prefs.value(14)",
+      "inc": "key:pref_inc_14",
+      "dec": "key:pref_dec_14",
+      "edges": {
+        "up": "master_volume",
+        "down": "sfx_volume",
+        "left": "adjust:-1",
+        "right": "adjust:+1",
+        "page_up": "adjust:-3",
+        "page_down": "adjust:+3"
+      },
+      "glyph": {
+        "anchor": "ends",
+        "focus": "nav.left"
+      }
+    },
+    "sfx_volume": {
+      "type": "adjuster",
+      "label": "Sound effects volume",
+      "bind": {
+        "element": {
+          "code_down": 520
+        }
+      },
+      "value_query": "prefs.value(15)",
+      "inc": "key:pref_inc_15",
+      "dec": "key:pref_dec_15",
+      "edges": {
+        "up": "music_volume",
+        "down": "speech_volume",
+        "left": "adjust:-1",
+        "right": "adjust:+1",
+        "page_up": "adjust:-3",
+        "page_down": "adjust:+3"
+      },
+      "glyph": {
+        "anchor": "ends",
+        "focus": "nav.left"
+      }
+    },
+    "speech_volume": {
+      "type": "adjuster",
+      "label": "Speech volume",
+      "bind": {
+        "element": {
+          "code_down": 521
+        }
+      },
+      "value_query": "prefs.value(16)",
+      "inc": "key:pref_inc_16",
+      "dec": "key:pref_dec_16",
+      "edges": {
+        "up": "sfx_volume",
+        "down": "brightness",
+        "left": "adjust:-1",
+        "right": "adjust:+1",
+        "page_up": "adjust:-3",
+        "page_down": "adjust:+3"
+      },
+      "glyph": {
+        "anchor": "ends",
+        "focus": "nav.left"
+      }
+    },
+    "brightness": {
+      "type": "adjuster",
+      "label": "Brightness",
+      "bind": {
+        "element": {
+          "code_down": 522
+        }
+      },
+      "value_query": "prefs.value(17)",
+      "inc": "key:pref_inc_17",
+      "dec": "key:pref_dec_17",
+      "edges": {
+        "up": "speech_volume",
+        "down": "mouse_sens",
+        "left": "adjust:-1",
+        "right": "adjust:+1",
+        "page_up": "adjust:-3",
+        "page_down": "adjust:+3"
+      },
+      "glyph": {
+        "anchor": "ends",
+        "focus": "nav.left"
+      }
+    },
+    "mouse_sens": {
+      "type": "adjuster",
+      "label": "Mouse sensitivity",
+      "bind": {
+        "element": {
+          "code_down": 523
+        }
+      },
+      "value_query": "prefs.value(18)",
+      "inc": "key:pref_inc_18",
+      "dec": "key:pref_dec_18",
+      "edges": {
+        "up": "brightness",
+        "down": "buttons@memory",
+        "left": "adjust:-1",
+        "right": "adjust:+1",
+        "page_up": "adjust:-3",
+        "page_down": "adjust:+3"
+      },
+      "glyph": {
+        "anchor": "ends",
+        "focus": "nav.left"
+      }
+    },
+    "default": {
+      "type": "button",
+      "label": "Default",
+      "bind": {
+        "element": {
+          "code_up": 527
+        }
+      },
+      "focus_rect": {
+        "pad": [
+          9,
+          5,
+          83,
+          3
+        ]
+      },
+      "asym": [
+        "up",
+        "down"
+      ],
+      "edges": {
+        "up": "left@memory",
+        "down": "done",
+        "left": "edge",
+        "right": "done"
+      },
+      "glyph": {
+        "anchor": "on_button",
+        "focus": "nav.activate"
+      }
+    },
+    "done": {
+      "type": "button",
+      "label": "Done",
+      "bind": {
+        "element": {
+          "code_up": 504
+        }
+      },
+      "focus_rect": {
+        "pad": [
+          8,
+          5,
+          74,
+          3
+        ]
+      },
+      "commit": true,
+      "asym": [
+        "up",
+        "down"
+      ],
+      "edges": {
+        "up": "middle@memory",
+        "down": "cancel",
+        "left": "default",
+        "right": "cancel"
+      },
+      "glyph": {
+        "anchor": "on_button",
+        "focus": "nav.activate"
+      }
+    },
+    "cancel": {
+      "type": "button",
+      "label": "Cancel",
+      "bind": {
+        "element": {
+          "code_up": 528
+        }
+      },
+      "focus_rect": {
+        "pad": [
+          7,
+          5,
+          73,
+          3
+        ]
+      },
+      "asym": [
+        "up"
+      ],
+      "edges": {
+        "up": "right@memory",
+        "down": "edge",
+        "left": "done",
+        "right": "edge"
+      },
+      "glyph": {
+        "anchor": "on_button",
+        "focus": "nav.activate",
+        "always": "nav.back"
+      }
+    }
+  },
+  "back": "cancel",
+  "ignore": [
+    {
+      "element": {
+        "code_up": 526
+      },
+      "reason": "slider drag end: sliders are the adjusters bound by their down code"
+    }
+  ]
+}

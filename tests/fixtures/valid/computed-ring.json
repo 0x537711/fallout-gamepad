@@ -1,0 +1,88 @@
+{
+ "$comment": "valid: town map (UX §4.17): entrances and the Town/World button form one computed ring",
+ "expect": null,
+ "screens": {
+  "fo2": {
+   "menu": {
+    "screen": "menu",
+    "context": "menu",
+    "match": {
+     "screen_tag": "menu",
+     "window_tag": "menu"
+    },
+    "entry": {
+     "fixed": "entrances[0]"
+    },
+    "fallback_chain": [
+     "world"
+    ],
+    "nodes": {
+     "entrances": {
+      "type": "list",
+      "label": "Entrances",
+      "bind": {
+       "element": {
+        "code_up": {
+         "from": 500,
+         "to": 519
+        }
+       }
+      },
+      "empty_fallback": "world",
+      "edges": {
+       "up": "computed",
+       "down": "computed",
+       "left": "computed",
+       "right": "computed"
+      },
+      "glyph": {
+       "anchor": "above",
+       "focus": "nav.activate"
+      }
+     },
+     "world": {
+      "type": "button",
+      "label": "Town/World",
+      "bind": {
+       "element": {
+        "code_up": 600
+       }
+      },
+      "edges": {
+       "up": "entrances@memory",
+       "down": "computed",
+       "left": "computed",
+       "right": "computed"
+      },
+      "glyph": {
+       "always": "nav.back",
+       "anchor": "on_button",
+       "focus": "nav.activate"
+      }
+     }
+    },
+    "back": "world",
+    "hints": [
+     {
+      "action": "nav.up",
+      "label": "hint.move"
+     },
+     {
+      "action": "nav.activate",
+      "label": "hint.select"
+     }
+    ],
+    "ignore": [],
+    "regions": [
+     {
+      "id": "map",
+      "nodes": [
+       "entrances",
+       "world"
+      ]
+     }
+    ]
+   }
+  }
+ }
+}

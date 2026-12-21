@@ -1,0 +1,34 @@
+# fgps v1
+# R02: drill scene "Fight" (UX §8.4) on the fixture save fo1in2/scene-fight: v13ent.map, the cave rats in combat (made from fo1in2/vault13)
+# (harness-scripts/saves.md). Combat targets on the player's turn.
+#   fo-dev-run -g fallout1in2 -L fo1in2/scene-fight -l 1 -t 400 -x <this> -o <dir>
+# Writes the scene dump fight.scene.json (committed as scenes/fo1in2/fight.json, the offline
+# choose-audit's input) and runs the live audit (architecture §6.7): choose-audit-fight.json.
+profile fo1in2
+timeout 400s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+# slot 1, whatever slot data/savegame/slotdat.ini remembers: page 1, first slot
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 60s
+wait 2s
+wait_until context=combat.turn 60s
+wait 1s
+snapshot scene fight
+choose_audit report=choose-audit-fight
+exit

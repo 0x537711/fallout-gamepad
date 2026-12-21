@@ -1,0 +1,72 @@
+# fgps v1
+# S-barter: barter screen (UX 4.8), Fallout 1 in 2. Fixture save fo1in2/scene-row (harness-scripts/saves.md), slot 1:
+#   fo-dev-run -g fallout1in2 -L fo1in2/scene-row -l 1 -x <this> -o <dir>
+# Opens the General Store door (Killian's arrest dialogue plays: two replies), talks to Killian, "I want to buy
+# something" and [More], snapshots the barter screen and walks the graph. This needs the dialogue graph of S-dialog
+# and its window tag. The walk never presses Offer, so no trade is completed.
+profile fo1in2
+timeout 400s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+# slot 1, whatever slot data/savegame/slotdat.ini remembers: page 1, first slot
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+press dpad_up
+wait 5 polls
+press dpad_right 10
+wait 5 polls
+press a
+wait_until conditions=dialog 60s
+wait 4s
+step
+press a
+wait 5s
+press a
+wait 5s
+move_to 26283 walk
+wait 3s
+wait_until host.player_moving=false 60s
+press b
+wait_until modules.world_focus.name=Killian 5s
+press a
+wait_until conditions=dialog 60s
+wait 4s
+step
+press dpad_down
+wait 3 polls
+press a
+wait 5s
+press a
+wait_until conditions=barter 15s
+wait 2s
+step
+snapshot ui barter
+walk_graph report=barter-walk.json frames=on activate=none
+# One of their items on their offer table (the second row is a single item; the first a stack that would
+# open the quantity prompt), walk again with a populated table, then B (Talk) returns it. Offer is never pressed.
+focus their_inv
+press dpad_down
+wait 3 polls
+press a
+wait 2s
+step
+walk_graph report=barter-walk-table.json frames=on activate=none
+press b
+wait_until conditions=!barter 15s
+exit

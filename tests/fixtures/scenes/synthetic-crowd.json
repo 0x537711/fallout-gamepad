@@ -1,0 +1,800 @@
+{
+ "format": "fgp-scene",
+ "version": 1,
+ "profile": "fo2",
+ "tick": 0,
+ "on_map": true,
+ "map_generation": 1,
+ "screen": {
+  "w": 640,
+  "h": 480
+ },
+ "player": {
+  "tile": 5000,
+  "x": 320,
+  "y": 200,
+  "flags": 0
+ },
+ "camera_center_tile": 5000,
+ "in_combat": false,
+ "candidates": [
+  {
+   "handle": "0x1",
+   "kind": "item",
+   "name": "g0-0",
+   "hot": {
+    "x": 337,
+    "y": 153
+   },
+   "rect": {
+    "x": 329,
+    "y": 133,
+    "w": 16,
+    "h": 24
+   },
+   "tile": 1001,
+   "hex_distance": 2,
+   "flags": [
+    "has_default_action",
+    "on_screen"
+   ],
+   "sets": [
+    "interactable"
+   ]
+  },
+  {
+   "handle": "0x2",
+   "kind": "item",
+   "name": "g0-1",
+   "hot": {
+    "x": 354,
+    "y": 117
+   },
+   "rect": {
+    "x": 346,
+    "y": 97,
+    "w": 16,
+    "h": 24
+   },
+   "tile": 1002,
+   "hex_distance": 4,
+   "flags": [
+    "has_default_action",
+    "on_screen"
+   ],
+   "sets": [
+    "interactable"
+   ]
+  },
+  {
+   "handle": "0x3",
+   "kind": "item",
+   "name": "g0-2",
+   "hot": {
+    "x": 373,
+    "y": 81
+   },
+   "rect": {
+    "x": 365,
+    "y": 61,
+    "w": 16,
+    "h": 24
+   },
+   "tile": 1003,
+   "hex_distance": 6,
+   "flags": [
+    "has_default_action",
+    "on_screen"
+   ],
+   "sets": [
+    "interactable"
+   ]
+  },
+  {
+   "handle": "0x4",
+   "kind": "item",
+   "name": "g0-3",
+   "hot": {
+    "x": 395,
+    "y": 47
+   },
+   "rect": {
+    "x": 387,
+    "y": 27,
+    "w": 16,
+    "h": 24
+   },
+   "tile": 1004,
+   "hex_distance": 8,
+   "flags": [
+    "has_default_action",
+    "on_screen"
+   ],
+   "sets": [
+    "interactable"
+   ]
+  },
+  {
+   "handle": "0x5",
+   "kind": "item",
+   "name": "g0-4",
+   "hot": {
+    "x": 419,
+    "y": 15
+   },
+   "rect": {
+    "x": 411,
+    "y": -5,
+    "w": 16,
+    "h": 24
+   },
+   "tile": 1005,
+   "hex_distance": 10,
+   "flags": [
+    "has_default_action",
+    "on_screen"
+   ],
+   "sets": [
+    "interactable"
+   ]
+  },
+  {
+   "handle": "0x6",
+   "kind": "item",
+   "name": "g1-0",
+   "hot": {
+    "x": 370,
+    "y": 204
+   },
+   "rect": {
+    "x": 362,
+    "y": 184,
+    "w": 16,
+    "h": 24
+   },
+   "tile": 1006,
+   "hex_distance": 2,
+   "flags": [
+    "has_default_action",
+    "on_screen"
+   ],
+   "sets": [
+    "interactable"
+   ]
+  },
+  {
+   "handle": "0x7",
+   "kind": "item",
+   "name": "g1-1",
+   "hot": {
+    "x": 409,
+    "y": 211
+   },
+   "rect": {
+    "x": 401,
+    "y": 191,
+    "w": 16,
+    "h": 24
+   },
+   "tile": 1007,
+   "hex_distance": 4,
+   "flags": [
+    "has_default_action",
+    "on_screen"
+   ],
+   "sets": [
+    "interactable"
+   ]
+  },
+  {
+   "handle": "0x8",
+   "kind": "item",
+   "name": "g1-2",
+   "hot": {
+    "x": 448,
+    "y": 220
+   },
+   "rect": {
+    "x": 440,
+    "y": 200,
+    "w": 16,
+    "h": 24
+   },
+   "tile": 1008,
+   "hex_distance": 6,
+   "flags": [
+    "has_default_action",
+    "on_screen"
+   ],
+   "sets": [
+    "interactable"
+   ]
+  },
+  {
+   "handle": "0x9",
+   "kind": "item",
+   "name": "g1-3",
+   "hot": {
+    "x": 487,
+    "y": 232
+   },
+   "rect": {
+    "x": 479,
+    "y": 212,
+    "w": 16,
+    "h": 24
+   },
+   "tile": 1009,
+   "hex_distance": 8,
+   "flags": [
+    "has_default_action",
+    "on_screen"
+   ],
+   "sets": [
+    "interactable"
+   ]
+  },
+  {
+   "handle": "0xa",
+   "kind": "item",
+   "name": "g1-4",
+   "hot": {
+    "x": 525,
+    "y": 247
+   },
+   "rect": {
+    "x": 517,
+    "y": 227,
+    "w": 16,
+    "h": 24
+   },
+   "tile": 1010,
+   "hex_distance": 10,
+   "flags": [
+    "has_default_action",
+    "on_screen"
+   ],
+   "sets": [
+    "interactable"
+   ]
+  },
+  {
+   "handle": "0xb",
+   "kind": "item",
+   "name": "g2-0",
+   "hot": {
+    "x": 337,
+    "y": 247
+   },
+   "rect": {
+    "x": 329,
+    "y": 227,
+    "w": 16,
+    "h": 24
+   },
+   "tile": 1011,
+   "hex_distance": 2,
+   "flags": [
+    "has_default_action",
+    "on_screen"
+   ],
+   "sets": [
+    "interactable"
+   ]
+  },
+  {
+   "handle": "0xc",
+   "kind": "item",
+   "name": "g2-1",
+   "hot": {
+    "x": 348,
+    "y": 286
+   },
+   "rect": {
+    "x": 340,
+    "y": 266,
+    "w": 16,
+    "h": 24
+   },
+   "tile": 1012,
+   "hex_distance": 4,
+   "flags": [
+    "has_default_action",
+    "on_screen"
+   ],
+   "sets": [
+    "interactable"
+   ]
+  },
+  {
+   "handle": "0xd",
+   "kind": "item",
+   "name": "g2-2",
+   "hot": {
+    "x": 356,
+    "y": 325
+   },
+   "rect": {
+    "x": 348,
+    "y": 305,
+    "w": 16,
+    "h": 24
+   },
+   "tile": 1013,
+   "hex_distance": 6,
+   "flags": [
+    "has_default_action",
+    "on_screen"
+   ],
+   "sets": [
+    "interactable"
+   ]
+  },
+  {
+   "handle": "0xe",
+   "kind": "item",
+   "name": "g2-3",
+   "hot": {
+    "x": 361,
+    "y": 365
+   },
+   "rect": {
+    "x": 353,
+    "y": 345,
+    "w": 16,
+    "h": 24
+   },
+   "tile": 1014,
+   "hex_distance": 8,
+   "flags": [
+    "has_default_action",
+    "on_screen"
+   ],
+   "sets": [
+    "interactable"
+   ]
+  },
+  {
+   "handle": "0xf",
+   "kind": "item",
+   "name": "g2-4",
+   "hot": {
+    "x": 364,
+    "y": 405
+   },
+   "rect": {
+    "x": 356,
+    "y": 385,
+    "w": 16,
+    "h": 24
+   },
+   "tile": 1015,
+   "hex_distance": 10,
+   "flags": [
+    "has_default_action",
+    "on_screen"
+   ],
+   "sets": [
+    "interactable"
+   ]
+  },
+  {
+   "handle": "0x10",
+   "kind": "item",
+   "name": "g3-0",
+   "hot": {
+    "x": 273,
+    "y": 217
+   },
+   "rect": {
+    "x": 265,
+    "y": 197,
+    "w": 16,
+    "h": 24
+   },
+   "tile": 1016,
+   "hex_distance": 2,
+   "flags": [
+    "has_default_action",
+    "on_screen"
+   ],
+   "sets": [
+    "interactable"
+   ]
+  },
+  {
+   "handle": "0x11",
+   "kind": "item",
+   "name": "g3-1",
+   "hot": {
+    "x": 234,
+    "y": 228
+   },
+   "rect": {
+    "x": 226,
+    "y": 208,
+    "w": 16,
+    "h": 24
+   },
+   "tile": 1017,
+   "hex_distance": 4,
+   "flags": [
+    "has_default_action",
+    "on_screen"
+   ],
+   "sets": [
+    "interactable"
+   ]
+  },
+  {
+   "handle": "0x12",
+   "kind": "item",
+   "name": "g3-2",
+   "hot": {
+    "x": 195,
+    "y": 236
+   },
+   "rect": {
+    "x": 187,
+    "y": 216,
+    "w": 16,
+    "h": 24
+   },
+   "tile": 1018,
+   "hex_distance": 6,
+   "flags": [
+    "has_default_action",
+    "on_screen"
+   ],
+   "sets": [
+    "interactable"
+   ]
+  },
+  {
+   "handle": "0x13",
+   "kind": "item",
+   "name": "g3-3",
+   "hot": {
+    "x": 155,
+    "y": 241
+   },
+   "rect": {
+    "x": 147,
+    "y": 221,
+    "w": 16,
+    "h": 24
+   },
+   "tile": 1019,
+   "hex_distance": 8,
+   "flags": [
+    "has_default_action",
+    "on_screen"
+   ],
+   "sets": [
+    "interactable"
+   ]
+  },
+  {
+   "handle": "0x14",
+   "kind": "item",
+   "name": "g3-4",
+   "hot": {
+    "x": 115,
+    "y": 244
+   },
+   "rect": {
+    "x": 107,
+    "y": 224,
+    "w": 16,
+    "h": 24
+   },
+   "tile": 1020,
+   "hex_distance": 10,
+   "flags": [
+    "has_default_action",
+    "on_screen"
+   ],
+   "sets": [
+    "interactable"
+   ]
+  },
+  {
+   "handle": "0x15",
+   "kind": "item",
+   "name": "g4-0",
+   "hot": {
+    "x": 277,
+    "y": 175
+   },
+   "rect": {
+    "x": 269,
+    "y": 155,
+    "w": 16,
+    "h": 24
+   },
+   "tile": 1021,
+   "hex_distance": 2,
+   "flags": [
+    "has_default_action",
+    "on_screen"
+   ],
+   "sets": [
+    "interactable"
+   ]
+  },
+  {
+   "handle": "0x16",
+   "kind": "item",
+   "name": "g4-1",
+   "hot": {
+    "x": 244,
+    "y": 152
+   },
+   "rect": {
+    "x": 236,
+    "y": 132,
+    "w": 16,
+    "h": 24
+   },
+   "tile": 1022,
+   "hex_distance": 4,
+   "flags": [
+    "has_default_action",
+    "on_screen"
+   ],
+   "sets": [
+    "interactable"
+   ]
+  },
+  {
+   "handle": "0x17",
+   "kind": "item",
+   "name": "g4-2",
+   "hot": {
+    "x": 212,
+    "y": 127
+   },
+   "rect": {
+    "x": 204,
+    "y": 107,
+    "w": 16,
+    "h": 24
+   },
+   "tile": 1023,
+   "hex_distance": 6,
+   "flags": [
+    "has_default_action",
+    "on_screen"
+   ],
+   "sets": [
+    "interactable"
+   ]
+  },
+  {
+   "handle": "0x18",
+   "kind": "item",
+   "name": "g4-3",
+   "hot": {
+    "x": 182,
+    "y": 100
+   },
+   "rect": {
+    "x": 174,
+    "y": 80,
+    "w": 16,
+    "h": 24
+   },
+   "tile": 1024,
+   "hex_distance": 8,
+   "flags": [
+    "has_default_action",
+    "on_screen"
+   ],
+   "sets": [
+    "interactable"
+   ]
+  },
+  {
+   "handle": "0x19",
+   "kind": "item",
+   "name": "g4-4",
+   "hot": {
+    "x": 155,
+    "y": 71
+   },
+   "rect": {
+    "x": 147,
+    "y": 51,
+    "w": 16,
+    "h": 24
+   },
+   "tile": 1025,
+   "hex_distance": 10,
+   "flags": [
+    "has_default_action",
+    "on_screen"
+   ],
+   "sets": [
+    "interactable"
+   ]
+  },
+  {
+   "handle": "0x1a",
+   "kind": "item",
+   "name": "item under critter",
+   "hot": {
+    "x": 370,
+    "y": 204
+   },
+   "rect": {
+    "x": 362,
+    "y": 184,
+    "w": 16,
+    "h": 24
+   },
+   "tile": 1026,
+   "hex_distance": 2,
+   "flags": [
+    "has_default_action",
+    "on_screen"
+   ],
+   "sets": [
+    "interactable"
+   ]
+  },
+  {
+   "handle": "0x1b",
+   "kind": "item",
+   "name": "far-0",
+   "hot": {
+    "x": 358,
+    "y": -17
+   },
+   "rect": {
+    "x": 350,
+    "y": -37,
+    "w": 16,
+    "h": 24
+   },
+   "tile": 1027,
+   "hex_distance": 9,
+   "flags": [
+    "has_default_action",
+    "on_screen"
+   ],
+   "sets": [
+    "interactable"
+   ]
+  },
+  {
+   "handle": "0x1c",
+   "kind": "item",
+   "name": "far-1",
+   "hot": {
+    "x": 538,
+    "y": 169
+   },
+   "rect": {
+    "x": 530,
+    "y": 149,
+    "w": 16,
+    "h": 24
+   },
+   "tile": 1028,
+   "hex_distance": 9,
+   "flags": [
+    "has_default_action",
+    "on_screen"
+   ],
+   "sets": [
+    "interactable"
+   ]
+  },
+  {
+   "handle": "0x1d",
+   "kind": "item",
+   "name": "far-2",
+   "hot": {
+    "x": 416,
+    "y": 398
+   },
+   "rect": {
+    "x": 408,
+    "y": 378,
+    "w": 16,
+    "h": 24
+   },
+   "tile": 1029,
+   "hex_distance": 9,
+   "flags": [
+    "has_default_action",
+    "on_screen"
+   ],
+   "sets": [
+    "interactable"
+   ]
+  },
+  {
+   "handle": "0x1e",
+   "kind": "item",
+   "name": "far-3",
+   "hot": {
+    "x": 162,
+    "y": 353
+   },
+   "rect": {
+    "x": 154,
+    "y": 333,
+    "w": 16,
+    "h": 24
+   },
+   "tile": 1030,
+   "hex_distance": 9,
+   "flags": [
+    "has_default_action",
+    "on_screen"
+   ],
+   "sets": [
+    "interactable"
+   ]
+  },
+  {
+   "handle": "0x1f",
+   "kind": "item",
+   "name": "far-4",
+   "hot": {
+    "x": 126,
+    "y": 97
+   },
+   "rect": {
+    "x": 118,
+    "y": 77,
+    "w": 16,
+    "h": 24
+   },
+   "tile": 1031,
+   "hex_distance": 9,
+   "flags": [
+    "has_default_action",
+    "on_screen"
+   ],
+   "sets": [
+    "interactable"
+   ]
+  }
+ ],
+ "interactable_order": [
+  "0x1",
+  "0x2",
+  "0x3",
+  "0x4",
+  "0x5",
+  "0x6",
+  "0x7",
+  "0x8",
+  "0x9",
+  "0xa",
+  "0xb",
+  "0xc",
+  "0xd",
+  "0xe",
+  "0xf",
+  "0x10",
+  "0x11",
+  "0x12",
+  "0x13",
+  "0x14",
+  "0x15",
+  "0x16",
+  "0x17",
+  "0x18",
+  "0x19",
+  "0x1a",
+  "0x1b",
+  "0x1c",
+  "0x1d",
+  "0x1e",
+  "0x1f"
+ ],
+ "targets_order": []
+}

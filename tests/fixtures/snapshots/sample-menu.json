@@ -1,0 +1,136 @@
+{
+  "format": "fgp-snapshot",
+  "version": 1,
+  "name": "sample-menu",
+  "profile": "fo2",
+  "screen": {
+    "w": 640,
+    "h": 480
+  },
+  "screen_tag": "mainmenu",
+  "conditions": [],
+  "windows": [
+    {
+      "id": 1,
+      "z": 0,
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 640,
+        "h": 480
+      },
+      "tag": "mainmenu",
+      "flags": [],
+      "elements": [
+        {
+          "id": 0,
+          "rect": {
+            "x": 425,
+            "y": 163,
+            "w": 26,
+            "h": 26
+          },
+          "codes": {
+            "enter": -1,
+            "exit": -1,
+            "down": -1,
+            "up": 105,
+            "rdown": -1,
+            "rup": -1
+          },
+          "flags": []
+        },
+        {
+          "id": 1,
+          "rect": {
+            "x": 425,
+            "y": 206,
+            "w": 26,
+            "h": 26
+          },
+          "codes": {
+            "enter": -1,
+            "exit": -1,
+            "down": -1,
+            "up": 110,
+            "rdown": -1,
+            "rup": -1
+          },
+          "flags": []
+        },
+        {
+          "id": 2,
+          "rect": {
+            "x": 425,
+            "y": 249,
+            "w": 26,
+            "h": 26
+          },
+          "codes": {
+            "enter": -1,
+            "exit": -1,
+            "down": -1,
+            "up": 108,
+            "rdown": -1,
+            "rup": -1
+          },
+          "flags": []
+        },
+        {
+          "id": 3,
+          "rect": {
+            "x": 425,
+            "y": 292,
+            "w": 26,
+            "h": 26
+          },
+          "codes": {
+            "enter": -1,
+            "exit": -1,
+            "down": -1,
+            "up": 111,
+            "rdown": -1,
+            "rup": -1
+          },
+          "flags": []
+        },
+        {
+          "id": 4,
+          "rect": {
+            "x": 425,
+            "y": 335,
+            "w": 26,
+            "h": 26
+          },
+          "codes": {
+            "enter": -1,
+            "exit": -1,
+            "down": -1,
+            "up": 99,
+            "rdown": -1,
+            "rup": -1
+          },
+          "flags": []
+        },
+        {
+          "id": 5,
+          "rect": {
+            "x": 425,
+            "y": 378,
+            "w": 26,
+            "h": 26
+          },
+          "codes": {
+            "enter": -1,
+            "exit": -1,
+            "down": -1,
+            "up": 101,
+            "rdown": -1,
+            "rup": -1
+          },
+          "flags": []
+        }
+      ]
+    }
+  ]
+}

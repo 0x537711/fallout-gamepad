@@ -1,0 +1,112 @@
+{
+ "$comment": "an adjuster screen where 'vol' is reachable only with right",
+ "expect": "adjuster_trap",
+ "screens": {
+  "fo2": {
+   "menu": {
+    "screen": "menu",
+    "context": "menu",
+    "match": {
+     "screen_tag": "menu",
+     "window_tag": "menu"
+    },
+    "entry": {
+     "fixed": "a"
+    },
+    "fallback_chain": [
+     "a",
+     "cancel"
+    ],
+    "nodes": {
+     "a": {
+      "type": "button",
+      "bind": {
+       "element": {
+        "code_up": 10
+       }
+      },
+      "edges": {
+       "up": "cancel",
+       "down": "b",
+       "left": "edge",
+       "right": "edge"
+      },
+      "glyph": {
+       "anchor": "on_button",
+       "focus": "nav.activate"
+      }
+     },
+     "b": {
+      "type": "button",
+      "bind": {
+       "element": {
+        "code_up": 11
+       }
+      },
+      "edges": {
+       "up": "a",
+       "down": "cancel",
+       "left": "edge",
+       "right": "vol"
+      },
+      "glyph": {
+       "anchor": "on_button",
+       "focus": "nav.activate"
+      }
+     },
+     "cancel": {
+      "type": "button",
+      "bind": {
+       "element": {
+        "code_up": 12
+       }
+      },
+      "edges": {
+       "up": "b",
+       "down": "a",
+       "left": "edge",
+       "right": "edge"
+      },
+      "glyph": {
+       "always": "nav.back",
+       "anchor": "on_button",
+       "focus": "nav.activate"
+      }
+     },
+     "vol": {
+      "type": "adjuster",
+      "inc": "key:+",
+      "dec": "key:-",
+      "bind": {
+       "element": {
+        "code_up": 14
+       }
+      },
+      "edges": {
+       "up": "a",
+       "down": "cancel",
+       "left": "adjust:-1",
+       "right": "adjust:+1"
+      },
+      "glyph": {
+       "anchor": "ends",
+       "focus": "nav.left"
+      }
+     }
+    },
+    "back": "cancel",
+    "hints": [
+     {
+      "action": "nav.up",
+      "label": "hint.move"
+     },
+     {
+      "action": "nav.activate",
+      "label": "hint.select"
+     }
+    ],
+    "ignore": []
+   }
+  }
+ }
+}

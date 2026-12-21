@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/0x537711/fallout-gamepad/data/schema/hex.schema.json",
+  "title": "fallout-gamepad hex lattice",
+  "description": "Screen-space hex lattice per profile (architecture §3.10, data/profiles/hex.json). Offsets are logical px, +y down.",
+  "type": "object",
+  "required": ["version", "profiles", "lattices"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "const": 1 },
+    "about": { "type": "string" },
+    "profiles": {
+      "type": "object",
+      "description": "Profile name -> lattice name.",
+      "additionalProperties": { "type": "string" }
+    },
+    "lattices": { "type": "object", "additionalProperties": { "$ref": "#/$defs/lattice" } }
+  },
+  "$defs": {
+    "dir": { "enum": ["e", "ne", "nw", "w", "sw", "se", "ene", "n", "wnw", "wsw", "s", "ese"] },
+    "xy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "x": { "type": "integer" }, "y": { "type": "integer" } },
+      "required": ["x", "y"]
+    },
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dx", "dy"],
+      "properties": { "dx": { "type": "integer" }, "dy": { "type": "integer" }, "angle_deg": { "type": "number" } }
+    },
+    "lattice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["box", "centre", "neighbours", "between", "order"],
+      "properties": {
+        "box": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["w", "h"],
+          "properties": { "w": { "type": "integer", "minimum": 1 }, "h": { "type": "integer", "minimum": 1 } }
+        },
+        "centre": { "$ref": "#/$defs/xy" },
+        "neighbours": {
+          "type": "object",
+          "required": ["e", "ne", "nw", "w", "sw", "se"],
+          "additionalProperties": false,
+          "patternProperties": { "^(e|ne|nw|w|sw|se)$": { "$ref": "#/$defs/step" } }
+        },
+        "between": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["alternate"],
+            "properties": {
+              "alternate": { "type": "array", "items": { "enum": ["e", "ne", "nw", "w", "sw", "se"] }, "minItems": 2, "maxItems": 2 },
+              "net": { "$ref": "#/$defs/step" },
+              "angle_deg": { "type": "number" }
+            }
+          }
+        },
+        "order": { "type": "array", "items": { "$ref": "#/$defs/dir" }, "minItems": 12, "maxItems": 12, "uniqueItems": true }
+      }
+    }
+  }
+}

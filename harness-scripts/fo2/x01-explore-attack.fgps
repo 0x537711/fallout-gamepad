@@ -1,0 +1,59 @@
+# fgps v1
+# X01: RT outside combat (UX §4.4 "Out-of-combat attack"). On the fixture save fo2/arroyo-village
+# (slot 1; harness-scripts/saves.md), in exploration, unarmed (an attack is ready), RT on the focused Arroyo Villager asks
+# "Attack Arroyo Villager?" (not hostile), B answers No: nothing happens, no combat. Beside the
+# villager RT again and Yes: the engine's crosshair click on it, which starts combat with the
+# player's punch (the engine's attack counter moves, combat is on).
+#   fo-dev-run -g <scratch dir> -L fo2/arroyo-village -l 1 -x <this> -o <dir>
+profile fo2
+timeout 200s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+# slot 1, whatever slot data/savegame/slotdat.ini remembers: page 1, first slot
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+expect engine.combat.in_combat=false "world_focus.name=Arroyo Villager"
+dump x01x-explore
+
+# ---- RT: the non-hostile prompt; B is No and nothing happens ----
+trigger rt 1 100ms
+wait_until context=dbox 5s
+wait 500ms
+expect focus=second combat.counts.explore_attacks=1 combat.last.confirm=true
+dump x01x-confirm
+press b
+wait_until context=world.walk 5s
+wait 1s
+expect engine.combat.in_combat=false engine.combat.attacks=0 engine.combat.cmd.confirmed=0
+
+# ---- beside the villager: RT, Yes: combat starts with the punch ----
+move_to 20718
+wait_until host.player_moving=false 10s
+wait 1s
+expect "world_focus.name=Arroyo Villager"
+trigger rt 1 100ms
+wait_until context=dbox 5s
+wait 500ms
+focus first
+press a
+wait_until engine.combat.attacks=1 10s
+wait 1s
+expect engine.combat.in_combat=true engine.combat.cmd.confirmed=1 engine.combat.cmd.result=1 engine.combat.cmd.aimed=0 combat.counts.explore_attacks=2
+dump x01x-attacked
+exit

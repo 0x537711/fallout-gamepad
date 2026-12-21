@@ -1,0 +1,306 @@
+{
+  "$schema": "../schema/bindings.schema.json",
+  "name": "default",
+  "about": "Default bindings (UX §2.3, §2.6, §2.7, §4.21, §4.23). Per context: stick roles and one entry per input; a context without an entry for an input inherits it from its parent chain, and \"none\" blocks inheritance. Contexts marked \"provisional\" depend on an owner question still open (UX §9: the place-naming audit and the world map, decided in batch 4). \"pending\": true marks actions whose consuming module is not built yet. Data: CC0.",
+  "contexts": {
+    "global": {
+      "doc": "Nothing is bound here: the recovery chord (View + Menu held) lives in the gesture engine.",
+      "sticks": { "ls": "off", "rs": "off" },
+      "inputs": {}
+    },
+
+    "ui": {
+      "doc": "UX §2.6: every focus screen.",
+      "sticks": { "ls": "nav", "rs": "scroll" },
+      "inputs": {
+        "dpad_up": { "press": "nav.up", "repeat": "nav" },
+        "dpad_down": { "press": "nav.down", "repeat": "nav" },
+        "dpad_left": { "press": "nav.left", "repeat": "nav" },
+        "dpad_right": { "press": "nav.right", "repeat": "nav" },
+        "ls_up": { "press": "nav.up", "repeat": "nav" },
+        "ls_down": { "press": "nav.down", "repeat": "nav" },
+        "ls_left": { "press": "nav.left", "repeat": "nav" },
+        "ls_right": { "press": "nav.right", "repeat": "nav" },
+        "a": "nav.activate",
+        "b": "nav.back",
+        "x": "nav.secondary",
+        "y": "nav.tertiary",
+        "lb": "nav.region_prev",
+        "rb": "nav.region_next",
+        "lt": { "press": "nav.page_up", "repeat": "nav" },
+        "rt": { "press": "nav.page_down", "repeat": "nav" },
+        "menu": "nav.commit",
+        "view": "none"
+      }
+    },
+    "mainmenu": {
+      "doc": "UX §4.1. Everything inherits §2.6; B, X, Y, LB/RB, LT/RT and Menu are declared edges of the screen's graph (B never quits).",
+      "inputs": {}
+    },
+    "charselect": { "doc": "LB/RB previous/next premade: the graph's regions.", "inputs": {} },
+    "editor": { "inputs": {} },
+    "perk": { "inputs": {} },
+    "options": { "doc": "Y opens Controller settings (UX §4.19.1). Bound here until the options graph (S-xx) exists; that graph may use the tertiary activation lib:open:controller instead.", "inputs": { "y": "libscreen.open:controller" } },
+    "libscreen": { "doc": "Library-drawn screens (Controller settings, Tuning): everything inherits §2.6.", "inputs": {} },
+    "prefs": { "inputs": {} },
+    "saveload": { "inputs": {} },
+    "dialog": {
+      "doc": "B focuses the last reply (graph back rule); the reply guard lives in the focus runtime. RS up/down step the speech text (the graph's text_scroll; LT/RT page it through the ui context's nav.page_*).",
+      "inputs": {
+        "rs_up": { "press": "nav.scroll_up", "repeat": "nav" },
+        "rs_down": { "press": "nav.scroll_down", "repeat": "nav" }
+      }
+    },
+    "review": { "inputs": {} },
+    "barter": { "doc": "Menu = Offer (nav.commit).", "inputs": {} },
+    "inventory": {
+      "doc": "V01: a tap of A is nav.activate as everywhere; holding A holds the engine's own item menu (nav.hold_menu: the graph's hold_menu node field), the release picks.",
+      "inputs": { "a": { "tap": "nav.activate", "wheel": "nav.hold_menu" } }
+    },
+    "loot": { "doc": "X = Take All (nav.secondary).", "inputs": {} },
+    "counter": { "doc": "X minimum, Y all, LT/RT -10/+10: the graph's secondary/tertiary/page actions.", "inputs": {} },
+    "itempicker": { "inputs": {} },
+    "skilldex": { "inputs": {} },
+    "calledshot": { "inputs": {} },
+    "pipboy": { "inputs": {} },
+    "automap": { "doc": "Opened from the shortcuts wheel; B closes; View is the hint peek as everywhere (UX §4.15).", "inputs": {} },
+    "townmap": { "inputs": {} },
+    "elevator": { "inputs": {} },
+    "dbox": { "inputs": {} },
+    "osk": {
+      "doc": "UX §4.23.",
+      "sticks": { "ls": "nav", "rs": "off" },
+      "inputs": {
+        "a": { "press": "osk.type", "pending": true },
+        "x": { "press": "osk.backspace", "repeat": "nav", "pending": true },
+        "y": { "press": "osk.space", "pending": true },
+        "lt": { "press": "osk.shift", "pending": true },
+        "rt": "none",
+        "lb": { "press": "osk.caret_left", "repeat": "nav", "pending": true },
+        "rb": { "press": "osk.caret_right", "repeat": "nav", "pending": true },
+        "menu": { "press": "osk.done", "pending": true },
+        "b": { "press": "osk.close", "pending": true }
+      }
+    },
+
+    "movie": {
+      "doc": "UX §4.21: A never skips; B or Menu skip with two presses (or a hold, guard.movie_skip_mode).",
+      "inputs": {
+        "b": {
+          "press": "movie.skip:key:escape",
+          "variants": { "tunable": "guard.movie_skip_mode", "hold": { "hold": "key:escape", "threshold": "guard.movie_skip_hold_ms" } }
+        },
+        "menu": {
+          "press": "movie.skip:key:escape",
+          "variants": { "tunable": "guard.movie_skip_mode", "hold": { "hold": "key:escape", "threshold": "guard.movie_skip_hold_ms" } }
+        }
+      }
+    },
+    "slides": {
+      "doc": "Ending slides: same skip as movies.",
+      "inputs": {
+        "b": {
+          "press": "movie.skip:key:escape",
+          "variants": { "tunable": "guard.movie_skip_mode", "hold": { "hold": "key:escape", "threshold": "guard.movie_skip_hold_ms" } }
+        },
+        "menu": {
+          "press": "movie.skip:key:escape",
+          "variants": { "tunable": "guard.movie_skip_mode", "hold": { "hold": "key:escape", "threshold": "guard.movie_skip_hold_ms" } }
+        }
+      }
+    },
+    "credits": {
+      "doc": "One press exits.",
+      "inputs": { "b": "key:escape", "menu": "key:escape" }
+    },
+    "death": {
+      "doc": "A, B or Menu continue after the entry guard (contexts.json entry_guard). Which key the death screen takes is unverified in play.",
+      "inputs": {
+        "a": { "press": "key:escape", "note": "continue key unverified" },
+        "b": { "press": "key:escape", "note": "continue key unverified" },
+        "menu": { "press": "key:escape", "note": "continue key unverified" }
+      }
+    },
+
+    "fallback": {
+      "doc": "UX §3.9 / §2.7 fallback row. nav.* are interpreted by the fallback ladder here.",
+      "inputs": {
+        "x": { "press": "fallback.digit", "pending": true },
+        "y": { "press": "fallback.right_click", "pending": true },
+        "menu": "key:return",
+        "b": { "tap": "nav.back", "hold": "key:escape", "threshold": "guard.fallback_escape_ms" }
+      }
+    },
+
+    "world": {
+      "doc": "UX §2.3, the table shared by exploration and combat. Owner decisions (2026-12-19): hold LB browses things with RS; the action wheel on the focus opens on hold A (steered with LS; walking stops) or hold RB (steered with RS), the same wheel either way, and releasing the button picks, or cancels with the stick centred; tap A is the default action; tap RB does nothing; shortcuts wheel on hold Menu, View = Inventory, D-pad up/down = swap hands / attack mode (hold: sneak).",
+      "sticks": { "ls": "walk", "rs": "off" },
+      "inputs": {
+        "lb": { "held": "select.browse", "aim": "right" },
+        "rb": {
+          "wheel": "radial.open:object", "aim": "right",
+          "variants": { "tunable": "hold.radial_mode", "toggle": { "wheel": "radial.open:object", "aim": "right", "toggle": true } }
+        },
+        "lt": {
+          "held": "camera.look", "tap": "camera.center", "threshold": "camera.tap_ms",
+          "variants": { "tunable": "hold.camera_mode", "toggle": { "press": "camera.look_toggle" } }
+        },
+        "dpad_left": { "press": "target.prev", "repeat": "nav" },
+        "dpad_right": { "press": "target.next", "repeat": "nav" },
+        "dpad_up": "host:swap_hands",
+        "dpad_down": {
+          "tap": "host:attack_mode", "hold": "host:sneak", "pending": true,
+          "variants": { "tunable": "hold.sneak_mode", "skilldex": { "press": "host:attack_mode" } }
+        },
+        "a": {
+          "tap": "world.interact", "wheel": "radial.open:object", "aim": "left", "threshold": "hold.action_wheel_ms",
+          "variants": { "tunable": "hold.radial_mode", "toggle": { "tap": "world.interact", "wheel": "radial.open:object", "aim": "left", "threshold": "hold.action_wheel_ms", "toggle": true } }
+        },
+        "b": { "press": "world.cancel" },
+        "x": { "press": "host:reload", "pending": true },
+        "y": { "tap": "world.look", "hold_confirm": "host:combat_button", "confirm": "hold.enter_combat_ms", "pending": true },
+        "rt": {
+          "tap": "host:use_active_item", "hold": "attack.aimed", "threshold": "hold.rt_ms", "pending": true,
+          "variants": { "tunable": "hold.aimed_shot_on_hold", "false": { "tap": "host:use_active_item" } }
+        },
+        "view": { "tap": "host:inventory", "hold": "log.focus", "pending": true },
+        "menu": {
+          "tap": "host:options", "wheel": "radial.open:shortcuts", "aim": "either",
+          "variants": { "tunable": "hold.radial_mode", "toggle": { "tap": "host:options", "wheel": "radial.open:shortcuts", "aim": "either", "toggle": true } }
+        }
+      }
+    },
+    "world.walk": {
+      "doc": "RT on the focus with an attack ready: the engine's crosshair click (starts combat); hold RT the aimed one. Otherwise tap RT is the item button and hold RT does nothing (world/combat.h).",
+      "inputs": {
+        "rt": {
+          "tap": "attack.fire", "hold": "attack.aimed", "threshold": "hold.rt_ms",
+          "variants": { "tunable": "hold.aimed_shot_on_hold", "false": { "press": "attack.fire" } }
+        }
+      }
+    },
+    "combat.turn": {
+      "provisional": "UX §9 question C, decide in batch 4: the destination hex is kept as recommended.",
+      "doc": "UX §2.3 combat column, §4.4.",
+      "sticks": { "ls": "dest", "rs": "off" },
+      "inputs": {
+        "y": {
+          "tap": "world.look", "hold_confirm": "combat.end", "confirm": "hold.end_turn_ms",
+          "variants": {
+            "tunable": "hold.end_turn_mode",
+            "tap_confirm": { "tap": "world.look", "hold": "combat.end_turn_ask", "pending": true },
+            "tap": { "tap": "world.look", "hold": "combat.end" }
+          }
+        },
+        "rt": {
+          "tap": "attack.fire", "hold": "attack.aimed", "threshold": "hold.rt_ms",
+          "variants": { "tunable": "hold.aimed_shot_on_hold", "false": { "press": "attack.fire" } }
+        }
+      }
+    },
+    "combat.wait": {
+      "doc": "Only the camera, choosing a thing, Y tap (look) and Menu respond.",
+      "sticks": { "ls": "off", "rs": "off" },
+      "inputs": {
+        "lt": {
+          "held": "camera.look", "tap": "camera.center", "threshold": "camera.tap_ms",
+          "variants": { "tunable": "hold.camera_mode", "toggle": { "press": "camera.look_toggle" } }
+        },
+        "lb": { "held": "select.browse", "aim": "right" },
+        "rb": "none",
+        "dpad_left": { "press": "target.prev", "repeat": "nav" },
+        "dpad_right": { "press": "target.next", "repeat": "nav" },
+        "y": { "tap": "world.look", "pending": true },
+        "menu": {
+          "tap": "host:options", "wheel": "radial.open:shortcuts", "aim": "either",
+          "variants": { "tunable": "hold.radial_mode", "toggle": { "tap": "host:options", "wheel": "radial.open:shortcuts", "aim": "either", "toggle": true } }
+        }
+      }
+    },
+    "targeting.attack": {
+      "doc": "UX §2.7 targeting.attack row, §4.4. The left stick does nothing.",
+      "sticks": { "ls": "off", "rs": "off" },
+      "inputs": {
+        "a": { "press": "targeting.confirm", "pending": true },
+        "b": { "press": "targeting.cancel", "pending": true },
+        "rb": "none",
+        "rt": {
+          "tap": "targeting.confirm", "hold": "attack.aimed", "threshold": "hold.rt_ms", "pending": true,
+          "variants": { "tunable": "hold.aimed_shot_on_hold", "false": { "press": "targeting.confirm", "pending": true } }
+        }
+      }
+    },
+    "targeting.use": {
+      "doc": "UX §2.7 targeting.use row, §4.5 (world/use.h). D-pad left/right step and hold LB browses over the legal targets only (Self first where listed); A applies with one click in the engine's use mode, B cancels.",
+      "sticks": { "ls": "off", "rs": "off" },
+      "inputs": {
+        "a": { "press": "targeting.confirm" },
+        "b": { "press": "targeting.cancel" },
+        "rb": "none",
+        "x": "none",
+        "rt": "none"
+      }
+    },
+    "world.look": {
+      "doc": "LT held: RS pans; LS still walks; everything else inherited.",
+      "sticks": { "rs": "pan" },
+      "inputs": {}
+    },
+    "world.select": {
+      "doc": "LB held, browsing (UX §4.3): A, X, Y, RB, RT and LT are ignored; B cancels; D-pad left/right page the groups of things.",
+      "sticks": { "rs": "select" },
+      "inputs": {
+        "a": "none",
+        "x": "none",
+        "y": "none",
+        "rt": "none",
+        "lt": "none",
+        "rb": "none",
+        "b": "select.cancel",
+        "dpad_left": { "press": "select.page_prev" },
+        "dpad_right": { "press": "select.page_next" }
+      }
+    },
+    "radial.object": {
+      "doc": "Action wheel (hold A: the left stick steers; hold RB: the right stick steers; UX §2.4). Releasing the button over a wedge picks; releasing it with the stick centred closes with nothing done (wheel.action_stay_open). Nothing walks while it is open, and after it closes the left stick counts again only once it has been neutral. In toggle mode A picks.",
+      "sticks": { "ls": "wheel", "rs": "wheel" },
+      "inputs": {
+        "a": "radial.pick",
+        "b": "radial.close"
+      }
+    },
+    "radial.shortcuts": {
+      "doc": "Shortcuts wheel (hold Menu, UX §2.5): Menu is under the right thumb, so either stick steers and a release with nothing highlighted keeps it open (wheel.stay_open); then A picks.",
+      "sticks": { "ls": "wheel", "rs": "wheel" },
+      "inputs": {
+        "a": "radial.pick",
+        "b": "radial.close"
+      }
+    },
+    "worldmap": {
+      "provisional": "UX §9 question D, decide in batch 4: world map without a marker (steer with LS, step known places).",
+      "doc": "UX §4.16.",
+      "sticks": { "ls": "steer_party", "rs": "off" },
+      "inputs": {
+        "ls_up": "none",
+        "ls_down": "none",
+        "ls_left": "none",
+        "ls_right": "none",
+        "dpad_left": { "press": "worldmap.place_prev", "repeat": "nav" },
+        "dpad_right": { "press": "worldmap.place_next", "repeat": "nav" },
+        "a": "worldmap.activate",
+        "b": "worldmap.cancel",
+        "x": "worldmap.town",
+        "y": "none",
+        "lb": "none",
+        "rb": "none",
+        "rt": "none",
+        "menu": "none",
+        "lt": {
+          "held": "camera.look", "tap": "camera.center", "pending": true,
+          "variants": { "tunable": "hold.camera_mode", "toggle": { "press": "camera.look_toggle", "pending": true } }
+        }
+      }
+    }
+  }
+}

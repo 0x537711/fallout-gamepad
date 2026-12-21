@@ -1,0 +1,108 @@
+# fgps v1
+# WM1: world-map steering, place stepping and A travel / enter (UX 4.16, architecture 3.12).
+# Loads fo2/arroyo-temple into slot 1 and opens the world map with the harness-only host action
+# worldmap (engine branch dev/gamepad-wm1). Run it in a private copy of the game dir whose
+# data/config/game#patch.cfg turns random encounters off ([worldmap] encounter_fix=1,
+# encounter_rate=1000000; harness-scripts/saves.md, "WM1"), so a long trip is not cut short:
+#   tools/fo-dev-run -g fallout2-wm1 -L fo2/arroyo-temple -l 1 -x harness-scripts/fo2/wm1-worldmap.fgps -o /tmp/wm1-fo2
+# Checks, mechanics only:
+#   1. steer north 2 s: the party moved north (steer_dy < 0, no sideways drift), and after the
+#      release it is stopped and its position stays the same for 1 s;
+#   2. D-pad right steps the known places nearest first: Arroyo, then Klamath; A travels there,
+#      the party arrives with the place still chosen, and A enters it (its map loads);
+#   3. A with nothing chosen travels to the list's focused row's place (not enter where the party
+#      is); then a scripted route of stick legs around Klamath: no stuck steering, no position off the map,
+#      no movement after a release.
+profile fo2
+timeout 290s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+# slot 1, whatever slot data/savegame/slotdat.ini remembers: page 1, first slot
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+# The first entry into the starting place loads its map (and marks it visited); a new game knows
+# Klamath only after that.
+host worldmap
+wait_until context=worldmap modules.worldmap.active=true 30s
+wait 1s
+press a
+wait_until context=world.walk host.player_tile>=0 60s
+wait 3s
+host worldmap
+wait_until context=worldmap modules.worldmap.active=true 30s
+wait 1s
+expect modules.worldmap.current="Arroyo" modules.worldmap.chosen=-1
+dump wm1-start
+# 1. steer north for 2 s, release
+stick left 0 -1 2s
+expect modules.worldmap.engaged=false modules.worldmap.steer_dy<=-20 modules.worldmap.steer_dx>=-2 modules.worldmap.steer_dx<=2
+wait 1200ms
+expect modules.worldmap.traveling=false modules.worldmap.rest_ms>=1000 modules.worldmap.stops>=1
+dump wm1-north
+# 2. step to Klamath, travel, arrive, enter
+press dpad_right
+wait 200ms
+expect modules.worldmap.chosen_name="Arroyo"
+press dpad_right
+wait 200ms
+expect modules.worldmap.chosen_name="Klamath" modules.worldmap.travels=0
+dump wm1-chosen
+press a
+wait_until modules.worldmap.traveling=true 5s
+expect modules.worldmap.travels=1
+wait_until modules.worldmap.current="Klamath" modules.worldmap.traveling=false 150s
+wait 500ms
+expect modules.worldmap.chosen_name="Klamath" modules.worldmap.chosen_current=true
+dump wm1-arrived
+press a
+wait_until context=world.walk host.player_tile>=0 60s
+expect modules.worldmap.enters>=1
+wait 3s
+dump wm1-entered
+# 3. a route of stick legs around Klamath
+host worldmap
+wait_until context=worldmap modules.worldmap.active=true 30s
+wait 1s
+# A with nothing chosen acts on the list's focused row (the first row, Arroyo), not on the place
+# the party is on; A again stops the trip
+step
+expect modules.worldmap.chosen=-1 modules.worldmap.current="Klamath" focus=towns modules.focus.item=0
+press a
+wait_until modules.worldmap.traveling=true 5s
+expect modules.worldmap.chosen_name="Arroyo" modules.worldmap.source="list" modules.worldmap.travels=2 modules.worldmap.enters=2
+dump wm1-a-on-row
+press a
+wait_until modules.worldmap.traveling=false 5s
+wait 1s
+stick left 1 0 1500ms
+wait 300ms
+stick left 0 1 1500ms
+wait 300ms
+stick left -1 0 1500ms
+wait 300ms
+stick left 0 -1 1500ms
+wait 300ms
+stick left 0.7 -0.7 1s
+stick left -0.7 0.7 1s
+wait 300ms
+stick left 0 -1 3s
+wait 1200ms
+expect modules.worldmap.stuck=0 modules.worldmap.off_map=0 modules.worldmap.runaway=0 modules.worldmap.traveling=false modules.worldmap.rest_ms>=1000
+dump wm1-route
+exit

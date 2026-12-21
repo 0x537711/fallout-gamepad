@@ -1,0 +1,124 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+/*
+ * `choose_audit [report=NAME] [still=DUR]`: the choosing-things audit on the live scene
+ * (architecture §6.7, UX §8.4 layer 1, task R02). The same gates as the offline
+ * tools/choose-audit, but driven through the script device against the running game, so NPCs keep
+ * moving and the engine answers every query:
+ *
+ *   still      no input for DUR (default 60 s): the focus never changes; then LB held with the
+ *              right stick still on the first slot's direction for kBrowseStillUs: the highlight
+ *              never changes
+ *   stepping   from the automatic focus, D-pad right n times and (after B and the freeze time)
+ *              D-pad left n times, n = the set size at the start of the round: every candidate
+ *              present for the whole round is visited exactly once (when the set lost a member
+ *              during the round, its frozen order is shorter and a repeat is not a failure)
+ *   pointing   per browse page (the pages the module snapshotted at LB down): the right stick
+ *              swept through 360 degrees in 1 degree steps, one step per poll, highlights every
+ *              slot of the page; and for every slot, LB + point at its assigned direction +
+ *              release both chooses it (a candidate that vanished meanwhile is skipped)
+ *   highlight  every poll outside browsing: the things outlined FGP_HL_FOCUS (by the library)
+ *              among the candidates are exactly the focus, and it is what an A press acts on
+ *   drawn      every poll while browsing: the draw list holds only the world focus label and hint
+ * Data (no pass mark): slice widths, share beyond page 1, direction error, steps to reach.
+ * The set is `interactable` (`targets` in combat, the module's rule). A gate failure is a script
+ * failure; the report goes to NAME.json in the dump dir (default choose-audit-<NN>).
+ */
+#ifndef FGP_HARNESS_AUDIT_H
+#define FGP_HARNESS_AUDIT_H
+
+#include "core/ctx_internal.h"
+
+#include <cstdint>
+#include <deque>
+#include <functional>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
+namespace fgp {
+namespace harness {
+
+constexpr uint64_t kAuditStillUs = 60ull * 1000000; /* UX §8.4: 60 s of a live scene */
+constexpr uint64_t kBrowseStillUs = 2000000;
+constexpr int kAuditInputPolls = 3; /* polls after an input has drained before reading state */
+
+class LiveAudit {
+public:
+    LiveAudit(const std::string &report, uint64_t still_us);
+
+    /** Advance; true when the audit is finished. */
+    bool tick(Ctx &ctx);
+    std::string waiting_for() const { return why_; }
+    const std::string &report_name() const { return report_; }
+    char *report_json(Ctx &ctx) const;
+    const std::vector<std::string> &failures() const { return failures_all_; }
+    std::string summary_line() const;
+
+private:
+    using Step = std::function<bool(Ctx &)>;
+    void plan(Ctx &ctx);
+    void check_tick(Ctx &ctx);
+    std::vector<fgp_handle> set_now(Ctx &ctx) const;
+    std::string name(fgp_handle h) const;
+    static void add(std::vector<std::string> &v, const std::string &m);
+
+    /* step builders */
+    void push(Step s) { steps_.push_back(std::move(s)); }
+    /** From inside a running step: run `s` right after it (in insertion order). */
+    void insert(Step s) { insert_.push_back(std::move(s)); }
+    Step page_step(int pi);
+    Step choose_step(fgp_handle h);
+    Step settle();
+
+    std::string report_, why_;
+    uint64_t still_us_;
+    bool started_ = false, done_ = false;
+    std::deque<Step> steps_;
+    std::vector<Step> insert_;
+    uint32_t polls_ = 0;
+    uint64_t start_us_ = 0, end_us_ = 0;
+
+    /* scene */
+    bool combat_ = false;
+    std::vector<fgp_handle> want_;
+    std::map<fgp_handle, std::string> names_;
+    fgp_handle auto_focus_ = FGP_HANDLE_NONE;
+
+    /* step-local scratch */
+    int counter_ = 0;
+    uint64_t mark_us_ = 0;
+    uint32_t mark_poll_ = 0;
+    fgp_handle mark_h_ = FGP_HANDLE_NONE, mark_h2_ = FGP_HANDLE_NONE;
+    double deg_ = 0;
+    int pg_ = 0, pg_count_ = 0; /* choose step: h's page at LB down, of how many */
+    std::string choose_ctx_;    /* choose step: what was highlighted before the release */
+    bool flag_ = false;
+    std::vector<fgp_handle> seen_;
+    std::vector<fgp_handle> round_set_;
+    int page_count_ = 0;
+
+    /* gates */
+    std::vector<std::string> fail_step_, fail_point_, fail_hl_, fail_still_, fail_drawn_;
+    std::vector<std::string> notes_;
+    std::vector<std::string> failures_all_;
+    bool browsing_seen_ = false;
+    uint64_t still_changes_ = 0;
+    /* data */
+    std::vector<double> widths_, dir_err_;
+    std::map<fgp_handle, int> steps_to_;
+    std::set<fgp_handle> reached_;
+    std::set<fgp_handle> left_in_sweep_; /* out of the set at some sweep poll (a critter walked
+                                            off): the browser dropped it for that LB hold */
+    std::set<fgp_handle> in_pages_;
+    int pages_ = 0, beyond_first_ = 0, scope_total_ = 0;
+    int chosen_ok_ = 0, chosen_tried_ = 0;
+};
+
+} // namespace harness
+} // namespace fgp
+
+#endif

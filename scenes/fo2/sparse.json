@@ -1,0 +1,113 @@
+{
+	"format":	"fgp-scene",
+	"version":	1,
+	"profile":	"fo2",
+	"tick":	215,
+	"on_map":	true,
+	"map_generation":	3,
+	"screen":	{
+		"w":	1280,
+		"h":	720
+	},
+	"player":	{
+		"tile":	17700,
+		"x":	640,
+		"y":	310,
+		"flags":	8
+	},
+	"camera_center_tile":	17700,
+	"in_combat":	false,
+	"candidates":	[{
+			"handle":	"0x1",
+			"kind":	"scenery",
+			"name":	"Elevator Stub",
+			"hot":	{
+				"x":	864,
+				"y":	142
+			},
+			"rect":	{
+				"x":	864,
+				"y":	142,
+				"w":	1,
+				"h":	1
+			},
+			"tile":	16286,
+			"hex_distance":	14,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x3",
+			"kind":	"exit_grid",
+			"name":	"Exit Grid: Squatters",
+			"hot":	{
+				"x":	208,
+				"y":	346
+			},
+			"rect":	{
+				"x":	113,
+				"y":	323,
+				"w":	127,
+				"h":	48
+			},
+			"tile":	16915,
+			"hex_distance":	15,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x2",
+			"kind":	"door",
+			"name":	"Elevator Door",
+			"hot":	{
+				"x":	928,
+				"y":	107
+			},
+			"rect":	{
+				"x":	899,
+				"y":	62,
+				"w":	59,
+				"h":	88
+			},
+			"tile":	16484,
+			"hex_distance":	16,
+			"flags":	["locked", "on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x10",
+			"kind":	"critter",
+			"name":	"Phil",
+			"hot":	{
+				"x":	1212,
+				"y":	237
+			},
+			"rect":	{
+				"x":	1201,
+				"y":	203,
+				"w":	29,
+				"h":	64
+			},
+			"tile":	18880,
+			"hex_distance":	20,
+			"flags":	["on_screen", "can_talk", "neutral", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x6",
+			"kind":	"door",
+			"name":	"Door",
+			"hot":	{
+				"x":	1264,
+				"y":	110
+			},
+			"rect":	{
+				"x":	1249,
+				"y":	60,
+				"w":	37,
+				"h":	85
+			},
+			"tile":	17473,
+			"hex_distance":	27,
+			"flags":	["locked", "on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}],
+	"interactable_order":	["0x1", "0x3", "0x2", "0x10", "0x6"],
+	"targets_order":	["0x10", "0x1", "0x3", "0x2", "0x6"]
+}

@@ -1,0 +1,50 @@
+{
+	"format":	"fgp-choose-audit",
+	"version":	1,
+	"live":	true,
+	"profile":	"fo2",
+	"player_tile":	17700,
+	"pass":	true,
+	"set":	"interactable",
+	"candidates":	5,
+	"automatic_focus":	"nothing",
+	"still_s":	60,
+	"duration_s":	93,
+	"names":	["Elevator Stub (0x1)", "Exit Grid: Squatters (0x3)", "Elevator Door (0x2)", "Phil (0x10)", "Door (0x6)"],
+	"gates":	{
+		"stepping":	{
+			"pass":	true,
+			"failures":	[]
+		},
+		"pointing":	{
+			"pass":	true,
+			"failures":	[]
+		},
+		"highlight":	{
+			"pass":	true,
+			"failures":	[]
+		},
+		"still":	{
+			"pass":	true,
+			"failures":	[]
+		},
+		"drawn":	{
+			"pass":	true,
+			"failures":	[]
+		}
+	},
+	"notes":	[],
+	"data":	{
+		"pages":	1,
+		"share_beyond_first_page":	0,
+		"slice_width_min_deg":	15,
+		"slice_width_median_deg":	81.44687202244107,
+		"direction_error_max_deg":	63.9279871658442,
+		"direction_error_median_deg":	13.308622920117791,
+		"steps_max":	3,
+		"steps_median":	2,
+		"still_focus_changes":	0,
+		"pointed_choices":	5,
+		"pointed_choices_ok":	5
+	}
+}

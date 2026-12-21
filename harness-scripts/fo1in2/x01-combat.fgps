@@ -1,0 +1,90 @@
+# fgps v1
+# X01: combat targeting on the fixture save fo1in2/scene-fight (Vault 13 cave, in combat on the
+# player's turn, 6 AP, a Cave Rat beside the player and more farther off; harness-scripts/saves.md):
+#   fo-dev-run -g <scratch dir> -L fo1in2/scene-fight -l 1 -x <this> -o <dir>
+# Mechanics only. The turn starts on the nearest hostile in sight; D-pad steps to the next rat and
+# back; hold RT opens the engine's body-part screen, B clicks Cancel (no AP spent), Torso + A fires
+# the aimed punch (3 AP); hold Y ends the turn: combat.can_end is 0 once the rats are hitting
+# back; when it says 1 while rats outside the fight would still join, the engine refuses to end
+# combat (its message) and ends the turn instead, so the hold never does nothing. Next turn: RT tap twice; AP and the
+# rat's HP change in the host JSON (each hit is the engine's roll).
+profile fo1in2
+timeout 280s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 60s
+wait 2s
+wait_until context=combat.turn 60s
+wait 1s
+expect engine.combat.rounds=0 engine.player.ap=6 combat.active=true "world_focus.name=Cave Rat" world_focus.source=auto
+dump x01-turn-start
+
+# ---- step to the next rat and back to the near one (hostiles nearest first) ----
+press dpad_right
+wait 200ms
+expect world_focus.source=step world_focus.step.pos=2
+press dpad_left
+wait 200ms
+expect world_focus.source=step world_focus.step.pos=1 "world_focus.name=Cave Rat"
+dump x01-stepped
+
+# ---- hold RT: the body-part screen; B clicks Cancel and nothing is spent ----
+trigger rt 1 800ms
+wait_until screen=calledshot 5s
+wait 800ms
+expect context=calledshot focus=torso combat.counts.aimed=1
+dump x01-calledshot
+press b
+wait_until screen!=calledshot 5s
+wait 500ms
+expect engine.player.ap=6 engine.combat.attacks=0
+
+# ---- hold RT again: left to Head, back to Torso, A fires ----
+trigger rt 1 800ms
+wait_until screen=calledshot 5s
+wait 800ms
+press dpad_left
+wait 200ms
+expect focus=head
+press dpad_right
+wait 200ms
+expect focus=torso
+press a
+wait_until screen!=calledshot 5s
+wait_until engine.combat.attacks=1 5s
+wait 1500ms
+expect engine.combat.hit_location=3 engine.combat.cmd.aimed=1 engine.player.ap=3
+dump x01-aimed
+
+# ---- hold Y: the turn ends (end turn, or a refused end combat) ----
+hold y 700ms
+wait_until engine.combat.rounds=1 context=combat.turn 60s
+wait 1s
+expect combat.can_end>=0 engine.combat.in_combat=true engine.player.ap=6
+dump x01-turn-ended
+
+# ---- next turn: two punches (6 AP; the engine ends the turn at 0) ----
+trigger rt 1 100ms
+wait 2500ms
+trigger rt 1 100ms
+wait 2500ms
+wait_until engine.combat.rounds=2 context=combat.turn 60s
+expect engine.combat.attacks=3 engine.combat.target_hp_lost_total>0
+dump x01-hp
+exit

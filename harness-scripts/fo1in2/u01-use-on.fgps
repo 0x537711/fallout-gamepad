@@ -1,0 +1,79 @@
+# fgps v1
+# U01 live acceptance (targeting.use, UX §4.5) on the fixture save fo1in2/u01-casino
+# (harness-scripts/saves.md): Gizmo's casino, Lockpick 200 %, a Stimpak in the active hand.
+#   fo-dev-run -g fallout1in2-u01 -L fo1in2/u01-casino -l 21 -x <this> -o <dir> -- --dev-load-game=21
+# 1. First Aid on self: Skilldex -> First Aid -> targeting.use starts on Self -> A: host last_act
+#    type 6 = FGP_CMD_USE_SKILL_ON on the player, "You look healthy already.", game_time + 18000.
+# 2. Item on scenery: RT (the item button) with the Stimpak -> targeting.use in item mode -> hold
+#    LB and point at the Slot Machine at 20911 (218 degrees from the start tile, the nearest thing
+#    that way) -> A: last_act type 7 = FGP_CMD_USE_ITEM_ON on it; the engine answers "That does
+#    nothing.".
+# 3. Lockpick a door: back on the start tile, Skilldex -> Lockpick -> hold LB and point at the
+#    locked Door at 21483 (doors[6]; at 94 degrees, its browse slice is centred on 102 since the
+#    Desk beside it takes 87) -> A: the player walks there and unlocks it.
+# The pad mode starts with B: D-pad up would swap hands, away from the Stimpak.
+profile fo1in2
+timeout 200s
+wait_until host.player_tile>=0 90s
+wait 3s
+press b
+wait 10 polls
+expect host.player_tile=18899 engine.game_time>=264680 engine.game_time<=264710 engine.messages.count=1
+
+# 1. First Aid on self
+key s
+wait_until conditions=skilldex 10s
+wait 500ms
+key skilldex_first_aid
+wait_until context=targeting.use 10s
+wait 300ms
+expect modules.world_use.mode=first_aid modules.world_use.focus.name=Self modules.world_focus.source=use
+expect "modules.hud.world_badge=a First Aid" modules.world_use.targets[0].name=Self
+dump u01-firstaid-before
+press a
+wait_until context=world.walk 15s
+wait_until engine.game_time>=282680 15s
+expect engine.last_act.type=6 engine.last_act.arg=-1 engine.last_act.kind=player engine.last_act.result=1
+expect "engine.messages.last=You look healthy already." modules.world_use.confirms=1
+dump u01-firstaid-after
+
+# 2. A Stimpak on the Slot Machine (usable scenery at 20911)
+trigger rt 1.0 100ms
+wait_until context=targeting.use 10s
+wait 300ms
+expect modules.world_use.mode=item modules.world_use.label=Stimpak modules.world_use.targets[0].name=Self
+dump u01-item-entry
+hold_with lb stick right -0.616 0.788 300ms
+wait 300ms
+expect "modules.world_use.focus.name=Slot Machine" modules.world_use.focus.tile=20911 modules.world_focus.source=browse
+dump u01-item-before
+press a
+wait_until context=world.walk 15s
+wait_until engine.messages.count>=3 30s
+expect engine.last_act.type=7 engine.last_act.arg=-1 engine.last_act.kind=scenery "engine.last_act.name=Slot Machine"
+expect engine.last_act.tile=20911 modules.world_use.confirms=2 "engine.messages.last=That does nothing."
+dump u01-item-after
+
+# 3. Lockpick the locked door at 21483 (doors[6] in the host JSON), from the start tile
+move_to 18899 walk
+wait_until host.player_tile=18899 host.player_moving=false 40s
+wait 1s
+expect engine.doors[6].tile=21483 engine.doors[6].locked=true
+key s
+wait_until conditions=skilldex 10s
+wait 500ms
+key skilldex_lockpick
+wait_until context=targeting.use 10s
+wait 300ms
+expect modules.world_use.mode=lockpick
+hold_with lb stick right 0.978 0.208 300ms
+wait 300ms
+expect modules.world_use.focus.name=Door modules.world_use.focus.tile=21483 modules.world_focus.source=browse
+dump u01-lockpick-before
+press a
+wait_until context=world.walk 15s
+wait_until engine.doors[6].locked=false 40s
+expect engine.last_act.type=6 engine.last_act.kind=door engine.last_act.tile=21483 engine.last_act.locked=false
+expect "engine.messages.last=You manage to unlock the door." modules.world_use.confirms=3
+dump u01-lockpick-after
+exit

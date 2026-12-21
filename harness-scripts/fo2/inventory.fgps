@@ -1,0 +1,41 @@
+# fgps v1
+# S-inventory: walk the inventory graph (activate=none), then A on the first item examines.
+#   tools/fo-dev-run -g fallout2 -L fo2/arroyo-items -l 1 -x <this> -o <dir>   (save: harness-scripts/saves.md)
+profile fo2
+timeout 240s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+key i
+wait_until conditions=inventory 15s
+step
+expect focus=items
+snapshot ui inventory
+walk_graph report=inventory-walk.json frames=on activate=none
+# A examines the focused item through the engine's own click (arrow cursor), and leaves the
+# hand cursor as it found it: the item stays in the list and focus does not move.
+focus items
+press a
+wait 1s
+expect focus=items conditions=inventory
+dump inventory-examine
+key escape
+wait_until conditions=!inventory 10s
+exit

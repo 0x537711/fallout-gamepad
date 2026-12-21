@@ -1,0 +1,9 @@
+{
+  "$schema": "../schema/preset.schema.json",
+  "name": "walk-medium",
+  "description": "Stick-walk look-ahead comparison set (medium). Starting values for the owner to compare, not a recommendation.",
+  "values": {
+    "walk.lookahead_hexes": 4,
+    "walk.reissue_remaining_hexes": 2
+  }
+}

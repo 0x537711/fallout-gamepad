@@ -1,0 +1,116 @@
+{
+  "$comment": "Save description popup (UX \u00a74.19.3): a text field with Done / Cancel. A accepts at once (Done), X opens the on-screen keyboard to edit, B is Cancel. Tagged 'textinput' by showDescriptionInputDialog. The engine starts the field empty; pre-filling it with the map and date is the adapter's job (open).",
+  "screen": "saveload_desc",
+  "context": "dbox",
+  "match": {
+    "screen_tag": "textinput",
+    "modal": true,
+    "window_size": [
+      290,
+      85
+    ],
+    "has_element": [
+      {
+        "code_up": 500
+      },
+      {
+        "code_up": 501
+      }
+    ]
+  },
+  "entry": "desc",
+  "fallback_chain": [
+    "done",
+    "cancel"
+  ],
+  "nodes": {
+    "desc": {
+      "type": "text_field",
+      "label": "Description",
+      "bind": {
+        "region": {
+          "rect": [
+            18,
+            30,
+            249,
+            19
+          ]
+        }
+      },
+      "activate": "click:done",
+      "secondary": "open_osk",
+      "osk": {
+        "charset": "text"
+      },
+      "edges": {
+        "up": "edge",
+        "down": "done",
+        "left": "edge",
+        "right": "edge"
+      },
+      "glyph": {
+        "anchor": "right_outer",
+        "focus": "nav.activate"
+      }
+    },
+    "done": {
+      "type": "button",
+      "label": "Done",
+      "bind": {
+        "element": {
+          "code_up": 500
+        }
+      },
+      "commit": true,
+      "focus_rect": {
+        "pad": [
+          12,
+          4,
+          80,
+          4
+        ]
+      },
+      "edges": {
+        "up": "desc",
+        "down": "edge",
+        "left": "edge",
+        "right": "cancel"
+      },
+      "glyph": {
+        "anchor": "on_button",
+        "focus": "nav.activate"
+      }
+    },
+    "cancel": {
+      "type": "button",
+      "label": "Cancel",
+      "bind": {
+        "element": {
+          "code_up": 501
+        }
+      },
+      "focus_rect": {
+        "pad": [
+          12,
+          4,
+          80,
+          4
+        ]
+      },
+      "asym": [
+        "up"
+      ],
+      "edges": {
+        "up": "desc",
+        "down": "edge",
+        "left": "done",
+        "right": "edge"
+      },
+      "glyph": {
+        "anchor": "on_button",
+        "focus": "nav.activate"
+      }
+    }
+  },
+  "back": "key:escape"
+}

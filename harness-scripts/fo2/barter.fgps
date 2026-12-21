@@ -1,0 +1,72 @@
+# fgps v1
+# S-barter: barter screen (UX 4.8), Fallout 2. Fixture save fo2/klamath-downtown (harness-scripts/saves.md), slot 1:
+#   fo-dev-run -g fallout2 -L fo2/klamath-downtown -l 1 -x <this> -o <dir>
+# Opens Maida Buckner's door, talks to her, picks "I need to buy some things" and "Yes, I'd like to trade"
+# with the pad (this needs the dialogue graph of S-dialog and its window tag: the engine's own reply keys
+# do nothing in this build), snapshots the barter screen and walks the graph. The walk never presses Offer, so no trade is completed.
+profile fo2
+timeout 280s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+press dpad_up
+wait 5 polls
+move_to 23291 run
+wait_until host.player_moving=true 3s
+wait_until host.player_moving=false 40s
+wait 1s
+press b
+wait_until modules.world_focus.name=Door 5s
+press a
+wait 4s
+move_to 22678 walk
+wait_until host.player_moving=true 5s
+wait_until host.player_moving=false 40s
+wait_until modules.world_focus.name=Maida 5s
+press a
+wait_until conditions=dialog 60s
+wait 4s
+press dpad_down 2
+wait 3 polls
+press a
+wait 4s
+press dpad_up 2
+wait 3 polls
+press a
+wait_until conditions=barter 15s
+wait 2s
+step
+snapshot ui barter
+dump barter-open
+walk_graph report=barter-walk.json frames=on activate=none
+# Put one of their items on their offer table (A is the engine's drag; the second row is a single
+# item, the first a stack of dynamite that would open the quantity prompt), walk again with a
+# populated table, then B (Talk) closes the screen and the tabled item goes back. Offer is never pressed.
+focus their_inv
+press dpad_down
+wait 3 polls
+press a
+wait 2s
+step
+dump barter-tabled
+walk_graph report=barter-walk-table.json frames=on activate=none
+press b
+wait_until conditions=!barter 15s
+exit

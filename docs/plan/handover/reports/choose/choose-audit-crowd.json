@@ -1,0 +1,50 @@
+{
+	"format":	"fgp-choose-audit",
+	"version":	1,
+	"live":	true,
+	"profile":	"fo1in2",
+	"player_tile":	18899,
+	"pass":	true,
+	"set":	"interactable",
+	"candidates":	30,
+	"automatic_focus":	"nothing",
+	"still_s":	60,
+	"duration_s":	182.2,
+	"names":	["Bookcase (0xe)", "Gustofer (0x6)", "Boxing Guard (0x7)", "Dresser (0x8)", "Boxing Guard (0x4)", "Slot Machine (0x15)", "Slot Machine (0x16)", "Bookcase (0x5)", "Door (0x9)", "Bookshelf (0x3)", "Bookcase (0xd)", "Saul (0x1)", "Door (0x17)", "Door (0xf)", "Neal (0xc)", "Door (0x10)", "Junktown Peasant (0x2)", "Casino Girl (0x14)", "Junktown Peasant (0x1a)", "Slot Machine (0x1b)", "Slot Machine (0x1e)", "Desk (0xa)", "Door (0x18)", "Slot Machine (0x1c)", "Gambler (0x1d)", "Dresser (0xb)", "Slot Machine (0x11)", "Gizmo's Guard (0x19)", "Slot Machine (0x12)", "Gambler (0x13)"],
+	"gates":	{
+		"stepping":	{
+			"pass":	true,
+			"failures":	[]
+		},
+		"pointing":	{
+			"pass":	true,
+			"failures":	[]
+		},
+		"highlight":	{
+			"pass":	true,
+			"failures":	[]
+		},
+		"still":	{
+			"pass":	true,
+			"failures":	[]
+		},
+		"drawn":	{
+			"pass":	true,
+			"failures":	[]
+		}
+	},
+	"notes":	[],
+	"data":	{
+		"pages":	3,
+		"share_beyond_first_page":	0.6,
+		"slice_width_min_deg":	15,
+		"slice_width_median_deg":	19.319022840548392,
+		"direction_error_max_deg":	66.244181837427561,
+		"direction_error_median_deg":	9.17745895510336,
+		"steps_max":	15,
+		"steps_median":	8,
+		"still_focus_changes":	0,
+		"pointed_choices":	30,
+		"pointed_choices_ok":	30
+	}
+}

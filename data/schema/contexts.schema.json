@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/0x537711/fallout-gamepad/data/schema/contexts.schema.json",
+  "title": "fallout-gamepad input contexts (data/contexts.json, or a \"contexts\"/\"rules\" section of any config layer)",
+  "description": "Contexts with parents for binding inheritance, overlays pushed while an action is active, and the ordered rules that resolve the base context from host state (architecture §3.3, UX §2.8). Higher config layers add or override contexts by id; their rules are evaluated before lower layers' rules.",
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "const": 1 },
+    "about": { "type": "string" },
+    "contexts": { "type": "array", "items": { "$ref": "#/$defs/context" } },
+    "rules": { "type": "array", "items": { "$ref": "#/$defs/rule" } }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$", "maxLength": 63 },
+    "context": {
+      "type": "object",
+      "required": ["id"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "parent": { "$ref": "#/$defs/id", "description": "Bindings not defined here are looked up in the parent chain. An overlay without a parent sits on whatever context is below it on the stack." },
+        "overlay": { "type": "boolean", "description": "Pushed on top of the base context while one of pushed_by is active (held mode, open wheel)" },
+        "pushed_by": { "type": "array", "items": { "type": "string" } },
+        "requires": { "type": "array", "items": { "type": "string" }, "description": "Actions that must stay bound in this context and every context below it (UX §7: Confirm, Back and Options cannot be left unbound). A descendant's own list replaces this one." },
+        "entry_guard": { "type": "string", "description": "Tunable key (ms): inputs are ignored this long after the context becomes active" },
+        "doc": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "rule": {
+      "type": "object",
+      "required": ["context", "when"],
+      "properties": {
+        "context": { "$ref": "#/$defs/id" },
+        "when": { "$ref": "#/$defs/pred" },
+        "doc": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "strings": {
+      "oneOf": [ { "type": "string" }, { "type": "array", "items": { "type": "string" }, "minItems": 1 } ]
+    },
+    "pred": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "properties": {
+        "all": { "type": "array", "items": { "$ref": "#/$defs/pred" }, "minItems": 1 },
+        "any": { "type": "array", "items": { "$ref": "#/$defs/pred" }, "minItems": 1 },
+        "not": { "$ref": "#/$defs/pred" },
+        "condition": { "$ref": "#/$defs/strings", "description": "Registered condition name(s); true when any is set" },
+        "screen": { "$ref": "#/$defs/strings", "description": "Screen tag(s); \"*\" = any tag" },
+        "window": { "$ref": "#/$defs/strings", "description": "Tag of the topmost visible window (enum_windows)" },
+        "cursor": { "$ref": "#/$defs/strings", "description": "Engine cursor mode: arrow, move, crosshair, use, other" },
+        "var": { "$ref": "#/$defs/strings", "description": "Library mode variable(s), true when non-zero (targeting.attack, osk, ui.unmapped, ...)" },
+        "in_map": { "type": "boolean", "description": "The hex map is active (player_tile >= 0)" },
+        "always": { "const": true }
+      },
+      "additionalProperties": false
+    }
+  }
+}

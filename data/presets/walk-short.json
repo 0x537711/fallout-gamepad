@@ -1,0 +1,9 @@
+{
+  "$schema": "../schema/preset.schema.json",
+  "name": "walk-short",
+  "description": "Stick-walk look-ahead comparison set (short). Starting values for the owner to compare, not a recommendation.",
+  "values": {
+    "walk.lookahead_hexes": 3,
+    "walk.reissue_remaining_hexes": 1
+  }
+}

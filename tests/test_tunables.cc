@@ -1,0 +1,335 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+/* L03: tunables registry, clamping, presets, hot reload. */
+
+#include "doctest.h"
+
+#include "config_host.h"
+
+#include "core/ctx_internal.h"
+#include "overlay/drawlist.h"
+#include "tuning/tunables.h"
+
+#include <cstdlib>
+#include <cstring>
+#include <string>
+
+using cfgtest::Host;
+using cfgtest::tget;
+
+namespace {
+
+bool contains(const std::string &hay, const char *needle) {
+    return hay.find(needle) != std::string::npos;
+}
+
+constexpr uint64_t kSec = 1000000;
+
+} // namespace
+
+/* Every feel value the UX spec and architecture name (UX §2.2, §1.3, §4.3 walk/ambient/camera,
+ * §4.4, §7). pick.* is deliberately absent: the right-stick directional picker was
+ * removed from the design, its tunables are not registered. */
+TEST_CASE("every UX-listed key is registered") {
+    static const char *const kKeys[] = {
+        /* §2.2 gestures and timings */
+        "hold.face_ms", "hold.scale", "hold.rt_ms", "hold.end_turn_ms", "hold.end_combat_ms",
+        "hold.enter_combat_ms", "hold.recovery_chord_ms", "radial.deadzone", "radial.latch_ms",
+        "repeat.nav_delay_ms", "repeat.nav_rate_ms", "repeat.nav_fast_ms",
+        "repeat.nav_fast_after_ms", "repeat.adjust_delay_ms", "repeat.adjust_rate_ms",
+        "trigger.engage", "trigger.release", "guard.dialogue_ms", "guard.movie_skip_window_ms",
+        "camera.tap_ms",
+        /* §1.3 stick-walk contract (arch §3.8) */
+        "walk.lookahead_hexes", "walk.detour_factor", "walk.detour_add", "walk.slide_deg",
+        "walk.reissue_deg", "walk.reissue_remaining_hexes", "walk.min_issue_ms", "walk.run_on",
+        "walk.run_off", "walk.always_run",
+        /* §4.3 ambient pick */
+        "ambient.enabled", "ambient.radius_hexes", "ambient.angle_penalty_hexes",
+        "ambient.switch_margin_hexes", "ambient.switch_ms", "ambient.press_guard_ms",
+        /* §4.3 camera */
+        "camera.pan_speed", "camera.recenter_ms", "camera.dead_box", "camera.look_survey",
+        "camera.follow",
+        /* §4.4 combat destination path queries */
+        "path.query_hz",
+        /* §4.3 stepping and held selection (v3) */
+        "cycle.order", "cycle.freeze_ms", "cycle.freeze_hexes", "cycle.count_label",
+        "select.engage", "select.release", "select.latch_ms", "select.radius_hexes",
+        "select.max_angle_deg", "select.min_sep_deg", "select.max_slots", "select.hysteresis_deg",
+        "select.smooth_ms", "focus.release_hexes",
+        /* §4.4 combat destination hex */
+        "dest.sectors", "dest.step_rate", "dest.repeat_delay_ms", "dest.skip_hexes",
+        "dest.sector_hysteresis_deg", "dest.bump_nudge_px", "dest.bump_nudge_ms",
+        /* §4.16 world map steering, §2.4 wheels, §9 owner questions */
+        "worldmap.steer_lookahead_px", "worldmap.steer_reissue_deg", "worldmap.steer_min_issue_ms",
+        "wheel.steer", "wheel.stay_open", "wheel.action_stay_open", "fallback.cell_grid",
+        "combat.ground_target", "overlay.glyph_set", "rumble.strength",
+        /* §7 sticks, triggers, hold versus toggle, timing, camera */
+        "stick.l.deadzone", "stick.r.deadzone", "stick.l.outer_deadzone", "stick.r.outer_deadzone",
+        "stick.menu_engage", "stick.menu_release", "camera.invert_x", "camera.invert_y",
+        "hold.radial_mode", "hold.action_wheel_ms", "hold.camera_mode", "hold.end_turn_mode",
+        "hold.aimed_shot_on_hold", "hold.sneak_mode", "guard.movie_skip_mode",
+        "guard.movie_skip_hold_ms", "camera.return_mode", "camera.recenter_on_turn"};
+    Host h;
+    fgp_ctx *ctx = cfgtest::create(&h);
+    REQUIRE(ctx);
+    for (const char *k : kKeys) {
+        double v;
+        INFO(k);
+        CHECK(fgp_tunable_get(ctx, k, &v) == FGP_OK);
+    }
+    /* the embedded registry itself is clean */
+    INFO(h.dump_log());
+    CHECK_FALSE(h.logged("tunable_defs"));
+    CHECK_FALSE(h.logged("clamped"));
+    /* the directional picker's keys are not shipped */
+    for (int i = 0; i < fgp::tunables::count(*ctx); ++i)
+        CHECK_FALSE(fgp::tunables::def(*ctx, i)->key.rfind("pick.", 0) == 0);
+    fgp_destroy(ctx);
+}
+
+TEST_CASE("defaults, types, aliases and metadata") {
+    Host h;
+    fgp_ctx *ctx = cfgtest::create(&h);
+    REQUIRE(ctx);
+    CHECK(tget(ctx, "walk.run_on") == doctest::Approx(0.75));
+    CHECK(tget(ctx, "hold.face_ms") == 300);
+    CHECK(tget(ctx, "ambient.enabled") == 1);
+    CHECK(tget(ctx, "hold.radial_mode") == 0);              /* enum index: hold_release */
+    CHECK(tget(ctx, "overlay.focus_color") == 0xFFB000FFu); /* color: 0xRRGGBBAA */
+
+    int i = fgp::tunables::find(*ctx, "walk.run_off");
+    REQUIRE(i >= 0);
+    const fgp::tunables::Def *d = fgp::tunables::def(*ctx, i);
+    REQUIRE(d);
+    CHECK(d->type == fgp::tunables::Type::Float);
+    CHECK(d->unit == "deflection");
+    CHECK(d->group == "walk");
+    CHECK(contains(d->ux, "UX §1.3"));
+    CHECK(d->hi_ref == "walk.run_on");
+    CHECK(fgp::tunables::value(*ctx, i) == doctest::Approx(0.65));
+    CHECK(fgp::tunables::get(*ctx, "not.declared", 7.5) == 7.5);
+    CHECK(h.logged("'not.declared' is not declared"));
+    fgp_destroy(ctx);
+}
+
+TEST_CASE("out-of-range values are clamped with a log line") {
+    Host h;
+    h.put("fallout-gamepad-tuning.json",
+          "{\"tunables\": {\"stick.l.deadzone\": 0.9, \"hold.radial_mode\": \"toggle\"}}", 1);
+    fgp_ctx *ctx = cfgtest::create(&h);
+    REQUIRE(ctx);
+    CHECK(tget(ctx, "stick.l.deadzone") == doctest::Approx(0.40));
+    INFO(h.dump_log());
+    CHECK(h.logged_all({"stick.l.deadzone", "fallout-gamepad-tuning.json", "clamped to 0.4"}));
+    CHECK(tget(ctx, "hold.radial_mode") == 1);
+
+    /* fgp_tunable_set clamps too, and still succeeds */
+    h.log.clear();
+    CHECK(fgp_tunable_set(ctx, "hold.scale", 5.0) == FGP_OK);
+    CHECK(tget(ctx, "hold.scale") == doctest::Approx(2.0));
+    CHECK(h.logged_all({"hold.scale", "session override", "clamped to 2"}));
+    /* logged once per requested value, not on every rebuild */
+    size_t lines = h.log.size();
+    CHECK(fgp_tunable_set(ctx, "hold.face_ms", 400) == FGP_OK);
+    CHECK(h.log.size() == lines);
+
+    /* int rounds, bool normalises, enum clamps to its values */
+    CHECK(fgp_tunable_set(ctx, "hold.face_ms", 333.6) == FGP_OK);
+    CHECK(tget(ctx, "hold.face_ms") == 334);
+    CHECK(fgp_tunable_set(ctx, "walk.always_run", 0.3) == FGP_OK);
+    CHECK(tget(ctx, "walk.always_run") == 1);
+    CHECK(fgp_tunable_set(ctx, "hold.end_turn_mode", 9) == FGP_OK);
+    CHECK(tget(ctx, "hold.end_turn_mode") == 2);
+
+    /* a bound may name another tunable */
+    CHECK(fgp_tunable_set(ctx, "walk.run_on", 0.6) == FGP_OK);
+    CHECK(tget(ctx, "walk.run_off") == doctest::Approx(0.6));
+    CHECK(h.logged_all({"walk.run_off", "clamped to 0.6"}));
+    CHECK(fgp_tunable_set(ctx, "walk.run_on", 0.8) == FGP_OK);
+    CHECK(tget(ctx, "walk.run_off") == doctest::Approx(0.65));
+
+    /* bad arguments */
+    CHECK(fgp_tunable_set(ctx, "walk.nope", 1) == FGP_E_NOT_FOUND);
+    CHECK(contains(fgp_last_error(ctx), "walk.nope"));
+    CHECK(fgp_tunable_set(ctx, "walk.run_on", std::strtod("nan", nullptr)) == FGP_E_INVALID_ARG);
+    CHECK(fgp_tunable_get(ctx, "walk.run_on", nullptr) == FGP_E_INVALID_ARG);
+    fgp_destroy(ctx);
+}
+
+TEST_CASE("presets apply, user presets shadow embedded ones, broken presets change nothing") {
+    Host h;
+    fgp_ctx *ctx = cfgtest::create(&h);
+    REQUIRE(ctx);
+    uint32_t gen = fgp::tunables::generation(*ctx);
+    CHECK(fgp_preset_apply(ctx, "walk-long") == FGP_OK);
+    CHECK(tget(ctx, "walk.lookahead_hexes") == doctest::Approx(6));
+    CHECK(tget(ctx, "walk.reissue_remaining_hexes") == doctest::Approx(3));
+    CHECK(tget(ctx, "walk.run_on") == doctest::Approx(0.75)); /* untouched */
+    CHECK(fgp::tunables::generation(*ctx) != gen);
+    CHECK(std::string(fgp::tunables::active_preset(*ctx)) == "walk-long");
+    CHECK(fgp_preset_apply(ctx, "walk-short") == FGP_OK);
+    CHECK(tget(ctx, "walk.lookahead_hexes") == doctest::Approx(3));
+
+    CHECK(fgp_preset_apply(ctx, "nope") == FGP_E_NOT_FOUND);
+    CHECK(fgp_preset_apply(ctx, "../etc") == FGP_E_INVALID_ARG);
+
+    h.put("presets/walk-short.json",
+          "{\"name\": \"walk-short\", \"values\": "
+          "{\"walk.lookahead_hexes\": 2.5}}",
+          1);
+    CHECK(fgp_preset_apply(ctx, "walk-short") == FGP_OK);
+    CHECK(tget(ctx, "walk.lookahead_hexes") == doctest::Approx(2.5));
+
+    h.put("presets/broken.json",
+          "{\"name\": \"broken\", \"values\": "
+          "{\"walk.run_on\": 0.9, \"walk.always_run\": 3}}",
+          1);
+    CHECK(fgp_preset_apply(ctx, "broken") == FGP_E_PARSE);
+    CHECK(contains(fgp_last_error(ctx), "presets/broken.json"));
+    CHECK(contains(fgp_last_error(ctx), "$.values[\"walk.always_run\"]"));
+    CHECK(tget(ctx, "walk.run_on") == doctest::Approx(0.75));
+    fgp_destroy(ctx);
+}
+
+TEST_CASE("FGP_PRESET applies a preset at creation") {
+    setenv("FGP_PRESET", "walk-medium", 1);
+    Host h;
+    h.put("presets/walk-medium.json",
+          "{\"name\": \"walk-medium\", \"values\": {\"walk.min_issue_ms\": 180}}", 1);
+    fgp_ctx *ctx = cfgtest::create(&h);
+    unsetenv("FGP_PRESET");
+    REQUIRE(ctx);
+    CHECK(tget(ctx, "walk.min_issue_ms") == 180);
+    CHECK(std::string(fgp::tunables::active_preset(*ctx)) == "walk-medium");
+    fgp_destroy(ctx);
+}
+
+TEST_CASE("hot reload picks up a changed tuning file (fake file_mtime)") {
+    Host h;
+    h.put("fallout-gamepad-tuning.json", "{\"tunables\": {\"camera.pan_speed\": 1.5}}", 100);
+    fgp_ctx *ctx = cfgtest::create(&h);
+    REQUIRE(ctx);
+    fgp_tick(ctx, 10 * kSec);
+    CHECK(tget(ctx, "camera.pan_speed") == doctest::Approx(1.5));
+    int reads = h.reads;
+
+    /* unchanged mtime: no re-read */
+    fgp_tick(ctx, 12 * kSec);
+    CHECK(h.reads == reads);
+
+    /* changed file: not before the 1 s poll interval, then on the next tick */
+    h.put("fallout-gamepad-tuning.json",
+          "{\"tunables\": {\"camera.pan_speed\": 2.0, \"camera.dead_box_w\": 150}}", 101);
+    fgp_tick(ctx, 12 * kSec + 500000);
+    CHECK(tget(ctx, "camera.pan_speed") == doctest::Approx(1.5));
+    uint32_t gen = fgp::tunables::generation(*ctx);
+    fgp_tick(ctx, 13 * kSec);
+    CHECK(tget(ctx, "camera.pan_speed") == doctest::Approx(2.0));
+    CHECK(tget(ctx, "camera.dead_box_w") == 150);
+    CHECK(fgp::tunables::generation(*ctx) != gen);
+    CHECK(h.logged("reloaded fallout-gamepad-tuning.json"));
+
+    /* a file edit beats an earlier session override of the same key; other overrides stay */
+    CHECK(fgp_tunable_set(ctx, "camera.pan_speed", 0.5) == FGP_OK);
+    CHECK(fgp_tunable_set(ctx, "camera.recenter_ms", 600) == FGP_OK);
+    fgp_tick(ctx, 14 * kSec);
+    CHECK(tget(ctx, "camera.pan_speed") == doctest::Approx(0.5)); /* file unchanged */
+    h.put("fallout-gamepad-tuning.json", "{\"tunables\": {\"camera.pan_speed\": 2.2}}", 102);
+    fgp_tick(ctx, 15 * kSec);
+    CHECK(tget(ctx, "camera.pan_speed") == doctest::Approx(2.2));
+    CHECK(tget(ctx, "camera.dead_box_w") == 100); /* removed from the file */
+    CHECK(tget(ctx, "camera.recenter_ms") == 600);
+
+    /* a syntax error keeps the previous values and is logged with file and position */
+    h.put("fallout-gamepad-tuning.json", "{\"tunables\": {\"camera.pan_speed\": 1.1,}", 103);
+    fgp_tick(ctx, 16 * kSec);
+    CHECK(tget(ctx, "camera.pan_speed") == doctest::Approx(2.2));
+    INFO(h.dump_log());
+    CHECK(h.logged_all({"fallout-gamepad-tuning.json:1:", "previous values kept"}));
+
+    /* deleting the file drops its diffs */
+    h.files.erase("fallout-gamepad-tuning.json");
+    fgp_tick(ctx, 17 * kSec);
+    CHECK(tget(ctx, "camera.pan_speed") == doctest::Approx(1.0));
+
+    /* and a new file appears */
+    h.put("fallout-gamepad-tuning.json", "{\"tunables\": {\"camera.pan_speed\": 0.8}}", 104);
+    fgp_tick(ctx, 18 * kSec);
+    CHECK(tget(ctx, "camera.pan_speed") == doctest::Approx(0.8));
+    fgp_destroy(ctx);
+}
+
+TEST_CASE("definitions can come from any data layer; bad ones are reported with path") {
+    Host h;
+    fgp_ctx *ctx = cfgtest::create(&h, FGP_IF_NO_EMBEDDED_DATA);
+    REQUIRE(ctx);
+    CHECK(fgp::tunables::count(*ctx) == 0);
+    double v;
+    CHECK(fgp_tunable_get(ctx, "walk.run_on", &v) == FGP_E_NOT_FOUND);
+
+    const char *defs = R"({"tunable_defs": [
+        {"key": "test.speed", "type": "float", "default": 1, "min": 0, "max": 2,
+         "unit": "x", "group": "test", "ux": "test"},
+        {"key": "test.limit", "type": "float", "default": 1, "min": 0, "max": "test.speed",
+         "unit": "x", "group": "test", "ux": "test"},
+        {"key": "test.bad", "type": "float", "default": 5, "min": 0, "max": 2,
+         "unit": "x", "group": "test", "ux": "test"},
+        {"key": "test.mode", "type": "enum", "default": "b", "values": ["a", "b"],
+         "unit": "", "group": "test", "ux": "test"},
+        {"key": "test.flag", "type": "bool", "default": true, "min": 0,
+         "unit": "", "group": "test", "ux": "test"},
+        {"key": "Bad Key", "type": "int", "default": 1, "min": 0, "max": 2,
+         "unit": "", "group": "test", "ux": "test"}
+    ], "tunables": {"test.speed": 1.5}})";
+    REQUIRE(fgp_load_data(ctx, defs, std::strlen(defs), "testdefs.json") == FGP_OK);
+    CHECK(fgp::tunables::count(*ctx) == 3);
+    CHECK(tget(ctx, "test.speed") == doctest::Approx(1.5));
+    CHECK(tget(ctx, "test.mode") == 1);
+    INFO(h.dump_log());
+    CHECK(h.logged_all({"testdefs.json", "$.tunable_defs[2].default", "outside"}));
+    CHECK(h.logged_all({"testdefs.json", "$.tunable_defs[4].min", "has no range"}));
+    CHECK(h.logged_all({"testdefs.json", "$.tunable_defs[5].key", "not a valid key"}));
+
+    /* a later layer overrides a value; the referenced bound follows */
+    const char *diff = R"({"tunables": {"test.speed": 0.5, "test.limit": 0.9}})";
+    REQUIRE(fgp_load_data(ctx, diff, std::strlen(diff), "diff.json") == FGP_OK);
+    CHECK(tget(ctx, "test.limit") == doctest::Approx(0.5));
+    fgp_destroy(ctx);
+}
+
+TEST_CASE("active tunables appear in the state dump") {
+    Host h;
+    fgp_ctx *ctx = cfgtest::create(&h);
+    REQUIRE(ctx);
+    fgp_tunable_set(ctx, "walk.run_on", 0.8);
+    char *json = nullptr;
+    REQUIRE(fgp_debug_state_json(ctx, &json) == FGP_OK);
+    std::string s = json;
+    fgp_free(json);
+    CHECK(contains(s, "\"tunables\":{"));
+    CHECK(contains(s, "\"walk.run_on\":0.8"));
+    CHECK(contains(s, "\"hold.radial_mode\":\"hold_release\""));
+    CHECK(contains(s, "\"overlay.focus_color\":\"#FFB000FF\""));
+    CHECK(contains(s, "\"walk.run_on\":\"session\""));
+    CHECK(contains(s, "\"config\":{"));
+    fgp_destroy(ctx);
+}
+
+TEST_CASE("the overlay focus frame follows the overlay.* tunables") {
+    Host h;
+    fgp_ctx *ctx = cfgtest::create(&h);
+    REQUIRE(ctx);
+    fgp::overlay::OverlayState *ov = fgp::overlay::state(*ctx);
+    REQUIRE(ov);
+    fgp_tick(ctx, 0);
+    CHECK(ov->frame.style.frame_rgba == 0xFFB000FFu);
+    CHECK(ov->frame.style.nudge_ms == 120);
+    CHECK(fgp_tunable_set(ctx, "overlay.focus_color", static_cast<double>(0xFFFFFFFFu)) == FGP_OK);
+    CHECK(fgp_tunable_set(ctx, "overlay.focus_width_px", 3) == FGP_OK);
+    fgp_tick(ctx, 16000);
+    CHECK(ov->frame.style.frame_rgba == 0xFFFFFFFFu);
+    CHECK(ov->frame.style.frame_px == 3);
+    fgp_destroy(ctx);
+}

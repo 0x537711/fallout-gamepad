@@ -1,0 +1,38 @@
+# fgps v1
+# Q01 live smoke in Fallout 1in2, part 2, on fo1in2/scene-row (slot 1, as q01-wheels.fgps):
+# step (D-pad right, hex-distance order) to Marcelles, hold RB, right stick up = Talk: dialogue
+# opens.
+profile fo1in2
+timeout 200s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+press dpad_up
+wait 1s
+press dpad_right 7
+wait 3 polls
+expect modules.world_focus.name=Marcelles
+hold_with rb wait 450ms then stick right 0.0 -1.0 300ms
+wait_until modules.wheel.picks=1 3s
+expect modules.wheel.last.label=Talk modules.wheel.last.opener=rb modules.wheel.last.stick=right
+wait_until conditions=dialog 20s
+wait 2s
+dump q01-dialog
+exit

@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/0x537711/fallout-gamepad/data/schema/tunables.schema.json",
+  "title": "fallout-gamepad tunables registry (data/tunables.json)",
+  "description": "Declares every feel value: key, type, default, range, unit, group and the UX section it implements (architecture §3.15). Any data layer may carry a tunable_defs array; data/tunables.json is the embedded one.",
+  "type": "object",
+  "required": ["version", "tunable_defs"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "const": 1 },
+    "about": { "type": "string" },
+    "tunable_defs": { "type": "array", "items": { "$ref": "#/$defs/def" } },
+    "tunables": { "$ref": "#/$defs/values" }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "key": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)+$",
+      "maxLength": 63
+    },
+    "bound": {
+      "description": "A number, or the key of an earlier-declared numeric tunable whose current value is the bound.",
+      "oneOf": [{ "type": "number" }, { "$ref": "#/$defs/key" }]
+    },
+    "color": { "type": "string", "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$" },
+    "values": {
+      "description": "Value diffs: tunable key (or alias) -> value. Enums take a value name or index, colours #RRGGBB[AA].",
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/key" },
+      "additionalProperties": { "type": ["number", "boolean", "string"] }
+    },
+    "def": {
+      "type": "object",
+      "required": ["key", "type", "default", "unit", "group", "ux"],
+      "properties": {
+        "key": { "$ref": "#/$defs/key" },
+        "type": { "enum": ["float", "int", "bool", "enum", "color"] },
+        "default": { "type": ["number", "boolean", "string"] },
+        "min": { "$ref": "#/$defs/bound" },
+        "max": { "$ref": "#/$defs/bound" },
+        "values": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9_]+$" }, "minItems": 2, "uniqueItems": true },
+        "unit": { "type": "string" },
+        "group": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+        "ux": { "type": "string", "minLength": 1 },
+        "doc": { "type": "string" },
+        "aliases": { "type": "array", "items": { "$ref": "#/$defs/key" } }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "enum": ["float", "int"] } } },
+          "then": { "required": ["min", "max"], "properties": { "default": { "type": "number" } } }
+        },
+        {
+          "if": { "properties": { "type": { "const": "bool" } } },
+          "then": { "properties": { "default": { "type": "boolean" } }, "not": { "anyOf": [{ "required": ["min"] }, { "required": ["max"] }, { "required": ["values"] }] } }
+        },
+        {
+          "if": { "properties": { "type": { "const": "enum" } } },
+          "then": { "required": ["values"], "properties": { "default": { "type": "string" } } }
+        },
+        {
+          "if": { "properties": { "type": { "const": "color" } } },
+          "then": { "properties": { "default": { "$ref": "#/$defs/color" } } }
+        }
+      ]
+    }
+  }
+}

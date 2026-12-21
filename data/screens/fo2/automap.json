@@ -1,0 +1,105 @@
+{
+  "$comment": "In-game automap, UX \u00a74.15. Window 519x480 (modal, transparent), three controls: Scanner (s), Cancel (Esc) and the Hi/Lo detail switch (codes 104/108). The switch sits at the right edge above the buttons, so the row order is by geometry: Scanner, Cancel, detail switch (the UX table lists the switch in the middle). Entry is Cancel, B closes. No window tag: matched by size and its buttons.",
+  "screen": "automap",
+  "context": "automap",
+  "match": {
+    "modal": true,
+    "window_size": [
+      519,
+      480
+    ],
+    "has_element": [
+      {
+        "code_up": 115
+      },
+      {
+        "code_up": 27
+      },
+      {
+        "code_up": 104
+      }
+    ]
+  },
+  "entry": "cancel",
+  "fallback_chain": [
+    "cancel"
+  ],
+  "nodes": {
+    "scanner": {
+      "type": "button",
+      "label": "Scanner",
+      "bind": {
+        "element": {
+          "code_up": 115
+        }
+      },
+      "focus_rect": {
+        "pad": [
+          4,
+          4,
+          64,
+          4
+        ]
+      },
+      "edges": {
+        "up": "edge",
+        "down": "edge",
+        "left": "edge",
+        "right": "cancel"
+      },
+      "glyph": {
+        "anchor": "on_button",
+        "focus": "nav.activate"
+      }
+    },
+    "cancel": {
+      "type": "button",
+      "label": "Cancel",
+      "bind": {
+        "element": {
+          "code_up": 27
+        }
+      },
+      "focus_rect": {
+        "pad": [
+          4,
+          4,
+          60,
+          4
+        ]
+      },
+      "edges": {
+        "up": "edge",
+        "down": "edge",
+        "left": "scanner",
+        "right": "detail"
+      },
+      "glyph": {
+        "anchor": "on_button",
+        "focus": "nav.activate", "always": "nav.back"
+      },
+      "commit": true
+    },
+    "detail": {
+      "type": "toggle",
+      "label": "Detail",
+      "bind": {
+        "element": {
+          "code_up": 104,
+          "code_down": 108
+        }
+      },
+      "edges": {
+        "up": "edge",
+        "down": "edge",
+        "left": "cancel",
+        "right": "edge"
+      },
+      "glyph": {
+        "anchor": "left_outer",
+        "focus": "nav.activate"
+      }
+    }
+  },
+  "back": "cancel"
+}

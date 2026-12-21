@@ -1,0 +1,35 @@
+# fgps v1
+# S-saveload: In-game Options menu (opened with Esc during play).
+# Run (slot 1 holds the fixture save, harness-scripts/saves.md):
+#   tools/fo-dev-run -g fallout2 -L fo2/arroyo-temple -l 1 -x harness-scripts/fo2/options.fgps -o /tmp/fgp/options-fo2
+profile fo2
+timeout 290s
+wait_until screen=mainmenu 90s
+step
+expect focus=load                          # a save exists
+press a
+wait_until conditions=load_game 20s
+wait 800ms
+step
+expect context=saveload
+focus slot1                                # the entry is the engine's remembered slot
+step
+wait 1200ms                                # past the engine's double-click window
+press a                                    # A on slot 1 = Done: loads the fixture save
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 1500ms
+host options
+wait_until conditions=options 15s
+wait 800ms
+step
+expect context=options focus=save
+press dpad_up
+step
+expect focus=done                          # up from the first entry wraps to Done
+press dpad_down
+step
+expect focus=save
+walk_graph report=options-walk.json frames=on activate=safe safe=save,load,prefs,exit
+press b                                    # B is Done
+wait_until context=world.walk 15s
+exit

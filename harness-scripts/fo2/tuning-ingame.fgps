@@ -1,0 +1,56 @@
+# fgps v1
+# T01: the real way in to the library pages, on the fixture save fo2/arroyo-temple
+# (harness-scripts/saves.md), loaded into slot 1:
+#   fo-dev-run -g fallout2 -L fo2/arroyo-temple -l 1 -x <this> -o <dir>
+# In game, tap Menu opens Options (world binding host:options), Y opens Controller
+# settings, "Tuning..." opens the Tuning page; B twice comes back to Options, which is unchanged.
+profile fo2
+timeout 200s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+# slot 1, whatever slot data/savegame/slotdat.ini remembers: page 1, first slot
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until conditions=!load_game 60s
+wait 3s
+press menu
+wait_until context=options 15s
+step
+dump ingame-options
+press y
+wait_until context=libscreen libscreens.top=controller focus=v_glyph 15s
+step
+dump ingame-controller
+focus b_settings_open
+step
+press a
+wait_until libscreens.top=tuning focus=v_walk_lookahead_hexes 15s
+step
+dump ingame-tuning
+press dpad_right
+step
+expect tunables.values.walk.lookahead_hexes>4 tunables.overridden.walk.lookahead_hexes=session
+press dpad_left
+step
+press b
+wait_until libscreens.top=controller focus=b_settings_open 15s
+step
+press b
+wait_until context=options libscreens.depth=0 15s
+step
+dump ingame-back
+exit

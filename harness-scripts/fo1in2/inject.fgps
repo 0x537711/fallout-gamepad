@@ -1,0 +1,19 @@
+# fgps v1
+# E02 unfocused injection check: logical keys reach the engine while the window is unfocused.
+# o opens Preferences (condition "preferences"), Esc closes it, n opens character selection.
+profile fo1in2
+timeout 150s
+wait_until screen=mainmenu 90s
+step
+key o
+wait_until conditions=preferences 15s
+step
+dump prefs
+key escape
+wait_until screen=mainmenu 15s
+step
+key n
+wait_until screen=charselect 20s
+step
+dump charselect
+exit

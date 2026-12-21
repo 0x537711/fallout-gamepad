@@ -1,0 +1,72 @@
+# fgps v1
+# S-dialog: a party member's dialogue (Combat Control) and the Combat Control panel, fo2.
+# Fixture save fo2/party-sulik (harness-scripts/saves.md), slot 1:
+#   fo-dev-run -g fallout2 -L fo2/party-sulik -l 1 -x <this> -o <dir>
+profile fo2
+timeout 300s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+# slot 1, whatever slot data/savegame/slotdat.ini remembers: page 1, first slot
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+press dpad_up
+wait_until world_focus.set_count>=5 10s
+expect world_focus.name="Arroyo Villager"
+press dpad_left
+wait 10 polls
+wait_until world_focus.name=Sulik 5s
+press a
+wait_until conditions=dialog 20s
+wait 1s
+step
+expect modules.focus.screen=dialog focus=replies engine.dialog.party_member=true
+# Combat Control (party members only) is under Barter/Trade on the right side
+press dpad_right
+step
+expect focus=barter
+press dpad_down
+step
+expect focus=combat_control
+press dpad_up
+step
+expect focus=barter
+press dpad_down
+step
+press dpad_left
+step
+expect focus=replies
+walk_graph report=dialog-party-walk.json frames=on activate=safe safe=review screen=dialog
+# A on Combat Control opens the party member's panel: its own graph (the engine tags the window
+# 'partycontrol'), entry Talk
+press dpad_right
+step
+press dpad_down
+step
+expect focus=combat_control
+press a
+wait_until modules.focus.screen=partycontrol 10s
+step
+expect focus=talk engine.dialog.panel="partycontrol"
+walk_graph report=partycontrol-walk.json frames=on activate=none screen=partycontrol
+# B is Talk: back in the dialogue
+press b
+wait_until modules.focus.screen=dialog 10s
+step
+expect engine.dialog.panel="talk"
+exit

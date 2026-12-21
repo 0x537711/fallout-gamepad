@@ -1,0 +1,98 @@
+{
+ "$comment": "valid: a name prompt whose text field opens the on-screen keyboard (A or X by default), on entry too",
+ "expect": null,
+ "screens": {
+  "fo2": {
+   "menu": {
+    "screen": "menu",
+    "context": "menu",
+    "match": {
+     "screen_tag": "menu",
+     "window_tag": "menu"
+    },
+    "entry": {
+     "fixed": "name"
+    },
+    "fallback_chain": [
+     "name",
+     "cancel"
+    ],
+    "nodes": {
+     "name": {
+      "type": "text_field",
+      "label": "Name",
+      "bind": {
+       "element": {
+        "code_up": 30
+       }
+      },
+      "osk": {
+       "charset": "name",
+       "max_len": 11,
+       "auto_open": true
+      },
+      "edges": {
+       "up": "edge",
+       "down": "done",
+       "left": "edge",
+       "right": "edge"
+      },
+      "glyph": {
+       "anchor": "on_button",
+       "focus": "nav.activate"
+      }
+     },
+     "done": {
+      "type": "button",
+      "bind": {
+       "element": {
+        "code_up": 13
+       }
+      },
+      "edges": {
+       "up": "name",
+       "down": "cancel",
+       "left": "edge",
+       "right": "edge"
+      },
+      "glyph": {
+       "anchor": "on_button",
+       "focus": "nav.activate"
+      }
+     },
+     "cancel": {
+      "type": "button",
+      "bind": {
+       "element": {
+        "code_up": 12
+       }
+      },
+      "edges": {
+       "up": "done",
+       "down": "edge",
+       "left": "edge",
+       "right": "edge"
+      },
+      "glyph": {
+       "always": "nav.back",
+       "anchor": "on_button",
+       "focus": "nav.activate"
+      }
+     }
+    },
+    "back": "cancel",
+    "hints": [
+     {
+      "action": "nav.up",
+      "label": "hint.move"
+     },
+     {
+      "action": "nav.activate",
+      "label": "hint.select"
+     }
+    ],
+    "ignore": []
+   }
+  }
+ }
+}

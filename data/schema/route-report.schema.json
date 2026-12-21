@@ -1,0 +1,192 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/0x537711/fallout-gamepad/data/schema/route-report.schema.json",
+  "title": "fallout-gamepad mechanical walk report (walk_route)",
+  "description": "Written by walk_route (src/harness/route.h, architecture §6.6, UX §1.3 step 1) into the dump dir as <name>.json beside <name>.md. Defects: bounds violations and stuck events. Everything else is data with no pass mark.",
+  "type": "object",
+  "required": ["format", "version", "route", "profile", "map", "save", "preset", "tunables", "completed", "aborted", "legs_total", "legs_run", "start_tile", "actual_start_tile", "duration_ms", "defects", "path_requests", "overshoot_hexes", "latency_ms", "restarts", "hitches", "exits", "legs"],
+  "properties": {
+    "format": { "const": "fgp-route-report" },
+    "version": { "const": 1 },
+    "route": { "type": "string" },
+    "profile": { "type": "string" },
+    "map": { "type": "string" },
+    "save": { "type": "string" },
+    "preset": { "type": ["string", "null"], "description": "Active tuning preset (walk-short, walk-medium, walk-long)" },
+    "tunables": { "type": "object", "description": "Every walk.* value during the route", "additionalProperties": { "type": "number" } },
+    "completed": { "type": "boolean" },
+    "aborted": { "type": ["string", "null"] },
+    "legs_total": { "type": "integer", "minimum": 0 },
+    "legs_run": { "type": "integer", "minimum": 0 },
+    "start_tile": { "type": "integer" },
+    "actual_start_tile": { "type": "integer" },
+    "duration_ms": { "type": "number", "minimum": 0 },
+    "defects": {
+      "type": "object",
+      "required": ["bounds_violations", "bounds_tiles", "bounds_events", "stuck", "stuck_deflected", "stuck_after_release", "settle_timeouts", "stuck_events"],
+      "properties": {
+        "bounds_violations": { "type": "integer", "minimum": 0, "description": "Frames with the player's tile not in_scroll_bounds" },
+        "bounds_tiles": { "type": "array", "items": { "type": "integer" } },
+        "bounds_events": {
+          "type": "array",
+          "description": "One per run of frames outside, with the last accepted destination before it",
+          "items": {
+            "type": "object",
+            "required": ["leg", "tile", "frames", "destination", "from", "path_len", "why", "engaged", "moving"],
+            "properties": {
+              "leg": { "type": "integer", "minimum": 1 },
+              "tile": { "type": "integer" },
+              "frames": { "type": "integer", "minimum": 0 },
+              "destination": { "type": "integer" },
+              "from": { "type": "integer" },
+              "path_len": { "type": "integer" },
+              "why": { "type": "string" },
+              "engaged": { "type": "boolean" },
+              "moving": { "type": "boolean" },
+              "trail": { "type": "array", "items": { "type": "integer" }, "description": "Tiles entered before it, oldest first, ending with its tile" },
+              "recent": { "type": "string", "description": "The last walk issues and stops before it, oldest first" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "stuck": { "type": "integer", "minimum": 0 },
+        "stuck_deflected": { "type": "integer", "minimum": 0 },
+        "stuck_after_release": { "type": "integer", "minimum": 0 },
+        "settle_timeouts": { "type": "integer", "minimum": 0 },
+        "stuck_events": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["leg", "tile", "kind"],
+            "properties": {
+              "leg": { "type": "integer", "minimum": 1 },
+              "tile": { "type": "integer" },
+              "kind": { "enum": ["deflected", "after_release", "settle_timeout"] }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "path_requests": {
+      "type": "object",
+      "required": ["attempts", "accepted", "refused", "rejected", "same_skipped", "dropped", "accepted_share", "slides", "shortened", "why", "rejections"],
+      "properties": {
+        "attempts": { "type": "integer", "minimum": 0 },
+        "accepted": { "type": "integer", "minimum": 0 },
+        "refused": { "type": "integer", "minimum": 0 },
+        "rejected": { "type": "integer", "minimum": 0 },
+        "same_skipped": { "type": "integer", "minimum": 0 },
+        "dropped": { "type": "integer", "minimum": 0 },
+        "accepted_share": { "type": "number", "minimum": 0, "maximum": 1, "description": "accepted / (accepted + refused + rejected)" },
+        "slides": { "type": "integer", "minimum": 0 },
+        "shortened": { "type": "integer", "minimum": 0 },
+        "why": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } },
+        "rejections": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } }
+      },
+      "additionalProperties": false
+    },
+    "overshoot_hexes": {
+      "type": "object",
+      "required": ["all", "walk", "run"],
+      "properties": { "all": { "$ref": "#/$defs/dist" }, "walk": { "$ref": "#/$defs/dist" }, "run": { "$ref": "#/$defs/dist" } },
+      "additionalProperties": false
+    },
+    "latency_ms": {
+      "type": "object",
+      "required": ["from_rest", "turn", "unmatched", "accept_to_motion"],
+      "properties": {
+        "from_rest": { "$ref": "#/$defs/dist" },
+        "turn": { "$ref": "#/$defs/dist" },
+        "unmatched": { "type": "integer", "minimum": 0, "description": "New headings with no matching motion within 1 s (blocked, released first)" },
+        "accept_to_motion": { "$ref": "#/$defs/dist" }
+      },
+      "additionalProperties": false
+    },
+    "restarts": {
+      "type": "object",
+      "required": ["steady_legs", "hexes", "restarts", "per_20_hexes", "all_hexes", "all_restarts"],
+      "properties": {
+        "steady_legs": { "type": "integer", "minimum": 0 },
+        "hexes": { "type": "integer", "minimum": 0 },
+        "restarts": { "type": "integer", "minimum": 0 },
+        "per_20_hexes": { "type": "number", "minimum": 0 },
+        "all_hexes": { "type": "integer", "minimum": 0 },
+        "all_restarts": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "hitches": {
+      "type": "object",
+      "required": ["frames", "median_ms", "count", "worst_ms", "worst"],
+      "properties": {
+        "frames": { "type": "integer", "minimum": 0 },
+        "median_ms": { "type": "number", "minimum": 0 },
+        "count": { "type": "integer", "minimum": 0 },
+        "worst_ms": { "type": "number", "minimum": 0 },
+        "worst": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["ms", "tile", "leg"],
+            "properties": { "ms": { "type": "number" }, "tile": { "type": "integer" }, "leg": { "type": "integer" } },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "exits": {
+      "type": "object",
+      "required": ["map_changes", "walk_map_changes", "left_map", "legs_within_2_hexes", "nearest_exit_hexes"],
+      "properties": {
+        "map_changes": { "type": "integer", "minimum": 0 },
+        "left_map": { "type": "integer", "minimum": 0, "description": "Times the player left the hex map (the world map after an exit grid); no map_generation change until a map loads" },
+        "walk_map_changes": { "type": "integer", "minimum": 0 },
+        "legs_within_2_hexes": { "type": "integer", "minimum": 0 },
+        "nearest_exit_hexes": { "type": "integer", "minimum": -1, "description": "-1: no exit grid on screen during the route" }
+      },
+      "additionalProperties": false
+    },
+    "legs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["leg", "kind", "ms", "start_tile", "end_tile", "hexes", "accepted", "rejected", "restarts", "nearest_exit_hexes", "map_changed", "skipped"],
+        "properties": {
+          "leg": { "type": "integer", "minimum": 1 },
+          "kind": { "enum": ["stick", "settle", "wait"] },
+          "label": { "type": "string" },
+          "stick": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+          "ms": { "type": "number", "minimum": 0 },
+          "start_tile": { "type": "integer" },
+          "end_tile": { "type": "integer" },
+          "hexes": { "type": "integer", "minimum": 0 },
+          "accepted": { "type": "integer", "minimum": 0 },
+          "rejected": { "type": "integer", "minimum": 0 },
+          "restarts": { "type": "integer", "minimum": 0 },
+          "nearest_exit_hexes": { "type": "integer", "minimum": -1 },
+          "map_changed": { "type": "boolean" },
+          "skipped": { "type": "boolean" }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "dist": {
+      "type": "object",
+      "required": ["n", "min", "median", "max", "mean"],
+      "properties": {
+        "n": { "type": "integer", "minimum": 0 },
+        "min": { "type": "number" },
+        "median": { "type": "number" },
+        "max": { "type": "number" },
+        "mean": { "type": "number" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,38 @@
+# fgps v1
+# S-final: the intro movie (context movie, UX §4.21). Needs a game dir with skip_opening_movies=0
+# (the shipped dev dirs have 2). A never skips; B arms the skip (guard.movie_skip_mode two_press), a second B within
+# guard.movie_skip_window_ms skips. Run: tools/fo-dev-run -g fallout2-s-final -x <this> -o <dir>
+profile fo2
+timeout 200s
+wait_until context=movie 60s
+wait 500ms
+step
+dump movie-playing
+expect context=movie modules.bindings.movie_skip_armed=false
+press a
+wait 400ms
+step
+expect context=movie modules.bindings.movie_skip_armed=false
+press b
+wait 300ms
+step
+expect context=movie modules.bindings.movie_skip_armed=true
+press b                                      # second press: skips this movie
+wait 1500ms
+# the remaining intro movies: the same two presses each (B on the main menu is only an edge)
+press b
+wait 400ms
+press b
+wait 1500ms
+press b
+wait 400ms
+press b
+wait 1500ms
+press b
+wait 400ms
+press b
+wait 1500ms
+wait_until screen=mainmenu 120s
+step
+expect screen=mainmenu
+exit

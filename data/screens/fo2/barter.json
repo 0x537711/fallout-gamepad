@@ -1,0 +1,472 @@
+{
+  "$comment": "Barter, UX §4.8. Matched on the barter game mode and the modal background window (320,70 640x480). The four item lists are region_lists over the occupied rows (inv.rows.*, so an empty table or inventory has no focus stop and the chain reads Your inventory, Offer, Talk, Their inventory as in the spec); the slot buttons are ignored for that reason. A moves an item by dragging it onto the other side (the engine's own drag and drop; drop zones are virtual nodes placed from the Offer button): inventory to its own table, table back to its inventory. Stacks open the quantity prompt at 1. Offer and Talk are the dialogue window's red buttons (code_up m and t). Menu is Offer (commit), B is Talk. Trading is never completed by the walk script.",
+  "screen": "barter",
+  "context": "barter",
+  "match": {
+    "conditions": [
+      "barter"
+    ],
+    "modal": true
+  },
+  "entry": {
+    "memory": "their_inv[0]",
+    "key": "inv.subject"
+  },
+  "fallback_chain": [
+    "talk"
+  ],
+  "nodes": {
+    "your_inv": {
+      "type": "list",
+      "item_type": "button",
+      "label": "Your inventory",
+      "bind": {
+        "region_list": {
+          "origin": [
+            109,
+            319
+          ],
+          "size": [
+            64,
+            48
+          ],
+          "step": [
+            0,
+            48
+          ],
+          "count_query": "inv.rows.yours"
+        }
+      },
+      "empty_fallback": "offer",
+      "edges": {
+        "up": "edge",
+        "down": "offer",
+        "left": "edge",
+        "right": "your_offer@nearest"
+      },
+      "activate": "drag:your_offer_drop",
+      "glyph": {
+        "anchor": "left_outer",
+        "focus": "nav.activate"
+      },
+      "asym": [
+        "down"
+      ]
+    },
+    "your_inv_up": {
+      "bind": {
+        "scroll_control_of": {
+          "list": "your_inv",
+          "scrolls": "up",
+          "element": {
+            "window": "any",
+            "code_down": 328
+          }
+        }
+      }
+    },
+    "your_inv_down": {
+      "bind": {
+        "scroll_control_of": {
+          "list": "your_inv",
+          "scrolls": "down",
+          "element": {
+            "window": "any",
+            "code_down": 336
+          }
+        }
+      }
+    },
+    "your_offer": {
+      "type": "list",
+      "item_type": "button",
+      "label": "Your offer",
+      "bind": {
+        "region_list": {
+          "origin": [
+            245,
+            309
+          ],
+          "size": [
+            64,
+            48
+          ],
+          "step": [
+            0,
+            48
+          ],
+          "count_query": "inv.rows.your_offer"
+        }
+      },
+      "empty_fallback": "offer",
+      "edges": {
+        "up": "edge",
+        "down": "offer",
+        "left": "your_inv@memory",
+        "right": "their_offer@nearest"
+      },
+      "activate": "drag:your_inv_drop",
+      "glyph": {
+        "anchor": "left_outer",
+        "focus": "nav.activate"
+      }
+    },
+    "your_offer_up": {
+      "bind": {
+        "scroll_control_of": {
+          "list": "your_offer",
+          "scrolls": "up",
+          "element": {
+            "window": "any",
+            "code_down": 329
+          }
+        }
+      }
+    },
+    "your_offer_down": {
+      "bind": {
+        "scroll_control_of": {
+          "list": "your_offer",
+          "scrolls": "down",
+          "element": {
+            "window": "any",
+            "code_down": 337
+          }
+        }
+      }
+    },
+    "their_offer": {
+      "type": "list",
+      "item_type": "button",
+      "label": "Their offer",
+      "bind": {
+        "region_list": {
+          "origin": [
+            330,
+            309
+          ],
+          "size": [
+            64,
+            48
+          ],
+          "step": [
+            0,
+            48
+          ],
+          "count_query": "inv.rows.their_offer"
+        }
+      },
+      "empty_fallback": "talk",
+      "edges": {
+        "up": "edge",
+        "down": "talk",
+        "left": "your_offer@nearest",
+        "right": "their_inv@memory"
+      },
+      "activate": "drag:their_inv_drop",
+      "glyph": {
+        "anchor": "left_outer",
+        "focus": "nav.activate"
+      }
+    },
+    "their_offer_up": {
+      "bind": {
+        "scroll_control_of": {
+          "list": "their_offer",
+          "scrolls": "up",
+          "element": {
+            "window": "any",
+            "code_down": 388
+          }
+        }
+      }
+    },
+    "their_offer_down": {
+      "bind": {
+        "scroll_control_of": {
+          "list": "their_offer",
+          "scrolls": "down",
+          "element": {
+            "window": "any",
+            "code_down": 374
+          }
+        }
+      }
+    },
+    "their_inv": {
+      "type": "list",
+      "item_type": "button",
+      "label": "Their inventory",
+      "bind": {
+        "region_list": {
+          "origin": [
+            468,
+            319
+          ],
+          "size": [
+            64,
+            48
+          ],
+          "step": [
+            0,
+            48
+          ],
+          "count_query": "inv.rows.theirs"
+        }
+      },
+      "empty_fallback": "talk",
+      "edges": {
+        "up": "edge",
+        "down": "talk",
+        "left": "their_offer@nearest",
+        "right": "edge"
+      },
+      "activate": "drag:their_offer_drop",
+      "glyph": {
+        "anchor": "left_outer",
+        "focus": "nav.activate"
+      },
+      "asym": [
+        "down"
+      ]
+    },
+    "their_inv_up": {
+      "bind": {
+        "scroll_control_of": {
+          "list": "their_inv",
+          "scrolls": "up",
+          "element": {
+            "window": "any",
+            "code_down": 397
+          }
+        }
+      }
+    },
+    "their_inv_down": {
+      "bind": {
+        "scroll_control_of": {
+          "list": "their_inv",
+          "scrolls": "down",
+          "element": {
+            "window": "any",
+            "code_down": 401
+          }
+        }
+      }
+    },
+    "offer": {
+      "type": "button",
+      "label": "Offer",
+      "bind": {
+        "element": {
+          "window": "any",
+          "code_up": 109
+        }
+      },
+      "focus_rect": {
+        "pad": [
+          27,
+          24,
+          26,
+          8
+        ]
+      },
+      "edges": {
+        "up": "your_offer@memory",
+        "down": "edge",
+        "left": "your_inv@memory",
+        "right": "talk"
+      },
+      "commit": true,
+      "glyph": {
+        "anchor": "on_button",
+        "always": "nav.commit"
+      },
+      "asym": [
+        "left"
+      ]
+    },
+    "talk": {
+      "type": "button",
+      "label": "Talk",
+      "bind": {
+        "element": {
+          "window": "any",
+          "code_up": 116
+        }
+      },
+      "focus_rect": {
+        "pad": [
+          18,
+          24,
+          23,
+          8
+        ]
+      },
+      "edges": {
+        "up": "their_offer@memory",
+        "down": "edge",
+        "left": "offer",
+        "right": "their_inv@memory"
+      },
+      "glyph": {
+        "anchor": "on_button",
+        "always": "nav.back"
+      },
+      "asym": [
+        "right"
+      ]
+    },
+    "your_inv_drop": {
+      "bind": {
+        "virtual": {
+          "anchor_node": "offer",
+          "offset": [
+            69,
+            -132
+          ],
+          "size": [
+            64,
+            48
+          ]
+        }
+      }
+    },
+    "your_offer_drop": {
+      "bind": {
+        "virtual": {
+          "anchor_node": "offer",
+          "offset": [
+            205,
+            -142
+          ],
+          "size": [
+            64,
+            48
+          ]
+        }
+      }
+    },
+    "their_offer_drop": {
+      "bind": {
+        "virtual": {
+          "anchor_node": "offer",
+          "offset": [
+            290,
+            -142
+          ],
+          "size": [
+            64,
+            48
+          ]
+        }
+      }
+    },
+    "their_inv_drop": {
+      "bind": {
+        "virtual": {
+          "anchor_node": "offer",
+          "offset": [
+            428,
+            -132
+          ],
+          "size": [
+            64,
+            48
+          ]
+        }
+      }
+    }
+  },
+  "regions": [
+    {
+      "id": "pane_your_inv",
+      "nodes": [
+        "your_inv"
+      ]
+    },
+    {
+      "id": "pane_your_offer",
+      "nodes": [
+        "your_offer"
+      ]
+    },
+    {
+      "id": "pane_their_offer",
+      "nodes": [
+        "their_offer"
+      ]
+    },
+    {
+      "id": "pane_their_inv",
+      "nodes": [
+        "their_inv"
+      ]
+    },
+    {
+      "id": "row_buttons",
+      "nodes": [
+        "offer",
+        "talk"
+      ],
+      "entry": "talk"
+    }
+  ],
+  "back": "talk",
+  "ignore": [
+    {
+      "element": {
+        "window": "any",
+        "code_enter": {
+          "from": 1000,
+          "to": 1005
+        }
+      },
+      "reason": "slot buttons: lists are region_lists over the occupied rows (inv.rows.*)"
+    },
+    {
+      "element": {
+        "window": "any",
+        "code_enter": {
+          "from": 2000,
+          "to": 2005
+        }
+      },
+      "reason": "slot buttons: lists are region_lists over the occupied rows (inv.rows.*)"
+    },
+    {
+      "element": {
+        "window": "any",
+        "code_enter": {
+          "from": 2300,
+          "to": 2305
+        }
+      },
+      "reason": "slot buttons: lists are region_lists over the occupied rows (inv.rows.*)"
+    },
+    {
+      "element": {
+        "window": "any",
+        "code_enter": {
+          "from": 2400,
+          "to": 2405
+        }
+      },
+      "reason": "slot buttons: lists are region_lists over the occupied rows (inv.rows.*)"
+    },
+    {
+      "element": {
+        "window": "any",
+        "code_down": 2500
+      },
+      "reason": "left body view: only leaves an opened bag (inventory-only)"
+    },
+    {
+      "element": {
+        "window": "any",
+        "code_down": 2501
+      },
+      "reason": "right body view: only leaves an opened bag (inventory-only)"
+    }
+  ]
+}

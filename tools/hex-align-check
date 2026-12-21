@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+"""Hex alignment check for task C01 (architecture §3.16): the engine's own hex cursor, placed by
+pointer at query_tile(t).x/y, against FGP_DRAW_HEX_OUTLINE drawn at the same tile.
+
+Usage: hex-align-check OUTDIR [--tolerance PX]
+
+OUTDIR is the dump dir of harness-scripts/fo2/world-candidates.fgps. It needs hex-base,
+hex-engine and hex-outline (.png and .state.json). The engine hex is what changes between
+hex-base and hex-engine around the tile; the outline is the overlay's debug cyan in hex-outline.
+The check compares their bounding boxes edge by edge. Exit 0 when every edge is within the
+tolerance (default 1 px), 1 otherwise, 2 on missing input. Needs Pillow.
+"""
+import json
+import os
+import sys
+
+from PIL import Image
+
+CYAN = (0, 255, 255)
+DIFF = 30      # summed RGB difference that counts as "changed"
+ROI_W, ROI_H = 40, 30
+
+
+def load(outdir, name):
+    with open(os.path.join(outdir, name + ".state.json"), encoding="utf-8") as f:
+        state = json.load(f)
+    img = Image.open(os.path.join(outdir, name + ".png")).convert("RGB")
+    return state, img
+
+
+def bbox(points):
+    xs = [p[0] for p in points]
+    ys = [p[1] for p in points]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def main(argv):
+    if len(argv) < 2:
+        print(__doc__)
+        return 2
+    outdir = argv[1]
+    tol = 1
+    if len(argv) >= 4 and argv[2] == "--tolerance":
+        tol = int(argv[3])
+    try:
+        _, base = load(outdir, "hex-base")
+        st_e, eng = load(outdir, "hex-engine")
+        st_o, out = load(outdir, "hex-outline")
+    except OSError as e:
+        print(f"hex-align-check: {e}")
+        return 2
+    probe_e = st_e["modules"]["harness"]["hex_probe"]["cursor"]
+    probe_o = st_o["modules"]["harness"]["hex_probe"]["outline"]
+    if probe_e["tile"] != probe_o["tile"]:
+        print(f"hex-align-check: cursor tile {probe_e['tile']} != outline tile {probe_o['tile']}")
+        return 1
+    cx, cy = probe_e["x"], probe_e["y"]
+    if base.size != eng.size or base.size != out.size:
+        print("hex-align-check: captures differ in size")
+        return 2
+    # The output may be scaled: map logical to output pixels with the state's viewport.
+    hs = st_e["host"]
+    vp = hs.get("output_viewport", {"x": 0, "y": 0, "w": base.size[0], "h": base.size[1]})
+    sw, sh = hs.get("screen_w", base.size[0]), hs.get("screen_h", base.size[1])
+    scale_x = vp["w"] / sw if sw else 1.0
+    scale_y = vp["h"] / sh if sh else 1.0
+    ocx, ocy = vp["x"] + cx * scale_x, vp["y"] + cy * scale_y
+
+    engine, outline = [], []
+    for y in range(int(ocy - ROI_H * scale_y), int(ocy + ROI_H * scale_y)):
+        for x in range(int(ocx - ROI_W * scale_x), int(ocx + ROI_W * scale_x)):
+            pb, pe, po = base.getpixel((x, y)), eng.getpixel((x, y)), out.getpixel((x, y))
+            if sum(abs(a - b) for a, b in zip(pb, pe)) > DIFF:
+                engine.append((x, y))
+            if po == CYAN:
+                outline.append((x, y))
+    if not engine or not outline:
+        print(f"hex-align-check: engine pixels {len(engine)}, outline pixels {len(outline)}: nothing to compare")
+        return 1
+    be, bo = bbox(engine), bbox(outline)
+    to_logical = lambda b: (round((b[0] - vp["x"]) / scale_x), round((b[1] - vp["y"]) / scale_y),
+                            round((b[2] - vp["x"]) / scale_x), round((b[3] - vp["y"]) / scale_y))
+    le, lo = to_logical(be), to_logical(bo)
+    deltas = [abs(a - b) for a, b in zip(le, lo)]
+    ok = max(deltas) <= tol
+    report = {
+        "tile": probe_e["tile"],
+        "tile_centre": [cx, cy],
+        "engine_hex_bbox": list(le),
+        "outline_bbox": list(lo),
+        "edge_deltas_px": deltas,
+        "tolerance_px": tol,
+        "pass": ok,
+    }
+    print(json.dumps(report))
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

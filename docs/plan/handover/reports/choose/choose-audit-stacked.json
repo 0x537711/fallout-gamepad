@@ -1,0 +1,50 @@
+{
+	"format":	"fgp-choose-audit",
+	"version":	1,
+	"live":	true,
+	"profile":	"fo1in2",
+	"player_tile":	27294,
+	"pass":	true,
+	"set":	"interactable",
+	"candidates":	9,
+	"automatic_focus":	"nothing",
+	"still_s":	60,
+	"duration_s":	98.3,
+	"names":	["Exit Grid (0x1e)", "Ghoul (0x6)", "Ghoul (0x3)", "Desk (0xe)", "Ghoul (0x2)", "Sewer Hole (0x4)", "Cover (0x5)", "Ghoul (0x1)", "Ghoul (0x7)"],
+	"gates":	{
+		"stepping":	{
+			"pass":	true,
+			"failures":	[]
+		},
+		"pointing":	{
+			"pass":	true,
+			"failures":	[]
+		},
+		"highlight":	{
+			"pass":	true,
+			"failures":	[]
+		},
+		"still":	{
+			"pass":	true,
+			"failures":	[]
+		},
+		"drawn":	{
+			"pass":	true,
+			"failures":	[]
+		}
+	},
+	"notes":	[],
+	"data":	{
+		"pages":	1,
+		"share_beyond_first_page":	0,
+		"slice_width_min_deg":	15,
+		"slice_width_median_deg":	22.5,
+		"direction_error_max_deg":	70.5998396214505,
+		"direction_error_median_deg":	14.362290989954829,
+		"steps_max":	4,
+		"steps_median":	2,
+		"still_focus_changes":	0,
+		"pointed_choices":	7,
+		"pointed_choices_ok":	7
+	}
+}

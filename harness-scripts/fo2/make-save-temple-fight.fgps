@@ -1,0 +1,75 @@
+# fgps v1
+# X01: makes the fixture save fo2/temple-fight (harness-scripts/saves.md): from fo2/arroyo-temple
+# (slot 1) through the exit grid into the Temple of Trials foyer, then towards the nearest Giant
+# Ant until it starts combat; in combat the player walks up beside the ant and ends the turn (hold
+# Y); quick save on the next player's turn (full AP) into slot 2 (slot 1 holds the loaded save). Run in a scratch game dir and move SLOT02 out afterwards:
+#   fo-dev-run -g fallout2-x01 -L fo2/arroyo-temple -l 1 -x <this> -o <dir>
+profile fo2
+timeout 300s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+# slot 1, whatever slot data/savegame/slotdat.ini remembers: page 1, first slot
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+move_to 15887
+wait_until host.player_tile!=17488 20s
+wait 8s
+wait_until host.player_tile>=0 30s
+wait 3s
+expect host.player_tile=28707
+# towards the ant at 26505 (12 hexes): it notices the player and combat starts
+move_to 26905
+wait_until context=combat.turn 40s
+wait 1s
+move_to 27705
+wait_until host.player_moving=false 10s
+wait 1s
+hold y 700ms
+wait 6s
+wait_until context=combat.turn 60s
+wait 2s
+snapshot scene temple-fight
+dump temple-fight-before-save
+key f6
+wait 2s
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+key arrow_down
+wait 500ms
+key enter
+wait 2s
+key f
+key i
+key g
+key h
+key t
+key enter
+wait 3s
+expect conditions=!save_game
+dump temple-fight-saved
+exit

@@ -1,0 +1,39 @@
+# fgps v1
+# X01: hold Y ends combat. On the fixture save fo1in2/vault13 (slot 1; harness-scripts/saves.md), hold Y
+# enters combat (nothing hostile in sight), then on the player's turn hold Y asks combat.can_end,
+# which is 1, and sends end_combat: combat ends (the engine's own Enter path).
+#   fo-dev-run -g <scratch dir> -L fo1in2/vault13 -l 1 -x <this> -o <dir>
+profile fo1in2
+timeout 200s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 60s
+wait 2s
+expect engine.combat.in_combat=false
+hold y 900ms
+wait_until context=combat.turn 15s
+wait 1s
+expect engine.combat.in_combat=true engine.combat.can_end=true
+dump x01-in-combat
+hold y 700ms
+wait_until context=world.walk 15s
+wait 1s
+expect combat.counts.end_combats=1 combat.counts.end_turns=0 combat.can_end=1 engine.combat.in_combat=false
+dump x01-combat-ended
+exit

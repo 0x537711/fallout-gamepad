@@ -1,0 +1,131 @@
+# fgps v1
+# F01 acceptance: the fallback ladder (architecture §3.6, UX §3.9) on known original screens whose
+# graphs this run turns off (`graph off`: Preferences, Save/Load, Options and the message
+# boxes have graphs since S-saveload), driven by the pad only. Slot 2 must hold fo2/arroyo-temple
+# (map 126, tile 17488; harness-scripts/saves.md); any other save in slot 1 makes the slot
+# choice count:
+#   fo-dev-run -g fallout2 -L fo2/arroyo-temple -l 2 -x <this> -o <dir>
+# Checks beyond the expects (the state JSON has no map number or preference values):
+#   f01-load-slot2.host.json "map" 0 (main menu) -> f01-loaded.host.json "map" 126;
+#   the Game Difficulty knob in f01-prefs-changed.png and f01-prefs-reopened.png is the same and
+#   differs from f01-prefs-entry.png (Done kept the change).
+#   1. Preferences (from the main menu's Options): RB to Game Difficulty, A changes it, LB x3 to
+#      Done, A closes the screen. Opened again to show the change was kept; B (Escape) closes it.
+#   2. Load Game: the slot list is an area (entry focus): D-pad up x12 (slot 1), down (slot 2),
+#      A (Enter) loads; the host JSON shows the map change.
+#   3. The quit confirm (in-game options menu, Exit) enters on No (the safe button): A pressed
+#      as soon as it opens closes it and the game runs on. Opened again: focus on No; D-pad left
+#      to Yes, B closes; opened a third time it is on No again (memory never beats the safe
+#      button), A closes it. B closes the options menu.
+#   4. The quick-load Yes/No box (shortcuts wheel, down-left; Q01): A as soon as it opens answers
+#      No: host.map_generation is the same in f01-before-quickload and f01-after-quickload.
+profile fo2
+graph off prefs
+graph off saveload
+graph off options
+graph off dbox
+timeout 240s
+wait_until screen=mainmenu 90s
+step
+expect focus=load
+
+press dpad_down
+step
+expect focus=options
+press a
+wait_until conditions=preferences 15s
+wait 500ms
+step
+expect context=prefs focus.mode=fallback focus.fallback.rung=1 focus.fallback.index=0
+dump f01-prefs-entry
+press rb
+step
+expect focus.fallback.index=1 focus.rect.x=370 focus.rect.y=187
+press a
+wait 500ms
+step
+dump f01-prefs-changed
+press lb 3
+step
+expect focus.rect.x=468 focus.rect.y=570
+press a
+wait_until conditions=!preferences screen=mainmenu 15s
+step
+expect focus=options
+press a
+wait_until conditions=preferences 15s
+wait 500ms
+step
+dump f01-prefs-reopened
+press b
+wait_until conditions=!preferences screen=mainmenu 15s
+step
+expect focus=options
+
+press dpad_up
+step
+expect focus=load
+press a
+wait_until conditions=load_game 20s
+wait 500ms
+step
+expect context=saveload focus.mode=fallback focus.fallback.area=true
+press dpad_up 12
+press dpad_down
+wait 300ms
+step
+dump f01-load-slot2
+press a
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 1s
+expect host.player_tile=17488
+dump f01-loaded
+
+host options
+wait_until context=options 15s
+wait 500ms
+step
+expect focus.mode=fallback focus.fallback.index=0
+press dpad_down 4
+step
+expect focus.fallback.index=4
+press a
+wait_until context=dbox 15s
+press a
+wait_until context=options 15s
+step
+dump f01-dbox-closed
+expect focus.fallback.index=4
+press a
+wait_until context=dbox 15s
+wait 300ms
+step
+expect focus.mode=fallback focus.fallback.index=1
+dump f01-dbox-no
+press dpad_left
+step
+expect focus.fallback.index=0
+press b
+wait_until context=options 15s
+step
+press a
+wait_until context=dbox 15s
+wait 300ms
+step
+expect focus.fallback.index=1
+press a
+wait_until context=options 15s
+step
+press b
+wait_until context=world.walk 15s
+wait 500ms
+dump f01-before-quickload
+hold_with menu wait 450ms then stick left -0.7 0.7 300ms
+wait_until context=dbox 15s
+press a
+wait_until context=world.walk 15s
+wait 2s
+expect context=world.walk
+dump f01-after-quickload
+expect host.player_tile=17488
+exit

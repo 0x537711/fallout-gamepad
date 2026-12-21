@@ -1,0 +1,92 @@
+{
+ "$comment": "a key name the host cannot resolve",
+ "expect": "unresolvable_name",
+ "screens": {
+  "fo2": {
+   "menu": {
+    "screen": "menu",
+    "context": "menu",
+    "match": {
+     "screen_tag": "menu",
+     "window_tag": "menu"
+    },
+    "entry": {
+     "fixed": "a"
+    },
+    "fallback_chain": [
+     "a",
+     "cancel"
+    ],
+    "nodes": {
+     "a": {
+      "type": "button",
+      "bind": {
+       "element": {
+        "code_up": 10
+       }
+      },
+      "edges": {
+       "up": "cancel",
+       "down": "b",
+       "left": "edge",
+       "right": "edge"
+      },
+      "glyph": {
+       "anchor": "on_button",
+       "focus": "nav.activate"
+      }
+     },
+     "b": {
+      "type": "button",
+      "bind": {
+       "element": {
+        "code_up": "key:no_such_key"
+       }
+      },
+      "edges": {
+       "up": "a",
+       "down": "cancel",
+       "left": "edge",
+       "right": "edge"
+      },
+      "glyph": {
+       "anchor": "on_button",
+       "focus": "nav.activate"
+      }
+     },
+     "cancel": {
+      "type": "button",
+      "bind": {
+       "element": {
+        "code_up": 12
+       }
+      },
+      "edges": {
+       "up": "b",
+       "down": "a",
+       "left": "edge",
+       "right": "edge"
+      },
+      "glyph": {
+       "always": "nav.back",
+       "anchor": "on_button",
+       "focus": "nav.activate"
+      }
+     }
+    },
+    "back": "cancel",
+    "hints": [
+     {
+      "action": "nav.up",
+      "label": "hint.move"
+     },
+     {
+      "action": "nav.activate",
+      "label": "hint.select"
+     }
+    ],
+    "ignore": []
+   }
+  }
+ }
+}

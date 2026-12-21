@@ -1,0 +1,205 @@
+{
+  "$comment": "Skilldex, UX \u00a74.12: eight skill buttons (codes 501-508 in skilldex.msg order) and Cancel (500) in a modal 185x368 window, matched by the skilldex game-mode condition (the engine sets no screen tag for it). Short fixed menu: up/down wrap, left/right are edges. A picks the skill (Sneak toggles at once; the others apply to the wheel's object or enter targeting). B is Cancel (the engine also closes on Esc, S and Enter). Entry is memory (the skill last focused), else Sneak.",
+  "screen": "skilldex",
+  "context": "skilldex",
+  "match": {
+    "conditions": [
+      "skilldex"
+    ],
+    "modal": true,
+    "window_size": [
+      185,
+      368
+    ]
+  },
+  "entry": {
+    "memory": "sneak"
+  },
+  "fallback_chain": [
+    "sneak",
+    "cancel"
+  ],
+  "nodes": {
+    "sneak": {
+      "type": "button",
+      "label": "Sneak",
+      "bind": {
+        "element": {
+          "code_up": 501
+        }
+      },
+      "edges": {
+        "up": "cancel",
+        "down": "lockpick",
+        "left": "edge",
+        "right": "edge"
+      },
+      "glyph": {
+        "anchor": "top_left",
+        "focus": "nav.activate"
+      }
+    },
+    "lockpick": {
+      "type": "button",
+      "label": "Lockpick",
+      "bind": {
+        "element": {
+          "code_up": 502
+        }
+      },
+      "edges": {
+        "up": "sneak",
+        "down": "steal",
+        "left": "edge",
+        "right": "edge"
+      },
+      "glyph": {
+        "anchor": "top_left",
+        "focus": "nav.activate"
+      }
+    },
+    "steal": {
+      "type": "button",
+      "label": "Steal",
+      "bind": {
+        "element": {
+          "code_up": 503
+        }
+      },
+      "edges": {
+        "up": "lockpick",
+        "down": "traps",
+        "left": "edge",
+        "right": "edge"
+      },
+      "glyph": {
+        "anchor": "top_left",
+        "focus": "nav.activate"
+      }
+    },
+    "traps": {
+      "type": "button",
+      "label": "Traps",
+      "bind": {
+        "element": {
+          "code_up": 504
+        }
+      },
+      "edges": {
+        "up": "steal",
+        "down": "first_aid",
+        "left": "edge",
+        "right": "edge"
+      },
+      "glyph": {
+        "anchor": "top_left",
+        "focus": "nav.activate"
+      }
+    },
+    "first_aid": {
+      "type": "button",
+      "label": "First Aid",
+      "bind": {
+        "element": {
+          "code_up": 505
+        }
+      },
+      "edges": {
+        "up": "traps",
+        "down": "doctor",
+        "left": "edge",
+        "right": "edge"
+      },
+      "glyph": {
+        "anchor": "top_left",
+        "focus": "nav.activate"
+      }
+    },
+    "doctor": {
+      "type": "button",
+      "label": "Doctor",
+      "bind": {
+        "element": {
+          "code_up": 506
+        }
+      },
+      "edges": {
+        "up": "first_aid",
+        "down": "science",
+        "left": "edge",
+        "right": "edge"
+      },
+      "glyph": {
+        "anchor": "top_left",
+        "focus": "nav.activate"
+      }
+    },
+    "science": {
+      "type": "button",
+      "label": "Science",
+      "bind": {
+        "element": {
+          "code_up": 507
+        }
+      },
+      "edges": {
+        "up": "doctor",
+        "down": "repair",
+        "left": "edge",
+        "right": "edge"
+      },
+      "glyph": {
+        "anchor": "top_left",
+        "focus": "nav.activate"
+      }
+    },
+    "repair": {
+      "type": "button",
+      "label": "Repair",
+      "bind": {
+        "element": {
+          "code_up": 508
+        }
+      },
+      "edges": {
+        "up": "science",
+        "down": "cancel",
+        "left": "edge",
+        "right": "edge"
+      },
+      "glyph": {
+        "anchor": "top_left",
+        "focus": "nav.activate"
+      }
+    },
+    "cancel": {
+      "type": "button",
+      "label": "Cancel",
+      "bind": {
+        "element": {
+          "code_up": 500
+        }
+      },
+      "focus_rect": {
+        "pad": [
+          4,
+          4,
+          58,
+          4
+        ]
+      },
+      "edges": {
+        "up": "repair",
+        "down": "sneak",
+        "left": "edge",
+        "right": "edge"
+      },
+      "glyph": {
+        "anchor": "right_outer",
+        "always": "nav.back"
+      }
+    }
+  },
+  "back": "cancel",
+  "ignore": []
+}

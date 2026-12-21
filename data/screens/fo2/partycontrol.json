@@ -1,0 +1,242 @@
+{
+  "$comment": "A Fallout 2 party member's Combat Control panel (UX \u00a74.7: the party buttons). Combat Control in the dialogue (game_dialog.cc _gdialog_window_create) swaps the dialogue's control window for this panel (partyMemberControlWindowInit: same window variable, so the engine tags it 'partycontrol' while dialogMode is GAME_DIALOG_MODE_PARTY_CONTROL; rects relative to it). Every button has a key (partyMemberControlWindowHandleEvents): Talk escape (back to the dialogue), Trade 'd' (barter, when the member can), Use Best Weapon 'w', Use Best Armor 'a'; the five disposition radio buttons send 2098 / 2103 / 2102 / 2111 / 2099 on press (code_down), and Custom (2099) also opens the Custom panel, which has no graph yet (UX \u00a74.7 Tier 2: the fallback ladder). Dispositions the member does not support are disabled by the engine; edges into them take the nearest node that way. Three columns: the two Use Best buttons left, the dispositions in the middle, Talk / Trade right; Trade's down is Custom (the always-enabled disposition at the bottom), so no press from the right column is a dead end. Entry and B are Talk.",
+  "screen": "partycontrol",
+  "context": "dialog",
+  "match": {
+    "window_tag": "partycontrol",
+    "conditions": [
+      "dialog",
+      "!dialog_review",
+      "!barter"
+    ]
+  },
+  "entry": {
+    "fixed": "talk"
+  },
+  "fallback_chain": [
+    "talk"
+  ],
+  "nodes": {
+    "talk": {
+      "type": "button",
+      "label": "Talk",
+      "bind": {
+        "element": {
+          "code_up": "key:escape"
+        }
+      },
+      "focus_rect": {
+        "pad": [
+          20,
+          24,
+          20,
+          4
+        ]
+      },
+      "edges": {
+        "up": "edge",
+        "down": "trade",
+        "left": "berserk",
+        "right": "edge"
+      },
+      "glyph": {
+        "anchor": "on_button",
+        "always": "nav.back"
+      }
+    },
+    "trade": {
+      "type": "button",
+      "label": "Trade",
+      "bind": {
+        "element": {
+          "code_up": "key:d"
+        }
+      },
+      "focus_rect": {
+        "pad": [
+          20,
+          24,
+          20,
+          4
+        ]
+      },
+      "edges": {
+        "up": "talk",
+        "down": "custom",
+        "left": "defensive",
+        "right": "edge"
+      },
+      "asym": [
+        "down"
+      ],
+      "glyph": {
+        "anchor": "on_button",
+        "focus": "nav.activate"
+      }
+    },
+    "best_weapon": {
+      "type": "button",
+      "label": "Use Best Weapon",
+      "bind": {
+        "element": {
+          "code_up": "key:w"
+        }
+      },
+      "focus_rect": {
+        "pad": [
+          4,
+          4,
+          158,
+          4
+        ]
+      },
+      "edges": {
+        "up": "edge",
+        "down": "best_armor",
+        "left": "edge",
+        "right": "berserk"
+      },
+      "glyph": {
+        "anchor": "on_button",
+        "focus": "nav.activate"
+      }
+    },
+    "best_armor": {
+      "type": "button",
+      "label": "Use Best Armor",
+      "bind": {
+        "element": {
+          "code_up": "key:a"
+        }
+      },
+      "focus_rect": {
+        "pad": [
+          4,
+          4,
+          158,
+          4
+        ]
+      },
+      "edges": {
+        "up": "best_weapon",
+        "down": "edge",
+        "left": "edge",
+        "right": "aggressive"
+      },
+      "glyph": {
+        "anchor": "on_button",
+        "focus": "nav.activate"
+      }
+    },
+    "berserk": {
+      "type": "button",
+      "label": "Berserk",
+      "bind": {
+        "element": {
+          "code_down": 2098
+        }
+      },
+      "edges": {
+        "up": "edge",
+        "down": "aggressive",
+        "left": "best_weapon",
+        "right": "talk"
+      },
+      "glyph": {
+        "anchor": "top_left",
+        "focus": "nav.activate"
+      }
+    },
+    "aggressive": {
+      "type": "button",
+      "label": "Aggressive",
+      "bind": {
+        "element": {
+          "code_down": 2103
+        }
+      },
+      "edges": {
+        "up": "berserk",
+        "down": "defensive",
+        "left": "best_armor",
+        "right": "talk"
+      },
+      "asym": [
+        "right"
+      ],
+      "glyph": {
+        "anchor": "top_left",
+        "focus": "nav.activate"
+      }
+    },
+    "defensive": {
+      "type": "button",
+      "label": "Defensive",
+      "bind": {
+        "element": {
+          "code_down": 2102
+        }
+      },
+      "edges": {
+        "up": "aggressive",
+        "down": "coward",
+        "left": "best_armor",
+        "right": "trade"
+      },
+      "asym": [
+        "left"
+      ],
+      "glyph": {
+        "anchor": "top_left",
+        "focus": "nav.activate"
+      }
+    },
+    "coward": {
+      "type": "button",
+      "label": "Coward",
+      "bind": {
+        "element": {
+          "code_down": 2111
+        }
+      },
+      "edges": {
+        "up": "defensive",
+        "down": "custom",
+        "left": "best_armor",
+        "right": "trade"
+      },
+      "asym": [
+        "left",
+        "right"
+      ],
+      "glyph": {
+        "anchor": "top_left",
+        "focus": "nav.activate"
+      }
+    },
+    "custom": {
+      "type": "button",
+      "label": "Custom",
+      "bind": {
+        "element": {
+          "code_down": 2099
+        }
+      },
+      "edges": {
+        "up": "coward",
+        "down": "edge",
+        "left": "best_armor",
+        "right": "trade"
+      },
+      "asym": [
+        "left",
+        "right"
+      ],
+      "glyph": {
+        "anchor": "top_left",
+        "focus": "nav.activate"
+      }
+    }
+  },
+  "back": "talk"
+}

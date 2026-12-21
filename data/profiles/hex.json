@@ -1,0 +1,29 @@
+{
+  "$schema": "../schema/hex.schema.json",
+  "version": 1,
+  "about": "Fallout's hex lattice in screen space (architecture §3.10), read from the engine's tileToScreenXY and its grid art (tile.cc): pointy-top hexes drawn in a 32x16 box; the tile centre is the box's top-left plus (16, 8). Offsets are logical px, +y down. The library steps a hex with screen_to_tile(query_tile(t).x + dx, query_tile(t).y + dy) and never does engine tile arithmetic. 'between' directions alternate their two neighbours, first the one listed first. Angles are screen angles, counter-clockwise from east, for reference.",
+  "profiles": { "fo2": "fallout", "fo1in2": "fallout", "fo1ce": "fallout" },
+  "lattices": {
+    "fallout": {
+      "box": { "w": 32, "h": 16 },
+      "centre": { "x": 16, "y": 8 },
+      "neighbours": {
+        "e":  { "dx": 32,  "dy": 0,   "angle_deg": 0 },
+        "ne": { "dx": 16,  "dy": -12, "angle_deg": 37 },
+        "nw": { "dx": -16, "dy": -12, "angle_deg": 143 },
+        "w":  { "dx": -32, "dy": 0,   "angle_deg": 180 },
+        "sw": { "dx": -16, "dy": 12,  "angle_deg": -143 },
+        "se": { "dx": 16,  "dy": 12,  "angle_deg": -37 }
+      },
+      "between": {
+        "ene": { "alternate": ["e", "ne"],  "net": { "dx": 48,  "dy": -12 }, "angle_deg": 14 },
+        "n":   { "alternate": ["ne", "nw"], "net": { "dx": 0,   "dy": -24 }, "angle_deg": 90 },
+        "wnw": { "alternate": ["w", "nw"],  "net": { "dx": -48, "dy": -12 }, "angle_deg": 166 },
+        "wsw": { "alternate": ["w", "sw"],  "net": { "dx": -48, "dy": 12 },  "angle_deg": -166 },
+        "s":   { "alternate": ["se", "sw"], "net": { "dx": 0,   "dy": 24 },  "angle_deg": -90 },
+        "ese": { "alternate": ["e", "se"],  "net": { "dx": 48,  "dy": 12 },  "angle_deg": -14 }
+      },
+      "order": ["e", "ene", "ne", "n", "nw", "wnw", "w", "wsw", "sw", "s", "se", "ese"]
+    }
+  }
+}

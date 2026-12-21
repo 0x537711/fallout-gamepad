@@ -1,0 +1,44 @@
+{
+  "$comment": "Item picker (\"Use item on...\"), UX §4.11: the engine's use-item-on inventory (GameMode use_on). Matched by the engine screen tag itempicker (context itempicker; the use_on condition is the targeting.use context's). A uses the item on the object the wheel was opened on; Y examines it through the engine's own click (arrow cursor): right click, click, right click. Row codes are the engine's slot buttons (1000+, top to bottom); the portrait button 2500 leaves an opened bag.",
+  "screen": "itempicker",
+  "context": "itempicker",
+  "match": { "screen_tag": "itempicker", "modal": true },
+  "entry": { "memory": "items" },
+  "fallback_chain": ["items", "cancel"],
+  "regions": [
+    { "id": "list", "nodes": ["items", "bag_exit"] },
+    { "id": "bottom", "nodes": ["cancel"] }
+  ],
+  "nodes": {
+    "items": {
+      "type": "list", "label": "Items",
+      "bind": { "element": { "code_enter": { "from": 1000, "to": 1005 } } },
+      "item_key": "inv.pid",
+      "empty_fallback": "cancel",
+      "edges": { "up": "edge", "down": "cancel", "left": "edge", "right": "bag_exit" },
+      "tertiary": { "do": ["right_click", "click", "right_click"], "label": "hint.examine" },
+      "glyph": { "anchor": "left_outer", "focus": "nav.activate" }
+    },
+    "items_up": {
+      "bind": { "scroll_control_of": { "list": "items", "scrolls": "up", "element": { "code_down": 328 } } }
+    },
+    "items_down": {
+      "bind": { "scroll_control_of": { "list": "items", "scrolls": "down", "element": { "code_down": 336 } } }
+    },
+    "bag_exit": {
+      "type": "button", "label": "Leave bag",
+      "bind": { "element": { "code_down": 2500 } },
+      "edges": { "up": "edge", "down": "cancel", "left": "items@memory", "right": "edge" },
+      "asym": ["down"],
+      "glyph": { "anchor": "on_button", "focus": "nav.activate", "always": "nav.back" }
+    },
+    "cancel": {
+      "type": "button", "label": "Cancel", "commit": false,
+      "bind": { "element": { "code_up": 27 } },
+      "edges": { "up": "items@memory", "down": "edge", "left": "edge", "right": "edge" },
+      "glyph": { "anchor": "on_button", "focus": "nav.activate", "always": "nav.back" }
+    }
+  },
+  "back": { "rule": "inv.in_bag", "then": "bag_exit", "else": "cancel" },
+  "ignore": []
+}

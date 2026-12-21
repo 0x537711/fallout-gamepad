@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/0x537711/fallout-gamepad/data/schema/walk-report.schema.json",
+  "title": "fallout-gamepad live graph walk report (walk_graph report=FILE)",
+  "description": "Written by the harness walker (src/harness/walker.h, architecture §6.5) into the dump dir. One report per walk_graph command: validation of the live-resolved graph, every focus stop with its landing checks, every tested edge with what the graph declared and what the live game did, and the optional safe activations.",
+  "type": "object",
+  "required": ["format", "version", "profile", "screen", "start", "ok", "aborted", "options", "summary", "validation", "nodes", "edges", "activations", "failures", "warnings"],
+  "properties": {
+    "format": { "const": "fgp-walk-report" },
+    "version": { "const": 1 },
+    "profile": { "type": "string" },
+    "screen": { "type": ["string", "null"], "description": "The screen walked; null when no focus-graph screen was on top" },
+    "start": { "type": ["string", "null"], "description": "The node focused when the walk started" },
+    "ok": { "type": "boolean", "description": "No failures" },
+    "aborted": { "type": "boolean", "description": "The walk stopped early (no graph screen, focus left the screen, graphs reloaded)" },
+    "options": {
+      "type": "object",
+      "required": ["frames", "activate", "safe"],
+      "properties": {
+        "frames": { "type": "boolean" },
+        "activate": { "enum": ["none", "safe"] },
+        "lists": { "enum": ["node", "run"], "description": "run: list up/down tested by repeated presses (walk_graph lists=run)" },
+        "safe": { "type": "array", "items": { "type": "string" } }
+      },
+      "additionalProperties": false
+    },
+    "summary": {
+      "type": "object",
+      "required": ["nodes", "visited", "absent", "edges", "edges_ok", "edges_failed", "edges_skipped", "activations", "activations_ok", "validation_errors", "validation_warnings", "presses", "duration_ms"],
+      "properties": {
+        "nodes": { "type": "integer", "minimum": 0 },
+        "visited": { "type": "integer", "minimum": 0 },
+        "absent": { "type": "integer", "minimum": 0 },
+        "edges": { "type": "integer", "minimum": 0 },
+        "edges_ok": { "type": "integer", "minimum": 0 },
+        "edges_failed": { "type": "integer", "minimum": 0 },
+        "edges_skipped": { "type": "integer", "minimum": 0 },
+        "activations": { "type": "integer", "minimum": 0 },
+        "activations_ok": { "type": "integer", "minimum": 0 },
+        "validation_errors": { "type": "integer", "minimum": 0 },
+        "validation_warnings": { "type": "integer", "minimum": 0 },
+        "presses": { "type": "integer", "minimum": 0, "description": "Pad presses the walker made (navigation and tests)" },
+        "duration_ms": { "type": "number", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "validation": {
+      "type": "array",
+      "description": "Validator findings (src/focus/validate.h codes): static checks of the compiled screen and live checks (coverage, geometry, node_unresolved_live, ...) against the running game",
+      "items": {
+        "type": "object",
+        "required": ["code", "severity", "origin", "path", "message"],
+        "properties": {
+          "code": { "type": "string", "minLength": 1 },
+          "severity": { "enum": ["error", "warning"] },
+          "origin": { "type": "string" },
+          "path": { "type": "string" },
+          "message": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "nodes": {
+      "type": "array",
+      "description": "Every focus stop of the screen",
+      "items": {
+        "type": "object",
+        "required": ["id", "type", "present", "visited", "cursor_inside", "hovered", "frame"],
+        "properties": {
+          "id": { "type": "string" },
+          "type": { "type": "string" },
+          "present": { "type": "boolean", "description": "Resolved on the live screen at some point" },
+          "visited": { "type": "boolean" },
+          "cursor_inside": { "type": ["boolean", "null"], "description": "At the first visit; null when not visited" },
+          "hovered": { "type": ["boolean", "null"], "description": "FGP_EL_HOVERED at the first visit; null when not visited or not an element" },
+          "frame": { "type": ["string", "null"], "description": "PNG in the dump dir (frames=on)" },
+          "unreached": { "type": "string", "description": "Why the walk could not get there" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "edges": {
+      "type": "array",
+      "description": "Tested (or skipped) presses, in walk order",
+      "items": {
+        "type": "object",
+        "required": ["from", "dir", "edge", "kind", "status"],
+        "properties": {
+          "from": { "type": "string" },
+          "dir": { "enum": ["up", "down", "left", "right", "page_up", "page_down", "region_next", "region_prev"] },
+          "edge": { "type": "string", "description": "The declared edge as written" },
+          "kind": { "type": "string" },
+          "status": { "enum": ["ok", "failed", "skipped"] },
+          "expect": { "enum": ["move", "bump", "stay", "any_move", "move_or_bump"] },
+          "input": { "type": "string", "description": "The logical input pressed (bindings), e.g. dpad_up" },
+          "expected": { "type": "array", "items": { "type": "string" } },
+          "actual": { "type": ["string", "null"], "description": "Focused node after the press; null when focus left the screen" },
+          "bumped": { "type": "boolean", "description": "A nav.bump was emitted" },
+          "ms": { "type": "number", "minimum": 0, "description": "Press to settled landing" },
+          "value_before": { "type": "integer" },
+          "value_after": { "type": "integer" },
+          "message": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "activations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["node", "ok", "left_to", "returned_to", "frame"],
+        "properties": {
+          "node": { "type": "string" },
+          "ok": { "type": "boolean" },
+          "left_to": { "type": "string" },
+          "returned_to": { "type": "string" },
+          "frame": { "type": ["string", "null"] },
+          "message": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "failures": { "type": "array", "items": { "type": "string" } },
+    "warnings": { "type": "array", "items": { "type": "string" } }
+  },
+  "additionalProperties": false
+}

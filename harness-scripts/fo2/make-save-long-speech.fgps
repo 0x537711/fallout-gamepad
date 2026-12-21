@@ -1,0 +1,56 @@
+# fgps v1
+# S-dialog: fixture save "fo2/long-speech" (harness-scripts/saves.md). Loads fo2/arroyo-temple
+# from slot 1 in an engine build with the one-off FGP_DEV_PARTY patch (saves.md; not committed),
+# run with FGP_DEV_PARTY=16777219 FGP_DEV_PARTY_SCRIPT=748 FGP_DEV_NO_PARTY=1 (a Villager running Cameron's temple-challenge script, actemvil.int, whose answer to "Why do we have to fight?" overflows the speech box), so he stands beside the player, not in the party,
+# then quick saves into slot 2 with the description "long".
+#   FGP_DEV_PARTY=16777219 FGP_DEV_PARTY_SCRIPT=748 FGP_DEV_NO_PARTY=1 fo-dev-run -g <scratch fallout2> -b <patched build> -L fo2/arroyo-temple -l 1 -x <this> -o <dir>
+profile fo2
+timeout 200s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 3s
+dump long-start
+key f6
+wait 2s
+# slot 2 in the picker (slot 1 holds the loaded save)
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+key arrow_down
+wait 500ms
+key enter
+wait 2s
+key l
+key o
+key n
+key g
+key enter
+wait 3s
+expect conditions=!save_game
+dump long-saved
+exit

@@ -1,0 +1,88 @@
+# fgps v1
+# W01: walk primitives on the fixture save fo1in2/vault13 (harness-scripts/saves.md), loaded
+# into slot 1:  fo-dev-run -g fallout1in2 -L fo1in2/vault13 -l 1 -x <this> -o <dir>
+# Same checks as fo2/w01-walk.fgps. This game dir has EDG map edges, so in_scroll_bounds comes
+# from mapEdgeTileInBounds. Absolute tiles: the save starts on 17690 at the Vault 13 door.
+profile fo1in2
+timeout 200s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+# slot 1, whatever slot data/savegame/slotdat.ini remembers: page 1, first slot
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+dump w01-start
+expect host.player_tile=17690
+
+# query_tile / screen_to_tile round trip, lattice offsets, EDG bounds
+query_tile @0,0
+expect harness.tile.tile=17690 harness.tile.walkable=true harness.tile.in_scroll_bounds=true
+query_tile @32,0
+expect harness.tile.tile=17889 harness.tile.x=688 harness.tile.y=300
+query_tile @0,-300
+expect harness.tile.in_scroll_bounds=false
+query_tile @-640,0
+expect harness.tile.in_scroll_bounds=false
+
+# a blocked destination (cave wall): no path
+query_path 18894
+expect harness.path.reachable=false
+
+# walk 4 hexes, run back: the walked tiles are the queried path
+query_path 18094
+expect harness.path.reachable=true harness.path.length=4 harness.path.ap_cost=-1
+move_to 18094 walk
+wait_until host.player_moving=true 3s
+wait_until host.player_moving=false 15s
+wait 500ms
+expect host.player_tile=18094 harness.trail.path_match=full
+dump w01-walk1
+
+query_path 17690
+expect harness.path.reachable=true
+move_to 17690 run
+wait_until host.player_moving=true 3s
+wait_until host.player_moving=false 15s
+wait 500ms
+expect host.player_tile=17690 harness.trail.path_match=full
+dump w01-run1
+
+# a long walk stopped after two hexes ends within one hex of where the stop was issued
+query_path 19290
+expect harness.path.reachable=true harness.path.length>=6
+move_to 19290 walk
+wait_until harness.trail.count>=2 10s
+expect host.player_flags=9  # MOVING | CAN_RUN: walking
+stop_move
+wait_until host.player_moving=false 5s
+wait 500ms
+expect harness.trail.stopped=true harness.trail.after_stop<=1 harness.trail.path_match=prefix
+dump w01-stop-walk
+
+# the same while running, back towards the door
+query_path 17690
+expect harness.path.reachable=true harness.path.length>=3
+move_to 17690 run
+wait_until harness.trail.count>=1 10s
+expect host.player_flags=11  # MOVING | RUNNING | CAN_RUN
+stop_move
+wait_until host.player_moving=false 5s
+wait 500ms
+expect harness.trail.stopped=true harness.trail.after_stop<=1 harness.trail.path_match=prefix
+dump w01-stop-run
+exit

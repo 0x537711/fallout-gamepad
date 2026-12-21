@@ -1,0 +1,528 @@
+{
+  "$comment": "Pip-Boy, UX \u00a74.14: five buttons on the left, content rows on the right. The window has no engine tag: matched by size and its buttons. Content rows are region lists because the engine's bottom Back/More button (code 528) is one button whose click side decides Back or More, and the status page shares each row button between a quest location (left half) and a holodisk (right half); the counts come from pipboy.* queries (engine S-pipboy). Back/More leak a stale code-528 button on every tab, so 528 is ignored and covered by the two nav halves.",
+  "screen": "pipboy",
+  "context": "pipboy",
+  "match": {
+    "modal": true,
+    "window_size": [
+      640,
+      480
+    ],
+    "has_element": [
+      {
+        "code_up": 500
+      },
+      {
+        "code_up": 504
+      }
+    ]
+  },
+  "entry": {
+    "rule": "pipboy.rows5>0",
+    "then": "rest",
+    "else": {
+      "memory": "status"
+    }
+  },
+  "fallback_chain": [
+    "status",
+    "close"
+  ],
+  "regions": [
+    {
+      "id": "buttons",
+      "nodes": [
+        "alarm",
+        "status",
+        "automaps",
+        "archives",
+        "close"
+      ]
+    },
+    {
+      "id": "content",
+      "nodes": [
+        "qloc",
+        "disk",
+        "lines0",
+        "lines2",
+        "rest",
+        "back",
+        "more"
+      ]
+    }
+  ],
+  "nodes": {
+    "alarm": {
+      "type": "button",
+      "label": "Alarm clock",
+      "bind": {
+        "element": {
+          "code_up": 504
+        }
+      },
+      "focus_rect": {
+        "pad": [
+          4,
+          4,
+          4,
+          4
+        ]
+      },
+      "edges": {
+        "up": "edge",
+        "down": "status",
+        "left": "edge",
+        "right": "content@memory"
+      },
+      "tertiary": "none",
+      "glyph": {
+        "anchor": "right_outer",
+        "focus": "nav.activate",
+        "always": "nav.tertiary"
+      }
+    },
+    "status": {
+      "type": "button",
+      "label": "Status",
+      "bind": {
+        "element": {
+          "code_up": 500
+        }
+      },
+      "focus_rect": {
+        "pad": [
+          22,
+          4,
+          100,
+          4
+        ]
+      },
+      "edges": {
+        "up": "alarm",
+        "down": "automaps",
+        "left": "edge",
+        "right": "content@memory"
+      },
+      "tertiary": "click:alarm",
+      "glyph": {
+        "anchor": "on_button",
+        "focus": "nav.activate"
+      }
+    },
+    "automaps": {
+      "type": "button",
+      "label": "Automaps",
+      "bind": {
+        "element": {
+          "code_up": 501
+        }
+      },
+      "focus_rect": {
+        "pad": [
+          22,
+          4,
+          100,
+          4
+        ]
+      },
+      "edges": {
+        "up": "status",
+        "down": "archives",
+        "left": "edge",
+        "right": "content@memory"
+      },
+      "tertiary": "click:alarm",
+      "glyph": {
+        "anchor": "on_button",
+        "focus": "nav.activate"
+      }
+    },
+    "archives": {
+      "type": "button",
+      "label": "Archives",
+      "bind": {
+        "element": {
+          "code_up": 502
+        }
+      },
+      "focus_rect": {
+        "pad": [
+          22,
+          4,
+          100,
+          4
+        ]
+      },
+      "edges": {
+        "up": "automaps",
+        "down": "close",
+        "left": "edge",
+        "right": "content@memory"
+      },
+      "tertiary": "click:alarm",
+      "glyph": {
+        "anchor": "on_button",
+        "focus": "nav.activate"
+      }
+    },
+    "close": {
+      "type": "button",
+      "label": "Close",
+      "bind": {
+        "element": {
+          "code_up": 503
+        }
+      },
+      "focus_rect": {
+        "pad": [
+          22,
+          4,
+          100,
+          4
+        ]
+      },
+      "edges": {
+        "up": "archives",
+        "down": "edge",
+        "left": "edge",
+        "right": "content@memory"
+      },
+      "tertiary": "click:alarm",
+      "glyph": {
+        "anchor": "on_button",
+        "focus": "nav.activate", "always": "nav.back"
+      }
+    },
+    "qloc": {
+      "type": "list",
+      "label": "Quest location",
+      "bind": {
+        "region_list": {
+          "origin": [
+            254,
+            66
+          ],
+          "size": [
+            176,
+            10
+          ],
+          "step": [
+            0,
+            20
+          ],
+          "count_query": "pipboy.qloc_rows"
+        }
+      },
+      "focus_rect": {
+        "pad": [
+          2,
+          3,
+          2,
+          3
+        ]
+      },
+      "empty_fallback": "disk",
+      "edges": {
+        "up": "edge",
+        "down": "back",
+        "left": "buttons@memory",
+        "right": "disk@nearest",
+        "page_up": "back",
+        "page_down": "more"
+      },
+      "tertiary": "click:alarm",
+      "glyph": {
+        "anchor": "left_outer",
+        "focus": "nav.activate"
+      },
+      "fallback": "disk"
+    },
+    "disk": {
+      "type": "list",
+      "label": "Holodisk",
+      "bind": {
+        "region_list": {
+          "origin": [
+            430,
+            66
+          ],
+          "size": [
+            174,
+            10
+          ],
+          "step": [
+            0,
+            20
+          ],
+          "count_query": "pipboy.disk_rows"
+        }
+      },
+      "focus_rect": {
+        "pad": [
+          2,
+          3,
+          2,
+          3
+        ]
+      },
+      "empty_fallback": "lines0",
+      "edges": {
+        "up": "edge",
+        "down": "back",
+        "left": "qloc@nearest",
+        "right": "edge",
+        "page_up": "back",
+        "page_down": "more"
+      },
+      "tertiary": "click:alarm",
+      "glyph": {
+        "anchor": "left_outer",
+        "focus": "nav.activate"
+      },
+      "fallback": "lines0"
+    },
+    "lines0": {
+      "type": "list",
+      "label": "Level",
+      "bind": {
+        "region_list": {
+          "origin": [
+            254,
+            46
+          ],
+          "size": [
+            350,
+            10
+          ],
+          "step": [
+            0,
+            20
+          ],
+          "count_query": "pipboy.rows0"
+        }
+      },
+      "focus_rect": {
+        "pad": [
+          2,
+          3,
+          2,
+          3
+        ]
+      },
+      "empty_fallback": "lines2",
+      "edges": {
+        "up": "edge",
+        "down": "back",
+        "left": "buttons@memory",
+        "right": "edge",
+        "page_up": "back",
+        "page_down": "more"
+      },
+      "tertiary": "click:alarm",
+      "glyph": {
+        "anchor": "left_outer",
+        "focus": "nav.activate"
+      },
+      "fallback": "lines2"
+    },
+    "lines2": {
+      "type": "list",
+      "label": "Line",
+      "bind": {
+        "region_list": {
+          "origin": [
+            254,
+            66
+          ],
+          "size": [
+            350,
+            10
+          ],
+          "step": [
+            0,
+            20
+          ],
+          "count_query": "pipboy.rows2"
+        }
+      },
+      "focus_rect": {
+        "pad": [
+          2,
+          3,
+          2,
+          3
+        ]
+      },
+      "empty_fallback": "rest",
+      "edges": {
+        "up": "edge",
+        "down": "back",
+        "left": "buttons@memory",
+        "right": "edge",
+        "page_up": "back",
+        "page_down": "more"
+      },
+      "tertiary": "click:alarm",
+      "glyph": {
+        "anchor": "left_outer",
+        "focus": "nav.activate"
+      },
+      "fallback": "rest"
+    },
+    "rest": {
+      "type": "list",
+      "label": "Rest",
+      "bind": {
+        "region_list": {
+          "origin": [
+            254,
+            96
+          ],
+          "size": [
+            350,
+            10
+          ],
+          "step": [
+            0,
+            20
+          ],
+          "count_query": "pipboy.rows5"
+        }
+      },
+      "focus_rect": {
+        "pad": [
+          2,
+          3,
+          2,
+          3
+        ]
+      },
+      "empty_fallback": "back",
+      "edges": {
+        "up": "edge",
+        "down": "edge",
+        "left": "buttons@memory",
+        "right": "edge",
+        "page_up": "edge",
+        "page_down": "edge"
+      },
+      "tertiary": "click:alarm",
+      "glyph": {
+        "anchor": "left_outer",
+        "focus": "nav.activate"
+      },
+      "fallback": "back"
+    },
+    "back": {
+      "type": "list",
+      "label": "Back",
+      "bind": {
+        "region_list": {
+          "origin": [
+            254,
+            446
+          ],
+          "size": [
+            141,
+            10
+          ],
+          "step": [
+            0,
+            20
+          ],
+          "count_query": "pipboy.nav_rows"
+        }
+      },
+      "focus_rect": {
+        "pad": [
+          2,
+          3,
+          2,
+          3
+        ]
+      },
+      "empty_fallback": "more",
+      "edges": {
+        "up": "computed",
+        "down": "edge",
+        "left": "buttons@memory",
+        "right": "more",
+        "page_up": "edge",
+        "page_down": "more"
+      },
+      "tertiary": "click:alarm",
+      "glyph": {
+        "anchor": "left_outer",
+        "focus": "nav.activate", "always": "nav.back"
+      },
+      "fallback": "more"
+    },
+    "more": {
+      "type": "list",
+      "label": "More",
+      "bind": {
+        "region_list": {
+          "origin": [
+            460,
+            446
+          ],
+          "size": [
+            144,
+            10
+          ],
+          "step": [
+            0,
+            20
+          ],
+          "count_query": "pipboy.nav_rows"
+        }
+      },
+      "focus_rect": {
+        "pad": [
+          2,
+          3,
+          2,
+          3
+        ]
+      },
+      "empty_fallback": "qloc",
+      "edges": {
+        "up": "computed",
+        "down": "edge",
+        "left": "back",
+        "right": "edge",
+        "page_up": "back",
+        "page_down": "edge"
+      },
+      "tertiary": "click:alarm",
+      "glyph": {
+        "anchor": "left_outer",
+        "focus": "nav.activate"
+      },
+      "fallback": "qloc"
+    }
+  },
+  "back": {
+    "rule": "pipboy.sublevel>0",
+    "then": "back",
+    "else": "close"
+  },
+  "ignore": [
+    {
+      "element": {
+        "code_up": {
+          "from": 505,
+          "to": 527
+        }
+      },
+      "reason": "hot-line row buttons: bound as the row region lists (counts from pipboy.* queries; the status page shares each button between two columns)"
+    },
+    {
+      "element": {
+        "code_up": 528
+      },
+      "reason": "bottom Back/More button: one button whose click side decides, bound as the two nav halves"
+    }
+  ]
+}

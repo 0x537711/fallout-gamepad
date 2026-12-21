@@ -1,0 +1,52 @@
+# fgps v1
+# A01 acceptance on the fixture save fo2/klamath-downtown (harness-scripts/saves.md), slot 1:
+#   fo-dev-run -g fallout2 -L fo2/klamath-downtown -l 1 -x <this> -o <dir>
+# Walk to the Door at tile 23290 (stand on 23291 beside it), let the world focus land on it, tap A:
+# the door opens (host JSON last_act.open, doors[tile=23290].open). Then Y looks, B drops the focus.
+profile fo2
+timeout 200s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+press dpad_up
+wait 5 polls
+move_to 23291 run
+wait_until host.player_moving=true 3s
+wait_until host.player_moving=false 40s
+wait 1s
+expect host.player_tile=23291
+dump a01-arrived
+# the automatic focus settles on the nearest thing: the door beside us (B first drops any
+# earlier choice so it is re-picked from where we stand)
+press b
+wait_until modules.world_focus.name=Door 5s
+expect modules.world_act.hint="A Use"
+dump a01-focused
+press a
+wait_until modules.world_act.interacts=1 3s
+wait 4s
+dump a01-after
+press y
+wait 5 polls
+expect modules.world_act.looks=1
+press b
+wait 5 polls
+expect modules.world_act.cancels=2
+exit

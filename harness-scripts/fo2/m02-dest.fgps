@@ -1,0 +1,106 @@
+# fgps v1
+# M02: the combat destination hex on the fixture save fo2/arroyo-temple (Temple of Trials
+# entrance, player tile 17488; harness-scripts/saves.md), in combat entered with hold Y (no
+# hostiles in sight, so ending the turn ends combat):
+#   fo-dev-run -g fallout2 -L fo2/arroyo-temple -l 1 -t 300 -x <this> -o <dir>
+# Mechanics only: east of the start the stair railing blocks two hexes, so the second push east
+# is refused (the fence; one hex of skip-over is not enough) and the destination stays; three
+# pushes south (down the stairs) put it three hexes south with the engine's own hex cursor and
+# its AP preview "4" there (host JSON hex_cursor); A walks there and the AP spent equals that
+# preview; held pushes never leave the reachable area; tap LT and the end of the turn clear it. The fence's
+# query cost is in dest.measure (queries per step) and engine.walk.path_us (us).
+profile fo2
+timeout 300s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+# slot 1, whatever slot data/savegame/slotdat.ini remembers: page 1, first slot
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+expect host.player_tile=17488 dest.shown=false
+hold y 900ms
+wait_until context=combat.turn 15s
+wait 1s
+expect engine.player.ap=9 dest.shown=false
+
+# ---- east: one hex, then the railing (two blocked hexes) refuses the step ----
+stick left 1 0 60ms
+# the engine redraws the hex cursor's AP text once the pointer has rested (its hover delay)
+wait_until engine.hex_cursor.preview_tile=17687 2s
+expect dest.tile=17687 dest.ap_cost=1 engine.hex_cursor.tile=17687 engine.hex_cursor.preview=1
+stick left 1 0 60ms
+wait 300ms
+expect dest.tile=17687 dest.measure.refused=1
+dump m02-railing
+press b
+wait 300ms
+expect dest.shown=false dest.measure.clears.cancel=1 engine.hex_cursor.hidden=true
+
+# ---- three pushes south: three hexes down the stairs (the path bends round the stair railing:
+#      4 hexes, 4 AP), the engine's hex cursor there with "4" ----
+stick left 0 1 60ms
+wait 200ms
+stick left 0 1 60ms
+wait 200ms
+stick left 0 1 60ms
+wait 500ms
+expect dest.shown=true dest.ap_cost=4 dest.path_len=4 dest.dir=s dest.cursor=true
+expect engine.hex_cursor.hidden=false engine.hex_cursor.preview=4 engine.cursor.game_mode=0
+expect dest.tile=18289 engine.hex_cursor.tile=18289
+dump m02-three-south
+
+# ---- A walks there; the AP spent equals the preview (9 - 4) ----
+press a
+wait 500ms
+wait_until host.player_moving=false 10s
+wait 500ms
+expect dest.shown=false dest.measure.commits=1 dest.measure.clears.walk=1
+expect host.player_tile=18289 engine.player.ap=5 engine.walk.last_move.to=18289
+dump m02-walked
+
+# ---- the fence: held pushes stop at the edge of what 5 AP reach ----
+stick left 0 1 2500ms
+wait 300ms
+expect dest.shown=true dest.ap_cost<=5 dest.ap_cost>=1 engine.hex_cursor.preview!=X
+dump m02-fence-south
+stick left -1 0 2500ms
+wait 300ms
+expect dest.ap_cost<=5 engine.hex_cursor.preview!=X
+stick left 0 -1 2500ms
+wait 300ms
+expect dest.ap_cost<=5
+stick left 1 0 3000ms
+wait 300ms
+expect dest.ap_cost<=5 engine.player.ap=5
+dump m02-fence-around
+
+# ---- tap LT clears it ----
+trigger lt 1 100ms
+wait 300ms
+expect dest.shown=false dest.measure.clears.center=1
+
+# ---- the end of the turn (here: end of combat) clears it ----
+stick left 0 1 60ms
+wait 300ms
+expect dest.shown=true
+hold y 700ms
+wait_until context!=combat.turn 10s
+wait 300ms
+expect dest.shown=false dest.measure.clears.turn_end=1 engine.hex_cursor.hidden=true
+dump m02-turn-ended
+exit

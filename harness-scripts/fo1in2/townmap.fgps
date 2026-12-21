@@ -1,0 +1,61 @@
+# fgps v1
+# WM1: town map graph (UX 4.17). Loads fo1in2/vault13 into slot 1, opens the world map with the
+# harness-only host action worldmap (engine branch dev/gamepad-wm1), enters the starting place with
+# A (a first entry loads its map and marks it visited), leaves again, and enters a second time, which
+# opens the town map. Run it in a private copy of the game dir (entering writes data/maps):
+#   tools/fo-dev-run -g fallout1in2-wm1 -L fo1in2/vault13 -l 1 -x harness-scripts/fo1in2/townmap.fgps -o /tmp/townmap-fo1in2
+profile fo1in2
+timeout 240s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+# slot 1, whatever slot data/savegame/slotdat.ini remembers: page 1, first slot
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+host worldmap
+wait_until context=worldmap modules.worldmap.active=true 30s
+wait 1s
+expect modules.worldmap.current="Vault 13" modules.worldmap.chosen=-1
+press a
+wait_until context=world.walk host.player_tile>=0 60s
+wait 3s
+host worldmap
+wait_until context=worldmap modules.worldmap.active=true 30s
+wait 1s
+press a
+wait_until screen=townmap context=townmap 20s
+wait 1s
+step
+expect focus=entrances
+snapshot ui townmap
+walk_graph report=townmap-walk.json frames=on activate=none
+# X (secondary) presses Town/World, which leaves the town map for the world map
+focus entrances
+step
+press x
+wait_until context=worldmap modules.worldmap.active=true 15s
+wait 1s
+press a
+wait_until screen=townmap context=townmap 20s
+wait 1s
+step
+expect focus=entrances
+# B (Escape) goes back to the world map
+press b
+wait_until context=worldmap modules.worldmap.active=true 15s
+exit

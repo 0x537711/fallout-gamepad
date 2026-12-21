@@ -1,0 +1,36 @@
+# fgps v1
+# S-skilldex: elevator panel graph (UX 4.18). Reaches the Vault City / Vault 13 elevator (Fallout 2 / 1in2) in a
+# SCRATCH game dir whose data/config/game#patch.cfg starts a new game on the map (fo2: vctyvlt.map,
+# fo1in2: vault13.map; saves.md "S-skilldex"). The route is the same tiles in both: walk to the Elevator
+# Door (13904), open it with A, walk onto the Elevator (13504). The walk presses no floor button (a floor travels);
+# B (Esc) leaves without travelling.
+#   tools/fo-dev-run -g fallout2-s-skilldex -x harness-scripts/fo2/elevator.fgps -o /tmp/fgp/elevator-fo2
+profile fo2
+timeout 290s
+wait_until screen=mainmenu 90s
+step
+key n
+wait_until screen=charselect 30s
+step
+key t
+wait_until host.player_tile>=0 120s
+wait 3s
+move_to 14892
+wait 8s
+move_to 13904
+wait 12s
+move_to 13904
+wait 4s
+press a
+wait 3s
+move_to 13504
+wait_until screen=elevator 30s
+wait 1s
+step
+expect context=elevator
+walk_graph report=elevator-walk.json frames=on activate=none
+press b
+wait_until context=world.walk 15s
+step
+expect context=world.walk
+exit

@@ -1,0 +1,59 @@
+{
+  "$comment": "Main menu, UX §4.1. Codes from the E03 enumeration of Fallout 2 (fallout2-ce, 1280x720). The 39x39 click rect is only the round button; focus_rect widens the highlight to the whole plaque with its label (pad values measured on the E03 screenshot, to be confirmed by D01).",
+  "screen": "mainmenu",
+  "context": "mainmenu",
+  "root": true,
+  "match": { "screen_tag": "mainmenu", "window_tag": "mainmenu" },
+  "entry": { "rule": "saves.exist", "then": "load", "else": "new" },
+  "fallback_chain": ["new", "exit"],
+  "nodes": {
+    "intro": {
+      "type": "button", "label": "Intro",
+      "bind": { "element": { "code_up": 105 } },
+      "focus_rect": { "pad": [20, 6, 226, 5] },
+      "edges": { "up": "exit", "down": "new", "left": "edge", "right": "edge" },
+      "glyph": { "anchor": "on_button", "focus": "nav.activate" }
+    },
+    "new": {
+      "type": "button", "label": "New Game",
+      "bind": { "element": { "code_up": 110 } },
+      "focus_rect": { "pad": [20, 6, 226, 5] },
+      "edges": { "up": "intro", "down": "load", "left": "edge", "right": "edge" },
+      "glyph": { "anchor": "on_button", "focus": "nav.activate" }
+    },
+    "load": {
+      "type": "button", "label": "Load Game",
+      "bind": { "element": { "code_up": 108 } },
+      "focus_rect": { "pad": [20, 6, 226, 5] },
+      "edges": { "up": "new", "down": "options", "left": "edge", "right": "edge" },
+      "glyph": { "anchor": "on_button", "focus": "nav.activate" }
+    },
+    "options": {
+      "type": "button", "label": "Options",
+      "bind": { "element": { "code_up": 111 } },
+      "focus_rect": { "pad": [20, 6, 226, 5] },
+      "edges": { "up": "load", "down": "credits", "left": "edge", "right": "edge" },
+      "glyph": { "anchor": "on_button", "focus": "nav.activate" }
+    },
+    "credits": {
+      "type": "button", "label": "Credits",
+      "bind": { "element": { "code_up": 99 } },
+      "focus_rect": { "pad": [20, 6, 226, 5] },
+      "edges": { "up": "options", "down": "exit", "left": "edge", "right": "edge" },
+      "glyph": { "anchor": "on_button", "focus": "nav.activate" }
+    },
+    "exit": {
+      "type": "button", "label": "Exit",
+      "bind": { "element": { "code_up": 101 } },
+      "focus_rect": { "pad": [20, 6, 226, 5] },
+      "edges": { "up": "credits", "down": "intro", "left": "edge", "right": "edge" },
+      "glyph": { "anchor": "on_button", "focus": "nav.activate" }
+    }
+  },
+  "back": "edge",
+  "hints": [
+    { "action": "nav.up", "label": "hint.move" },
+    { "action": "nav.activate", "label": "hint.select" }
+  ],
+  "ignore": []
+}

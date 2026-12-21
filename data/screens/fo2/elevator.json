@@ -1,0 +1,129 @@
+{
+  "$comment": "Elevator panel, UX \u00a74.18. One button per floor (codes 500+level, top to bottom; an elevator has two to four). f2 and f3 are absent on shorter elevators: down is computed (nearest floor below, else the next in ring order, which wraps to f0) and f0's up wraps to the last present floor. Entry rule: the first floor that is not the one the panel opened on (query elevator.current). A takes that floor, which travels, so walks never activate a floor. B leaves without travelling: the engine's Esc finds the current floor and stays. Matched on the engine's elevator screen tag.",
+  "screen": "elevator",
+  "context": "elevator",
+  "match": {
+    "screen_tag": "elevator",
+    "modal": true
+  },
+  "regions": [
+    {
+      "id": "floors",
+      "nodes": [
+        "f0",
+        "f1",
+        "f2",
+        "f3"
+      ]
+    }
+  ],
+  "entry": {
+    "rule": "elevator.current > 0",
+    "then": "f0",
+    "else": "f1"
+  },
+  "fallback_chain": [
+    "f0",
+    "f1"
+  ],
+  "nodes": {
+    "f0": {
+      "type": "button",
+      "label": "Floor 1",
+      "bind": {
+        "element": {
+          "code_up": 500
+        }
+      },
+      "edges": {
+        "up": "wrap",
+        "down": "computed",
+        "left": "edge",
+        "right": "edge"
+      },
+      "glyph": {
+        "anchor": "left_outer",
+        "focus": "nav.activate"
+      }
+    },
+    "f1": {
+      "type": "button",
+      "label": "Floor 2",
+      "bind": {
+        "element": {
+          "code_up": 501
+        }
+      },
+      "edges": {
+        "up": "f0",
+        "down": "computed",
+        "left": "edge",
+        "right": "edge"
+      },
+      "glyph": {
+        "anchor": "left_outer",
+        "focus": "nav.activate"
+      }
+    },
+    "f2": {
+      "type": "button",
+      "label": "Floor 3",
+      "bind": {
+        "element": {
+          "code_up": 502
+        }
+      },
+      "edges": {
+        "up": "f1",
+        "down": "computed",
+        "left": "edge",
+        "right": "edge"
+      },
+      "glyph": {
+        "anchor": "left_outer",
+        "focus": "nav.activate"
+      }
+    },
+    "f3": {
+      "type": "button",
+      "label": "Floor 4",
+      "bind": {
+        "element": {
+          "code_up": 503
+        }
+      },
+      "edges": {
+        "up": "f2",
+        "down": "computed",
+        "left": "edge",
+        "right": "edge"
+      },
+      "glyph": {
+        "anchor": "left_outer",
+        "focus": "nav.activate"
+      }
+    },
+    "leave": {
+      "label": "Leave",
+      "bind": {
+        "virtual": {
+          "anchor_node": "f0",
+          "offset": [
+            150,
+            0
+          ],
+          "size": [
+            20,
+            20
+          ]
+        }
+      },
+      "glyph": {
+        "anchor": "on_button",
+        "always": "nav.back"
+      }
+    }
+  },
+  "back": "key:escape",
+  "ignore": []
+}

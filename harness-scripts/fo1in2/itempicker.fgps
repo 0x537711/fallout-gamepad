@@ -1,0 +1,39 @@
+# fgps v1
+# S-inventory: the item picker ("Use item on...", UX §4.11), opened from the action wheel (hold A, left stick right = Use item on) on a nearby cave rat (the fourth thing after Bones in the focus order). walk_graph with activate=none: A would use an item on the target, so no item is pressed.
+#   tools/fo-dev-run -g fallout1in2 -L fo1in2/vault13 -l 1 -x <this> -o <dir>   (save: harness-scripts/saves.md)
+profile fo1in2
+timeout 240s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+press dpad_up
+wait 5 polls
+press dpad_right 4
+wait 5 polls
+hold_with a wait 450ms then stick left 1.0 0.0 300ms
+wait_until conditions=use_on 8s
+wait 1s
+step
+expect focus=items
+snapshot ui itempicker
+walk_graph report=itempicker-walk.json frames=on activate=none
+key escape
+wait_until conditions=!use_on 10s
+exit

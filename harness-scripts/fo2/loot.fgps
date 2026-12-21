@@ -1,0 +1,22 @@
+# fgps v1
+# S-barter: loot screen (UX 4.9), Fallout 2. Fixture save fo2/arroyo-village (harness-scripts/saves.md):
+#   fo-dev-run -g fallout2 -L fo2/arroyo-village -l 21 -x <this> -o <dir> -- --dev-load-game=21
+# Opens the Shelf (two items) from the world focus, snapshots the screen and walks the graph.
+# Nothing is taken: walk_graph runs with activate=none.
+profile fo2
+timeout 240s
+wait_until host.player_tile>=0 context=world.walk 120s
+wait 2s
+press dpad_up
+wait_until world_focus.set_count>=10 10s
+press dpad_right 3
+wait 5 polls
+expect world_focus.name=Shelf
+press a
+wait_until conditions=loot 60s
+wait 1s
+step
+snapshot ui loot
+expect focus=theirs
+walk_graph report=loot-walk.json frames=on activate=none
+exit

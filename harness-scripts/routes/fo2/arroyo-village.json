@@ -1,0 +1,487 @@
+{
+ "$schema": "../../../data/schema/route.schema.json",
+ "format": "fgp-route",
+ "version": 1,
+ "name": "arroyo-village",
+ "description": "R02 mechanical walk route: eight directions walking and running, short taps, quick reversals, a circle, steady legs, then long pushes towards the map edges. 26 releases (overshoot trials) before the edge pushes, 30 in all.",
+ "profile": "fo2",
+ "map": "arvillag.map",
+ "save": "fo2/arroyo-village",
+ "start_tile": 20517,
+ "legs": [
+  {
+   "label": "walk E",
+   "stick": [
+    0.5,
+    -0.0
+   ],
+   "ms": 1500
+  },
+  {
+   "settle": 4000
+  },
+  {
+   "label": "walk W",
+   "stick": [
+    -0.5,
+    -0.0
+   ],
+   "ms": 1500
+  },
+  {
+   "settle": 4000
+  },
+  {
+   "label": "walk N",
+   "stick": [
+    0.0,
+    -0.5
+   ],
+   "ms": 1500
+  },
+  {
+   "settle": 4000
+  },
+  {
+   "label": "walk S",
+   "stick": [
+    -0.0,
+    0.5
+   ],
+   "ms": 1500
+  },
+  {
+   "settle": 4000
+  },
+  {
+   "label": "walk NE",
+   "stick": [
+    0.354,
+    -0.354
+   ],
+   "ms": 1500
+  },
+  {
+   "settle": 4000
+  },
+  {
+   "label": "walk SW",
+   "stick": [
+    -0.354,
+    0.354
+   ],
+   "ms": 1500
+  },
+  {
+   "settle": 4000
+  },
+  {
+   "label": "walk NW",
+   "stick": [
+    -0.354,
+    -0.354
+   ],
+   "ms": 1500
+  },
+  {
+   "settle": 4000
+  },
+  {
+   "label": "walk SE",
+   "stick": [
+    0.354,
+    0.354
+   ],
+   "ms": 1500
+  },
+  {
+   "settle": 4000
+  },
+  {
+   "label": "run E",
+   "stick": [
+    1.0,
+    -0.0
+   ],
+   "ms": 1000
+  },
+  {
+   "settle": 4000
+  },
+  {
+   "label": "run W",
+   "stick": [
+    -1.0,
+    -0.0
+   ],
+   "ms": 1000
+  },
+  {
+   "settle": 4000
+  },
+  {
+   "label": "run N",
+   "stick": [
+    0.0,
+    -1.0
+   ],
+   "ms": 1000
+  },
+  {
+   "settle": 4000
+  },
+  {
+   "label": "run S",
+   "stick": [
+    -0.0,
+    1.0
+   ],
+   "ms": 1000
+  },
+  {
+   "settle": 4000
+  },
+  {
+   "label": "run NE",
+   "stick": [
+    0.707,
+    -0.707
+   ],
+   "ms": 1000
+  },
+  {
+   "settle": 4000
+  },
+  {
+   "label": "run SW",
+   "stick": [
+    -0.707,
+    0.707
+   ],
+   "ms": 1000
+  },
+  {
+   "settle": 4000
+  },
+  {
+   "label": "run NW",
+   "stick": [
+    -0.707,
+    -0.707
+   ],
+   "ms": 1000
+  },
+  {
+   "settle": 4000
+  },
+  {
+   "label": "run SE",
+   "stick": [
+    0.707,
+    0.707
+   ],
+   "ms": 1000
+  },
+  {
+   "settle": 4000
+  },
+  {
+   "label": "tap E",
+   "stick": [
+    0.6,
+    -0.0
+   ],
+   "ms": 400
+  },
+  {
+   "settle": 3000
+  },
+  {
+   "label": "tap W",
+   "stick": [
+    -0.6,
+    -0.0
+   ],
+   "ms": 400
+  },
+  {
+   "settle": 3000
+  },
+  {
+   "label": "tap N",
+   "stick": [
+    0.0,
+    -0.6
+   ],
+   "ms": 400
+  },
+  {
+   "settle": 3000
+  },
+  {
+   "label": "tap S",
+   "stick": [
+    -0.0,
+    0.6
+   ],
+   "ms": 400
+  },
+  {
+   "settle": 3000
+  },
+  {
+   "label": "reversal E",
+   "stick": [
+    1.0,
+    -0.0
+   ],
+   "ms": 600
+  },
+  {
+   "label": "reversal W",
+   "stick": [
+    -1.0,
+    -0.0
+   ],
+   "ms": 600
+  },
+  {
+   "label": "reversal E",
+   "stick": [
+    1.0,
+    -0.0
+   ],
+   "ms": 600
+  },
+  {
+   "label": "reversal W",
+   "stick": [
+    -1.0,
+    -0.0
+   ],
+   "ms": 600
+  },
+  {
+   "settle": 4000
+  },
+  {
+   "label": "circle 0",
+   "stick": [
+    0.6,
+    -0.0
+   ],
+   "ms": 300
+  },
+  {
+   "label": "circle 22.5",
+   "stick": [
+    0.554,
+    -0.23
+   ],
+   "ms": 300
+  },
+  {
+   "label": "circle 45",
+   "stick": [
+    0.424,
+    -0.424
+   ],
+   "ms": 300
+  },
+  {
+   "label": "circle 67.5",
+   "stick": [
+    0.23,
+    -0.554
+   ],
+   "ms": 300
+  },
+  {
+   "label": "circle 90",
+   "stick": [
+    0.0,
+    -0.6
+   ],
+   "ms": 300
+  },
+  {
+   "label": "circle 112.5",
+   "stick": [
+    -0.23,
+    -0.554
+   ],
+   "ms": 300
+  },
+  {
+   "label": "circle 135",
+   "stick": [
+    -0.424,
+    -0.424
+   ],
+   "ms": 300
+  },
+  {
+   "label": "circle 157.5",
+   "stick": [
+    -0.554,
+    -0.23
+   ],
+   "ms": 300
+  },
+  {
+   "label": "circle 180",
+   "stick": [
+    -0.6,
+    -0.0
+   ],
+   "ms": 300
+  },
+  {
+   "label": "circle 202.5",
+   "stick": [
+    -0.554,
+    0.23
+   ],
+   "ms": 300
+  },
+  {
+   "label": "circle 225",
+   "stick": [
+    -0.424,
+    0.424
+   ],
+   "ms": 300
+  },
+  {
+   "label": "circle 247.5",
+   "stick": [
+    -0.23,
+    0.554
+   ],
+   "ms": 300
+  },
+  {
+   "label": "circle 270",
+   "stick": [
+    -0.0,
+    0.6
+   ],
+   "ms": 300
+  },
+  {
+   "label": "circle 292.5",
+   "stick": [
+    0.23,
+    0.554
+   ],
+   "ms": 300
+  },
+  {
+   "label": "circle 315",
+   "stick": [
+    0.424,
+    0.424
+   ],
+   "ms": 300
+  },
+  {
+   "label": "circle 337.5",
+   "stick": [
+    0.554,
+    0.23
+   ],
+   "ms": 300
+  },
+  {
+   "settle": 4000
+  },
+  {
+   "label": "steady walk E",
+   "stick": [
+    0.5,
+    -0.0
+   ],
+   "ms": 3000
+  },
+  {
+   "settle": 4000
+  },
+  {
+   "label": "steady walk W",
+   "stick": [
+    -0.5,
+    -0.0
+   ],
+   "ms": 3000
+  },
+  {
+   "settle": 4000
+  },
+  {
+   "label": "steady run E",
+   "stick": [
+    1.0,
+    -0.0
+   ],
+   "ms": 2500
+  },
+  {
+   "settle": 4000
+  },
+  {
+   "label": "steady run W",
+   "stick": [
+    -1.0,
+    -0.0
+   ],
+   "ms": 2500
+  },
+  {
+   "settle": 4000
+  },
+  {
+   "label": "edge push N",
+   "stick": [
+    0.0,
+    -1.0
+   ],
+   "ms": 5000
+  },
+  {
+   "settle": 5000
+  },
+  {
+   "label": "edge push W",
+   "stick": [
+    -1.0,
+    -0.0
+   ],
+   "ms": 5000
+  },
+  {
+   "settle": 5000
+  },
+  {
+   "label": "edge push S",
+   "stick": [
+    -0.0,
+    1.0
+   ],
+   "ms": 5000
+  },
+  {
+   "settle": 5000
+  },
+  {
+   "label": "edge push E",
+   "stick": [
+    1.0,
+    -0.0
+   ],
+   "ms": 5000
+  },
+  {
+   "settle": 5000
+  }
+ ]
+}

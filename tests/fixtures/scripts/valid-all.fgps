@@ -1,0 +1,29 @@
+# fgps v1
+# Every v1 command once (parser fixture; not run against a host).
+profile fo2
+device playstation
+timeout 2m
+preset walk-medium               # tuning preset
+
+wait_until screen=mainmenu 20s
+wait_until conditions=combat,!dialog tunables.values.stick.l.deadzone>=0.1
+wait 500ms
+wait 3 polls
+expect focus=load
+expect screen!=options device.buttons<=0 "host.screen_tag=main menu"
+press dpad_down                  # down 1 poll, up
+press dpad_down 6
+hold menu 500ms
+stick left 0.0 -1.0 400ms
+stick r 1 0 150ms
+trigger rt 1.0 600ms
+key escape
+key i down
+host quickload
+dump
+dump mainmenu
+snapshot ui mainmenu
+snapshot scene arroyo-1
+step
+step 5
+exit

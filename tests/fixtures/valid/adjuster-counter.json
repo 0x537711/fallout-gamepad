@@ -1,0 +1,119 @@
+{
+ "$comment": "valid: quantity prompt (UX §4.13): an adjuster stepped by its +/- buttons, LT/RT by 10, value read by value_query",
+ "expect": null,
+ "screens": {
+  "fo2": {
+   "menu": {
+    "screen": "menu",
+    "context": "menu",
+    "match": {
+     "screen_tag": "menu",
+     "window_tag": "menu"
+    },
+    "entry": {
+     "fixed": "value"
+    },
+    "fallback_chain": [
+     "value",
+     "cancel"
+    ],
+    "nodes": {
+     "value": {
+      "type": "adjuster",
+      "label": "Quantity",
+      "bind": {
+       "element": {
+        "code_up": 20
+       }
+      },
+      "value_query": "counter.value",
+      "edges": {
+       "up": "edge",
+       "down": "done",
+       "left": "adjust:-1",
+       "right": "adjust:+1",
+       "page_up": "adjust:-10",
+       "page_down": "adjust:+10"
+      },
+      "glyph": {
+       "anchor": "ends",
+       "focus": "nav.left"
+      }
+     },
+     "minus": {
+      "bind": {
+       "adjust_control_of": {
+        "node": "value",
+        "role": "dec",
+        "element": {
+         "code_up": 21
+        }
+       }
+      }
+     },
+     "plus": {
+      "bind": {
+       "adjust_control_of": {
+        "node": "value",
+        "role": "inc",
+        "element": {
+         "code_up": 22
+        }
+       }
+      }
+     },
+     "done": {
+      "type": "button",
+      "bind": {
+       "element": {
+        "code_up": 13
+       }
+      },
+      "edges": {
+       "up": "value",
+       "down": "cancel",
+       "left": "edge",
+       "right": "cancel"
+      },
+      "glyph": {
+       "anchor": "on_button",
+       "focus": "nav.activate"
+      },
+      "commit": true
+     },
+     "cancel": {
+      "type": "button",
+      "bind": {
+       "element": {
+        "code_up": 12
+       }
+      },
+      "edges": {
+       "up": "done",
+       "down": "edge",
+       "left": "done",
+       "right": "edge"
+      },
+      "glyph": {
+       "always": "nav.back",
+       "anchor": "on_button",
+       "focus": "nav.activate"
+      }
+     }
+    },
+    "back": "cancel",
+    "hints": [
+     {
+      "action": "nav.up",
+      "label": "hint.move"
+     },
+     {
+      "action": "nav.activate",
+      "label": "hint.select"
+     }
+    ],
+    "ignore": []
+   }
+  }
+ }
+}

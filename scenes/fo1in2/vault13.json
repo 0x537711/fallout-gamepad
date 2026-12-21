@@ -1,0 +1,275 @@
+{
+	"format":	"fgp-scene",
+	"version":	1,
+	"profile":	"fo1in2",
+	"tick":	218,
+	"on_map":	true,
+	"map_generation":	3,
+	"screen":	{
+		"w":	1280,
+		"h":	720
+	},
+	"player":	{
+		"tile":	17690,
+		"x":	656,
+		"y":	300,
+		"flags":	8
+	},
+	"camera_center_tile":	17490,
+	"in_combat":	false,
+	"candidates":	[{
+			"handle":	"0x9",
+			"kind":	"container",
+			"name":	"Bones",
+			"hot":	{
+				"x":	713,
+				"y":	285
+			},
+			"rect":	{
+				"x":	675,
+				"y":	266,
+				"w":	67,
+				"h":	41
+			},
+			"tile":	17488,
+			"hex_distance":	2,
+			"flags":	["has_loot", "on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x8",
+			"kind":	"scenery",
+			"name":	"Door Entry Computer",
+			"hot":	{
+				"x":	521,
+				"y":	261
+			},
+			"rect":	{
+				"x":	506,
+				"y":	230,
+				"w":	32,
+				"h":	53
+			},
+			"tile":	17094,
+			"hex_distance":	5,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x6",
+			"kind":	"door",
+			"name":	"Vault 13 Outer Door",
+			"hot":	{
+				"x":	617,
+				"y":	199
+			},
+			"rect":	{
+				"x":	523,
+				"y":	106,
+				"w":	189,
+				"h":	157
+			},
+			"tile":	16290,
+			"hex_distance":	7,
+			"flags":	["locked", "on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x3",
+			"kind":	"exit_grid",
+			"name":	"Exit Grid: Entrance",
+			"hot":	{
+				"x":	528,
+				"y":	204
+			},
+			"rect":	{
+				"x":	497,
+				"y":	193,
+				"w":	111,
+				"h":	60
+			},
+			"tile":	16090,
+			"hex_distance":	8,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0xf",
+			"kind":	"critter",
+			"name":	"Cave Rat",
+			"hot":	{
+				"x":	818,
+				"y":	397
+			},
+			"rect":	{
+				"x":	808,
+				"y":	387,
+				"w":	22,
+				"h":	18
+			},
+			"tile":	19489,
+			"hex_distance":	9,
+			"flags":	["on_screen", "can_talk", "neutral", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0xe",
+			"kind":	"critter",
+			"name":	"Cave Rat",
+			"hot":	{
+				"x":	586,
+				"y":	462
+			},
+			"rect":	{
+				"x":	575,
+				"y":	453,
+				"w":	23,
+				"h":	17
+			},
+			"tile":	19499,
+			"hex_distance":	13,
+			"flags":	["on_screen", "can_talk", "neutral", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0xc",
+			"kind":	"critter",
+			"name":	"Cave Rat",
+			"hot":	{
+				"x":	355,
+				"y":	460
+			},
+			"rect":	{
+				"x":	345,
+				"y":	450,
+				"w":	22,
+				"h":	19
+			},
+			"tile":	18906,
+			"hex_distance":	16,
+			"flags":	["on_screen", "can_talk", "neutral", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x10",
+			"kind":	"critter",
+			"name":	"Cave Rat",
+			"hot":	{
+				"x":	322,
+				"y":	549
+			},
+			"rect":	{
+				"x":	304,
+				"y":	543,
+				"w":	38,
+				"h":	12
+			},
+			"tile":	19911,
+			"hex_distance":	21,
+			"flags":	["on_screen", "can_talk", "neutral", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x1",
+			"kind":	"door",
+			"name":	"Security Door",
+			"hot":	{
+				"x":	297,
+				"y":	17
+			},
+			"rect":	{
+				"x":	217,
+				"y":	-95,
+				"w":	151,
+				"h":	142
+			},
+			"tile":	13090,
+			"hex_distance":	23,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0xb",
+			"kind":	"critter",
+			"name":	"Cave Rat",
+			"hot":	{
+				"x":	123,
+				"y":	476
+			},
+			"rect":	{
+				"x":	113,
+				"y":	466,
+				"w":	22,
+				"h":	18
+			},
+			"tile":	18114,
+			"hex_distance":	24,
+			"flags":	["on_screen", "can_talk", "neutral", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0xd",
+			"kind":	"critter",
+			"name":	"Cave Rat",
+			"hot":	{
+				"x":	139,
+				"y":	522
+			},
+			"rect":	{
+				"x":	129,
+				"y":	512,
+				"w":	22,
+				"h":	18
+			},
+			"tile":	18916,
+			"hex_distance":	26,
+			"flags":	["on_screen", "can_talk", "neutral", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0xa",
+			"kind":	"critter",
+			"name":	"Cave Rat",
+			"hot":	{
+				"x":	4,
+				"y":	454
+			},
+			"rect":	{
+				"x":	-12,
+				"y":	445,
+				"w":	22,
+				"h":	17
+			},
+			"tile":	17717,
+			"hex_distance":	27,
+			"flags":	["on_screen", "can_talk", "neutral", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x11",
+			"kind":	"critter",
+			"name":	"Cave Rat",
+			"hot":	{
+				"x":	957,
+				"y":	617
+			},
+			"rect":	{
+				"x":	937,
+				"y":	615,
+				"w":	41,
+				"h":	12
+			},
+			"tile":	22694,
+			"hex_distance":	27,
+			"flags":	["on_screen", "can_talk", "neutral", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x12",
+			"kind":	"critter",
+			"name":	"Cave Rat",
+			"hot":	{
+				"x":	1167,
+				"y":	590
+			},
+			"rect":	{
+				"x":	1157,
+				"y":	580,
+				"w":	22,
+				"h":	18
+			},
+			"tile":	22886,
+			"hex_distance":	28,
+			"flags":	["on_screen", "can_talk", "neutral", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}],
+	"interactable_order":	["0x9", "0x8", "0x6", "0x3", "0xf", "0xe", "0xc", "0x10", "0x1", "0xb", "0xd", "0xa", "0x11", "0x12"],
+	"targets_order":	["0xf", "0xe", "0xc", "0x10", "0xb", "0xd", "0xa", "0x11", "0x12", "0x9", "0x8", "0x6", "0x3", "0x1"]
+}

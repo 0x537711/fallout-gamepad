@@ -1,0 +1,76 @@
+{
+  "$comment": "Message and confirm boxes, UX \u00a74.20. Every showDialogBox box: a first button (code 500: Yes or Done) and, in two-button boxes, a second (501: No or the cancel text). Entry is the second button, the safe No / Cancel; a one-button box falls back to the first. B is Esc, which the engine takes as No (or closes a one-button box). Boxes without any button close by themselves and are left to the fallback. (Entry for the fallback ladder is F01's.) Every graph here sends B as the Esc key: the engine takes it as Cancel / Done / No on each of these screens, and a click on a node other than the focused one did not register reliably after the cursor had rested (see the S-saveload notes in tasks.md).",
+  "screen": "dbox",
+  "context": "dbox",
+  "match": {
+    "screen_tag": "dialogbox",
+    "modal": true,
+    "has_element": {
+      "code_up": 500
+    }
+  },
+  "entry": {
+    "fixed": "second"
+  },
+  "fallback_chain": [
+    "first"
+  ],
+  "nodes": {
+    "first": {
+      "type": "button",
+      "label": "Yes / Done",
+      "bind": {
+        "element": {
+          "code_up": 500
+        }
+      },
+      "focus_rect": {
+        "pad": [
+          13,
+          4,
+          80,
+          2
+        ]
+      },
+      "edges": {
+        "up": "edge",
+        "down": "edge",
+        "left": "edge",
+        "right": "second"
+      },
+      "glyph": {
+        "anchor": "on_button",
+        "focus": "nav.activate"
+      }
+    },
+    "second": {
+      "type": "button",
+      "label": "No / Cancel",
+      "bind": {
+        "element": {
+          "code_up": 501
+        }
+      },
+      "focus_rect": {
+        "pad": [
+          13,
+          4,
+          80,
+          2
+        ]
+      },
+      "fallback": "first",
+      "edges": {
+        "up": "edge",
+        "down": "edge",
+        "left": "first",
+        "right": "edge"
+      },
+      "glyph": {
+        "anchor": "on_button",
+        "focus": "nav.activate"
+      }
+    }
+  },
+  "back": "key:escape"
+}

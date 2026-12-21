@@ -1,0 +1,59 @@
+{
+  "$comment": "Fallout 1 in 2: the loot window is wider (673x376 at 303,122) and has two item columns per side (the slots fill row by row, 1000.. and 2000..), so the *_b lists, absent in the one-column Fallout 2 window, hold the second column. The right pane starts 70 px further right, and the drop zones are placed from the Done button, which moved with it. Measured against snapshots/fo1in2/loot-1.json. The left edge of their first column is the second column of your side.",
+  "extends": "fo2",
+  "nodes": {
+    "theirs": {
+      "bind": {
+        "region_list": {
+          "origin": [
+            367,
+            37
+          ]
+        }
+      },
+      "edges": {
+        "left": "yours_b@nearest"
+      }
+    },
+    "theirs_b": {
+      "bind": {
+        "region_list": {
+          "origin": [
+            431,
+            37
+          ]
+        }
+      }
+    },
+    "done": {
+      "focus_rect": {
+        "pad": [
+          84,
+          8,
+          15,
+          4
+        ]
+      }
+    },
+    "yours_drop": {
+      "bind": {
+        "virtual": {
+          "offset": [
+            -432,
+            -294
+          ]
+        }
+      }
+    },
+    "theirs_drop": {
+      "bind": {
+        "virtual": {
+          "offset": [
+            -245,
+            -294
+          ]
+        }
+      }
+    }
+  }
+}

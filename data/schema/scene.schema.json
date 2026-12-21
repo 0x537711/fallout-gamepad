@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/0x537711/fallout-gamepad/data/schema/scene.schema.json",
+  "title": "fallout-gamepad scene dump",
+  "description": "Format emitted by fgp_debug_dump_scene and the harness 'snapshot scene' command (task C01): the world candidates with hot points, hex distances, flags, names and set membership, plus the player. Input of the choosing-things audit (architecture §6.7). Coordinates are logical pixels. Handles are hex strings and only meaningful within the run that dumped them.",
+  "type": "object",
+  "required": ["format", "version", "profile", "on_map", "map_generation", "screen", "player", "candidates", "interactable_order", "targets_order"],
+  "additionalProperties": false,
+  "properties": {
+    "format": { "const": "fgp-scene" },
+    "version": { "const": 1 },
+    "profile": { "type": "string" },
+    "tick": { "type": "integer", "minimum": 0 },
+    "on_map": { "type": "boolean", "description": "The hex map was up (player on the map, no screen tag)." },
+    "map_generation": { "type": "integer", "minimum": 0 },
+    "screen": {
+      "type": "object",
+      "required": ["w", "h"],
+      "additionalProperties": false,
+      "properties": { "w": { "type": "integer", "minimum": 0 }, "h": { "type": "integer", "minimum": 0 } }
+    },
+    "player": {
+      "type": "object",
+      "required": ["tile", "x", "y"],
+      "additionalProperties": false,
+      "properties": {
+        "tile": { "type": "integer", "minimum": -1 },
+        "x": { "type": "integer" },
+        "y": { "type": "integer" },
+        "flags": { "type": "integer", "minimum": 0, "description": "FGP_PF_* bits" }
+      }
+    },
+    "camera_center_tile": { "type": "integer", "minimum": -1 },
+    "in_combat": { "type": "boolean" },
+    "candidates": { "type": "array", "items": { "$ref": "#/$defs/candidate" } },
+    "interactable_order": { "$ref": "#/$defs/handles" },
+    "targets_order": { "$ref": "#/$defs/handles" }
+  },
+  "$defs": {
+    "handle": { "type": "string", "pattern": "^0x[0-9a-f]+$" },
+    "handles": { "type": "array", "items": { "$ref": "#/$defs/handle" }, "uniqueItems": true },
+    "candidate": {
+      "type": "object",
+      "required": ["handle", "kind", "name", "hot", "rect", "tile", "hex_distance", "flags", "sets"],
+      "additionalProperties": false,
+      "properties": {
+        "handle": { "$ref": "#/$defs/handle" },
+        "kind": { "enum": ["critter", "item", "container", "door", "scenery", "exit_grid", "player", "unknown"] },
+        "name": { "type": "string" },
+        "hot": {
+          "type": "object",
+          "description": "A visible pixel the engine's hit test resolves to this thing (the browse direction point).",
+          "required": ["x", "y"],
+          "additionalProperties": false,
+          "properties": { "x": { "type": "integer" }, "y": { "type": "integer" } }
+        },
+        "rect": {
+          "type": "object",
+          "required": ["x", "y", "w", "h"],
+          "additionalProperties": false,
+          "properties": {
+            "x": { "type": "integer" }, "y": { "type": "integer" },
+            "w": { "type": "integer", "minimum": 0 }, "h": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "tile": { "type": "integer", "minimum": -1 },
+        "hex_distance": { "type": "integer", "minimum": -1 },
+        "flags": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "enum": ["hostile", "dead", "knocked_out", "party", "has_loot", "locked", "in_los", "on_screen", "can_talk", "in_range", "neutral", "has_default_action", "scripted"] }
+        },
+        "sets": { "type": "array", "uniqueItems": true, "items": { "enum": ["interactable", "targets"] } }
+      }
+    }
+  }
+}

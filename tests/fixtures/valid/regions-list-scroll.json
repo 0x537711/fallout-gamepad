@@ -1,0 +1,214 @@
+{
+ "$comment": "valid: regions with tabs and per-region memory, a scrolling list with item_key and both arrows",
+ "expect": null,
+ "screens": {
+  "fo2": {
+   "menu": {
+    "screen": "menu",
+    "context": "menu",
+    "match": {
+     "screen_tag": "menu",
+     "window_tag": "menu"
+    },
+    "entry": {
+     "memory": "tab_items"
+    },
+    "fallback_chain": [
+     "done",
+     "cancel"
+    ],
+    "nodes": {
+     "tab_items": {
+      "type": "button",
+      "bind": {
+       "element": {
+        "code_up": 40
+       }
+      },
+      "edges": {
+       "up": "edge",
+       "down": "items@memory",
+       "left": "edge",
+       "right": "tab_stats"
+      },
+      "glyph": {
+       "anchor": "on_button",
+       "focus": "nav.activate"
+      }
+     },
+     "tab_stats": {
+      "type": "button",
+      "bind": {
+       "element": {
+        "code_up": 41
+       }
+      },
+      "edges": {
+       "up": "edge",
+       "down": "stats",
+       "left": "tab_items",
+       "right": "edge"
+      },
+      "glyph": {
+       "anchor": "on_button",
+       "focus": "nav.activate"
+      }
+     },
+     "items": {
+      "type": "list",
+      "bind": {
+       "element": {
+        "code_enter": {
+         "from": 1000,
+         "to": 1005
+        }
+       }
+      },
+      "item_key": "inv.pid",
+      "empty_fallback": "done",
+      "edges": {
+       "up": "tab_items",
+       "down": "done",
+       "left": "edge",
+       "right": "stats"
+      },
+      "glyph": {
+       "anchor": "on_button",
+       "focus": "nav.activate"
+      }
+     },
+     "items_up": {
+      "bind": {
+       "scroll_control_of": {
+        "list": "items",
+        "scrolls": "up",
+        "element": {
+         "code_up": 328
+        }
+       }
+      }
+     },
+     "items_down": {
+      "bind": {
+       "scroll_control_of": {
+        "list": "items",
+        "scrolls": "down",
+        "element": {
+         "code_up": 336
+        }
+       }
+      }
+     },
+     "stats": {
+      "type": "info",
+      "bind": {
+       "region": {
+        "rect": [
+         300,
+         40,
+         200,
+         200
+        ]
+       }
+      },
+      "edges": {
+       "up": "tab_stats",
+       "down": "done",
+       "left": "items@memory",
+       "right": "edge"
+      },
+      "glyph": {
+       "anchor": "none",
+       "reason": "an info panel takes no button"
+      }
+     },
+     "done": {
+      "type": "button",
+      "bind": {
+       "element": {
+        "code_up": 13
+       }
+      },
+      "edges": {
+       "up": "items@memory",
+       "down": "edge",
+       "left": "edge",
+       "right": "cancel"
+      },
+      "glyph": {
+       "always": "nav.back",
+       "anchor": "on_button",
+       "focus": "nav.activate"
+      },
+      "asym": [
+       "up"
+      ]
+     },
+     "cancel": {
+      "type": "button",
+      "bind": {
+       "element": {
+        "code_up": 12
+       }
+      },
+      "edges": {
+       "up": "stats",
+       "down": "edge",
+       "left": "done",
+       "right": "edge"
+      },
+      "glyph": {
+       "anchor": "on_button",
+       "focus": "nav.activate"
+      },
+      "asym": [
+       "up"
+      ]
+     }
+    },
+    "back": "done",
+    "hints": [
+     {
+      "action": "nav.up",
+      "label": "hint.move"
+     },
+     {
+      "action": "nav.activate",
+      "label": "hint.select"
+     }
+    ],
+    "ignore": [],
+    "regions": [
+     {
+      "id": "tabs",
+      "nodes": [
+       "tab_items",
+       "tab_stats"
+      ]
+     },
+     {
+      "id": "list",
+      "nodes": [
+       "items"
+      ],
+      "tab": "tab_items"
+     },
+     {
+      "id": "info",
+      "nodes": [
+       "stats"
+      ],
+      "tab": "tab_stats"
+     },
+     {
+      "id": "buttons",
+      "nodes": [
+       "done",
+       "cancel"
+      ]
+     }
+    ]
+   }
+  }
+ }
+}

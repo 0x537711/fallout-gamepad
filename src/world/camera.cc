@@ -1,0 +1,680 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+/* Camera: follow, LT look + Survey, park and return, recentre, edge arrow (K01). See camera.h. */
+
+#include "world/camera.h"
+
+#include "cJSON.h"
+#include "context/context.h"
+#include "input/bindings.h"
+#include "input/gesture.h"
+#include "overlay/drawlist.h"
+#include "tuning/tunables.h"
+#include "world/candidates.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <cstring>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
+namespace fgp {
+namespace camera {
+
+namespace {
+
+constexpr int kStepX = 32; /* px per FGP_CMD_SCROLL_MAP x step (the engine's mapScroll) */
+constexpr int kStepY = 24; /* px per y step */
+constexpr uint64_t kMaxDtUs = 100000; /* a stalled frame does not pan a whole screen */
+constexpr double kUsPerMs = 1000.0;
+constexpr double kUsPerS = 1e6;
+constexpr double kRefW = 640.0, kRefH = 480.0; /* camera.dead_box_* are given at 640x480 */
+constexpr int kLabelImageBase = 0x4B3000;      /* Survey label images (this module only) */
+constexpr int kLabelCacheMax = 96;
+constexpr uint32_t kLabelRgba = 0xE8E8E8FFu;
+constexpr uint32_t kLabelBack = 0x000000A0u;
+constexpr int kArrowInset = 18; /* arrow tip distance from the view edge, px */
+constexpr int kArrowLen = 16;
+constexpr int kArrowHalf = 8;
+
+struct Label {
+    int image = 0, w = 0, h = 0;
+    bool raster = false; /* false: drawn with the built-in debug font */
+};
+
+struct State {
+    Mode mode = Mode::Follow;
+    uint64_t last_us = 0;
+    uint32_t map_gen = 0;
+    bool have_gen = false;
+
+    /* tunables */
+    int t_follow = -1, t_speed = -1, t_recenter = -1, t_box_w = -1, t_box_h = -1, t_survey = -1,
+        t_tap = -1, t_return = -1, t_on_turn = -1, t_inv_x = -1, t_inv_y = -1, t_hold_scale = -1,
+        t_arrow = -1, t_rim = -1;
+
+    /* contexts */
+    int ctx_look = -1, ctx_turn = -1, ctx_wait = -1, ctx_world = -1;
+    int last_base = -1;
+
+    /* look */
+    bool toggled = false;       /* world.look pushed by camera.look_toggle (we pop it) */
+    uint64_t look_since = 0;    /* look entered */
+    bool panned = false;        /* a pan step was issued during this look */
+    float acc_x = 0, acc_y = 0; /* sub-step pan, px */
+
+    /* parked / return */
+    int32_t parked_tile = -1;
+    uint64_t ease_end = 0;
+    double carry_x = 0, carry_y = 0; /* fractional steps of the ease */
+
+    /* subject */
+    int32_t subject_tile = -1; /* combat destination (M02), -1 = player */
+
+    /* pending commands for the next safe point */
+    int pend_dx = 0, pend_dy = 0;
+    bool pend_center = false;
+    /* a follow scroll refused at this (centre, player) pair is not retried until one changes */
+    int32_t blocked_center = -2, blocked_player = -2;
+
+    /* view of the last tick */
+    bool on_map = false, view_ok = false;
+    fgp_rect view{0, 0, 0, 0};
+    int cx = 0, cy = 0; /* view centre */
+    int sx = 0, sy = 0; /* subject point */
+    bool arrow = false;
+
+    /* survey */
+    std::set<fgp_handle> faint; /* handles this module outlined FAINT */
+    std::map<std::string, Label> labels;
+    int next_label = 0;
+    int survey_count = 0;
+
+    /* counters (state JSON) */
+    uint64_t scrolls = 0, scroll_steps = 0, refused = 0, centers = 0, returns = 0, looks = 0;
+    int last_dx = 0, last_dy = 0, last_result = -1;
+};
+
+State *st_of(Ctx &ctx);
+
+/* Current value of a tunable index cached at start (0 when the key is unknown). */
+double tv(Ctx &ctx, int idx) {
+    return tunables::value(ctx, idx);
+}
+
+bool contains(const std::vector<int> &v, int x) {
+    return x >= 0 && std::find(v.begin(), v.end(), x) != v.end();
+}
+
+bool in_combat(const State &s, int base) {
+    return base >= 0 && (base == s.ctx_turn || base == s.ctx_wait);
+}
+
+/* The hex map with a world context at the base: exploration, combat, targeting. */
+bool world_base(Ctx &ctx, const State &s, int base) {
+    if (base < 0)
+        return false;
+    if (in_combat(s, base))
+        return true;
+    for (int c : context::chain(ctx))
+        if (c == s.ctx_world)
+            return true;
+    return false;
+}
+
+void clear_survey(Ctx &ctx, State &s) {
+    for (fgp_handle h : s.faint)
+        if (world::highlight_of(ctx, h) == FGP_HL_FAINT)
+            world::highlight(ctx, h, FGP_HL_NONE);
+    s.faint.clear();
+    s.survey_count = 0;
+}
+
+void center_now(State &s) {
+    s.pend_center = true;
+    s.pend_dx = s.pend_dy = 0;
+    s.acc_x = s.acc_y = 0;
+    s.mode = Mode::Follow;
+}
+
+void begin_return(Ctx &ctx, State &s) {
+    s.mode = Mode::Return;
+    s.carry_x = s.carry_y = 0;
+    s.ease_end = ctx.now_us + static_cast<uint64_t>(tv(ctx, s.t_recenter) * kUsPerMs);
+    s.returns++;
+}
+
+void enter_look(Ctx &ctx, State &s) {
+    s.mode = Mode::Look;
+    s.look_since = ctx.now_us;
+    s.panned = false;
+    s.acc_x = s.acc_y = 0;
+    s.pend_dx = s.pend_dy = 0;
+    s.looks++;
+    if (tv(ctx, s.t_survey) != 0)
+        world::refresh(ctx);
+}
+
+void leave_look(Ctx &ctx, State &s) {
+    clear_survey(ctx, s);
+    s.acc_x = s.acc_y = 0;
+    s.parked_tile = ctx.host_state.player_tile;
+    s.mode = Mode::Parked;
+    /* already walking: the return starts at once */
+    if (tv(ctx, s.t_return) == 0 && (ctx.host_state.player_flags & FGP_PF_MOVING))
+        begin_return(ctx, s);
+}
+
+const Label *label_for(Ctx &ctx, State &s, const std::string &name) {
+    auto it = s.labels.find(name);
+    if (it != s.labels.end())
+        return &it->second;
+    overlay::OverlayState *ov = overlay::state(ctx);
+    if (!ov)
+        return nullptr;
+    if (static_cast<int>(s.labels.size()) >= kLabelCacheMax) {
+        s.labels.clear(); /* image ids are reused from the start */
+        s.next_label = 0;
+    }
+    Label l;
+    l.image = kLabelImageBase + s.next_label++;
+    void *px = nullptr;
+    int32_t w = 0, h = 0;
+    if (ctx.host.rasterize_text &&
+        ctx.host.rasterize_text(ctx.host.user, name.c_str(), 0, kLabelRgba, &px, &w, &h) && px &&
+        w > 0 && h > 0) {
+        ov->list.set_image(l.image, w, h, px);
+        l.w = w;
+        l.h = h;
+        l.raster = true;
+    } else {
+        l.w = static_cast<int>(name.size()) * overlay::kFontCellW;
+        l.h = overlay::kFontCellH;
+    }
+    if (px && ctx.host.free_buffer)
+        ctx.host.free_buffer(ctx.host.user, px);
+    return &(s.labels[name] = l);
+}
+
+void survey(Ctx &ctx, State &s, bool combat) {
+    std::vector<fgp_object> set =
+        world::candidates(ctx, combat ? world::Set::Targets : world::Set::Interactable);
+    std::set<fgp_handle> now;
+    overlay::OverlayState *ov = overlay::state(ctx);
+    for (const fgp_object &o : set) {
+        now.insert(o.handle);
+        const int32_t hl = world::highlight_of(ctx, o.handle);
+        if (hl == FGP_HL_FOCUS)
+            continue; /* the focus keeps its outline and its own full label */
+        if (hl != FGP_HL_FAINT)
+            world::highlight(ctx, o.handle, FGP_HL_FAINT);
+        s.faint.insert(o.handle);
+        if (!ov)
+            continue;
+        const std::string name(o.name, strnlen(o.name, sizeof o.name));
+        if (name.empty())
+            continue;
+        const Label *l = label_for(ctx, s, name);
+        if (!l)
+            continue;
+        const int x = o.sprite_rect.x + o.sprite_rect.w / 2 - l->w / 2;
+        const int y = o.sprite_rect.y - l->h - 3;
+        ov->list.rect_fill(FGP_SPACE_LOGICAL, {x - 2, y - 1, l->w + 4, l->h + 2}, kLabelBack);
+        if (l->raster)
+            ov->list.image(FGP_SPACE_LOGICAL, l->image, {0, 0, l->w, l->h}, {x, y, l->w, l->h});
+        else
+            ov->list.text(FGP_SPACE_LOGICAL, x, y, name.c_str(), kLabelRgba);
+    }
+    for (auto it = s.faint.begin(); it != s.faint.end();) {
+        if (now.count(*it)) {
+            ++it;
+            continue;
+        }
+        if (world::highlight_of(ctx, *it) == FGP_HL_FAINT)
+            world::highlight(ctx, *it, FGP_HL_NONE);
+        it = s.faint.erase(it);
+    }
+    s.survey_count = static_cast<int>(now.size());
+}
+
+void draw_arrow(Ctx &ctx, State &s) {
+    overlay::OverlayState *ov = overlay::state(ctx);
+    if (!ov)
+        return;
+    int ex = 0, ey = 0;
+    edge_point(s.view, kArrowInset, s.sx, s.sy, &ex, &ey);
+    const double dx = s.sx - (s.view.x + s.view.w / 2.0), dy = s.sy - (s.view.y + s.view.h / 2.0);
+    const double len = std::sqrt(dx * dx + dy * dy);
+    if (len < 1)
+        return;
+    const double ux = dx / len, uy = dy / len;
+    const int bx = ex - static_cast<int>(std::lround(ux * kArrowLen));
+    const int by = ey - static_cast<int>(std::lround(uy * kArrowLen));
+    fgp_point pts[4] = {
+        {ex, ey},
+        {bx - static_cast<int>(std::lround(uy * kArrowHalf)),
+         by + static_cast<int>(std::lround(ux * kArrowHalf))},
+        {bx + static_cast<int>(std::lround(uy * kArrowHalf)),
+         by - static_cast<int>(std::lround(ux * kArrowHalf))},
+        {ex, ey},
+    };
+    const uint32_t fg = static_cast<uint32_t>(tv(ctx, s.t_arrow));
+    const uint32_t rim = static_cast<uint32_t>(tv(ctx, s.t_rim));
+    ov->list.polyline(FGP_SPACE_LOGICAL, pts, 4, rim, 5);
+    ov->list.polyline(FGP_SPACE_LOGICAL, pts, 4, fg, 3);
+}
+
+/* Read the view and the subject's point. false when the camera tile is unknown. */
+bool read_view(Ctx &ctx, State &s, bool combat) {
+    const fgp_host_state &hs = ctx.host_state;
+    fgp_tile_info ti;
+    std::memset(&ti, 0, sizeof ti);
+    if (hs.camera_center_tile < 0 || !ctx.host.query_tile ||
+        !ctx.host.query_tile(ctx.host.user, hs.camera_center_tile, &ti) || !ti.valid)
+        return false;
+    s.cx = ti.x;
+    s.cy = ti.y;
+    const int vh = std::max(1, std::min(hs.screen_h > 0 ? hs.screen_h : 2 * ti.y, 2 * ti.y));
+    s.view = {0, 0, hs.screen_w > 0 ? hs.screen_w : 2 * ti.x, vh};
+    s.sx = hs.player_x;
+    s.sy = hs.player_y;
+    if (combat && s.subject_tile >= 0) {
+        fgp_tile_info d;
+        std::memset(&d, 0, sizeof d);
+        if (ctx.host.query_tile(ctx.host.user, s.subject_tile, &d) && d.valid) {
+            s.sx = d.x;
+            s.sy = d.y;
+        }
+    }
+    return true;
+}
+
+void cam_tick(Ctx &ctx, void *p, uint64_t now) {
+    State &s = *static_cast<State *>(p);
+    const uint64_t dt = s.last_us ? std::min(now - s.last_us, kMaxDtUs) : 0;
+    s.last_us = now;
+    const fgp_host_state &hs = ctx.host_state;
+
+    if (!s.have_gen || hs.map_generation != s.map_gen) {
+        if (s.have_gen) {
+            s.faint.clear(); /* the candidates module drops its outlines on a map change */
+            s.labels.clear();
+            s.next_label = 0;
+            s.mode = Mode::Follow;
+            s.pend_dx = s.pend_dy = 0;
+            s.pend_center = false;
+            s.subject_tile = -1;
+        }
+        s.map_gen = hs.map_generation;
+        s.have_gen = true;
+    }
+
+    const int base = context::base(ctx);
+    const bool combat = in_combat(s, base);
+    const bool was_combat = in_combat(s, s.last_base);
+    const bool turn_start = base == s.ctx_turn && s.last_base != s.ctx_turn;
+    const bool base_changed = base != s.last_base;
+    s.last_base = base;
+
+    s.on_map = hs.player_tile >= 0 && hs.screen_tag == nullptr && world_base(ctx, s, base);
+    const bool look_up = contains(context::overlays(ctx), s.ctx_look);
+
+    /* look follows the world.look overlay (held LT, or toggled) */
+    if (look_up && s.mode != Mode::Look && s.on_map)
+        enter_look(ctx, s);
+    else if (s.mode == Mode::Look && (!look_up || !s.on_map)) {
+        if (s.toggled && look_up)
+            context::pop(ctx, s.ctx_look);
+        s.toggled = false;
+        leave_look(ctx, s);
+    }
+
+    if (!s.on_map) {
+        s.arrow = false;
+        s.view_ok = false;
+        s.pend_dx = s.pend_dy = 0;
+        return;
+    }
+
+    /* actions */
+    const double tap_us = tv(ctx, s.t_tap) * tv(ctx, s.t_hold_scale) * kUsPerMs;
+    for (const bindings::ActionEvent &e : bindings::actions(ctx)) {
+        const std::string &id = e.action->name;
+        if (id == "camera.center") {
+            center_now(s);
+        } else if (id == "camera.look_toggle" && e.phase == bindings::Phase::Press) {
+            if (s.mode != Mode::Look) {
+                if (context::push(ctx, s.ctx_look)) {
+                    s.toggled = true;
+                    enter_look(ctx, s);
+                }
+            } else {
+                const bool quick = double(ctx.now_us - s.look_since) < tap_us && !s.panned;
+                context::pop(ctx, s.ctx_look);
+                s.toggled = false;
+                leave_look(ctx, s);
+                if (quick)
+                    center_now(s); /* double tap */
+            }
+        }
+    }
+
+    if (base_changed && tv(ctx, s.t_on_turn) != 0 && combat && (turn_start || !was_combat))
+        center_now(s);
+
+    s.view_ok = read_view(ctx, s, combat);
+    if (!s.view_ok) {
+        s.arrow = false;
+        return;
+    }
+    const int offx = s.sx - s.cx, offy = s.sy - s.cy;
+
+    switch (s.mode) {
+    case Mode::Look: {
+        float x = 0, y = 0;
+        bindings::stick(ctx, bindings::Role::Pan, &x, &y);
+        if (tv(ctx, s.t_inv_x) != 0)
+            x = -x;
+        if (tv(ctx, s.t_inv_y) != 0)
+            y = -y;
+        const double speed = tv(ctx, s.t_speed) * double(std::max(0, hs.screen_h));
+        s.acc_x += static_cast<float>(x * speed * double(dt) / kUsPerS);
+        s.acc_y += static_cast<float>(y * speed * double(dt) / kUsPerS);
+        const int stx = static_cast<int>(s.acc_x / kStepX);
+        const int sty = static_cast<int>(s.acc_y / kStepY);
+        s.acc_x -= float(stx * kStepX);
+        s.acc_y -= float(sty * kStepY);
+        if (x == 0)
+            s.acc_x = 0;
+        if (y == 0)
+            s.acc_y = 0;
+        if (stx || sty) {
+            s.pend_dx += stx;
+            s.pend_dy += sty;
+            s.panned = true;
+            gesture::Engine *eng = gesture::engine(ctx);
+            if (eng && eng->held_mode() >= 0)
+                eng->mark_used(eng->held_mode()); /* the LT release is no longer a tap */
+        }
+        if (tv(ctx, s.t_survey) != 0)
+            survey(ctx, s, combat);
+        else if (!s.faint.empty())
+            clear_survey(ctx, s);
+        break;
+    }
+    case Mode::Parked:
+        if (tv(ctx, s.t_return) == 0 && ((s.parked_tile >= 0 && hs.player_tile != s.parked_tile) ||
+                                         (hs.player_flags & FGP_PF_MOVING)))
+            begin_return(ctx, s);
+        if (s.mode != Mode::Return)
+            break;
+        [[fallthrough]]; /* the return starts this tick */
+    case Mode::Return: {
+        const int rx = nearest_steps(offx, kStepX);
+        const int ry = nearest_steps(offy, kStepY);
+        /* done; or a second ease time has passed (steps that do not move the view as planned,
+           e.g. at an EDG edge, never keep it returning) */
+        const uint64_t ease_us = static_cast<uint64_t>(tv(ctx, s.t_recenter) * kUsPerMs);
+        if ((rx == 0 && ry == 0) || now > s.ease_end + ease_us + kMaxDtUs) {
+            s.mode = Mode::Follow;
+            break;
+        }
+        const uint64_t left = s.ease_end > now ? s.ease_end - now : 0;
+        s.pend_dx = ease_steps(rx, left, dt, &s.carry_x);
+        s.pend_dy = ease_steps(ry, left, dt, &s.carry_y);
+        break;
+    }
+    case Mode::Follow: {
+        if (tv(ctx, s.t_follow) == 0 || s.pend_center)
+            break;
+        const double kx = hs.screen_w > 0 ? hs.screen_w / kRefW : 1.0;
+        const double ky = hs.screen_h > 0 ? hs.screen_h / kRefH : 1.0;
+        const int hw = static_cast<int>(tv(ctx, s.t_box_w) * kx / 2);
+        const int hh = static_cast<int>(tv(ctx, s.t_box_h) * ky / 2);
+        const int fx = follow_steps(offx, hw, kStepX);
+        const int fy = follow_steps(offy, hh, kStepY);
+        if ((fx || fy) &&
+            !(hs.camera_center_tile == s.blocked_center && hs.player_tile == s.blocked_player)) {
+            s.pend_dx = fx;
+            s.pend_dy = fy;
+        } else {
+            s.pend_dx = s.pend_dy = 0;
+        }
+        break;
+    }
+    }
+
+    s.arrow = s.sx < s.view.x || s.sy < s.view.y || s.sx >= s.view.x + s.view.w ||
+              s.sy >= s.view.y + s.view.h;
+    if (s.arrow)
+        draw_arrow(ctx, s);
+}
+
+void cam_safe_point(Ctx &ctx, void *p, fgp_phase phase) {
+    State &s = *static_cast<State *>(p);
+    if (!(phase & (FGP_PHASE_WORLD | FGP_PHASE_COMBAT_TURN)) || !ctx.host.perform || !s.on_map ||
+        !s.view_ok)
+        return;
+    fgp_command c;
+    std::memset(&c, 0, sizeof c);
+    c.struct_size = sizeof c;
+    c.phases = FGP_PHASE_WORLD | FGP_PHASE_COMBAT_TURN;
+    c.map_generation = ctx.host_state.map_generation;
+    c.target = FGP_HANDLE_NONE;
+    if (s.pend_center) {
+        s.pend_center = false;
+        c.type = FGP_CMD_CENTER_ON;
+        c.arg = -1;
+        s.last_result = ctx.host.perform(ctx.host.user, &c);
+        s.centers++;
+        s.blocked_center = s.blocked_player = -2;
+        return;
+    }
+    if (s.pend_dx == 0 && s.pend_dy == 0)
+        return;
+    c.type = FGP_CMD_SCROLL_MAP;
+    c.arg = s.pend_dx;
+    c.arg2 = s.pend_dy;
+    s.last_dx = s.pend_dx;
+    s.last_dy = s.pend_dy;
+    s.pend_dx = s.pend_dy = 0;
+    s.last_result = ctx.host.perform(ctx.host.user, &c);
+    s.scrolls++;
+    s.scroll_steps += static_cast<uint64_t>(std::max(std::abs(c.arg), std::abs(c.arg2)));
+    if (!s.last_result) {
+        s.refused++;
+        if (s.mode == Mode::Return)
+            s.mode = Mode::Follow; /* the view cannot get closer: a map limit */
+        else if (s.mode == Mode::Follow) {
+            s.blocked_center = ctx.host_state.camera_center_tile;
+            s.blocked_player = ctx.host_state.player_tile;
+        } else if (s.mode == Mode::Look) {
+            s.acc_x = s.acc_y = 0;
+        }
+    } else {
+        s.blocked_center = s.blocked_player = -2;
+    }
+}
+
+void cam_reset(Ctx &ctx, void *p, ResetReason why) {
+    State &s = *static_cast<State *>(p);
+    s.pend_dx = s.pend_dy = 0;
+    s.acc_x = s.acc_y = 0;
+    if (why == ResetReason::MapChange) {
+        s.faint.clear();
+        s.mode = Mode::Follow;
+        s.pend_center = false;
+    }
+    (void)ctx;
+}
+
+bool cam_init(Ctx &ctx, void **state) {
+    (void)ctx;
+    *state = new State();
+    return true;
+}
+
+void cam_start(Ctx &ctx, void *p) {
+    State &s = *static_cast<State *>(p);
+    s.t_follow = tunables::find(ctx, "camera.follow");
+    s.t_speed = tunables::find(ctx, "camera.pan_speed");
+    s.t_recenter = tunables::find(ctx, "camera.recenter_ms");
+    s.t_box_w = tunables::find(ctx, "camera.dead_box_w");
+    s.t_box_h = tunables::find(ctx, "camera.dead_box_h");
+    s.t_survey = tunables::find(ctx, "camera.look_survey");
+    s.t_tap = tunables::find(ctx, "camera.tap_ms");
+    s.t_return = tunables::find(ctx, "camera.return_mode");
+    s.t_on_turn = tunables::find(ctx, "camera.recenter_on_turn");
+    s.t_inv_x = tunables::find(ctx, "camera.invert_x");
+    s.t_inv_y = tunables::find(ctx, "camera.invert_y");
+    s.t_hold_scale = tunables::find(ctx, "hold.scale");
+    s.t_arrow = tunables::find(ctx, "overlay.focus_color");
+    s.t_rim = tunables::find(ctx, "overlay.focus_rim_color");
+    s.ctx_look = context::find(ctx, "world.look");
+    s.ctx_turn = context::find(ctx, "combat.turn");
+    s.ctx_wait = context::find(ctx, "combat.wait");
+    s.ctx_world = context::find(ctx, "world");
+}
+
+void cam_dump(Ctx &ctx, void *p, cJSON *obj) {
+    (void)ctx;
+    State &s = *static_cast<State *>(p);
+    cJSON_AddStringToObject(obj, "state", mode_name(s.mode));
+    cJSON_AddBoolToObject(obj, "on_map", s.on_map);
+    cJSON_AddBoolToObject(obj, "toggled", s.toggled);
+    cJSON_AddBoolToObject(obj, "panned", s.panned);
+    cJSON *v = cJSON_AddObjectToObject(obj, "view");
+    cJSON_AddBoolToObject(v, "valid", s.view_ok);
+    cJSON_AddNumberToObject(v, "w", s.view.w);
+    cJSON_AddNumberToObject(v, "h", s.view.h);
+    cJSON_AddNumberToObject(v, "cx", s.cx);
+    cJSON_AddNumberToObject(v, "cy", s.cy);
+    cJSON *sub = cJSON_AddObjectToObject(obj, "subject");
+    cJSON_AddNumberToObject(sub, "tile", s.subject_tile);
+    cJSON_AddNumberToObject(sub, "x", s.sx);
+    cJSON_AddNumberToObject(sub, "y", s.sy);
+    cJSON_AddNumberToObject(sub, "dx", s.sx - s.cx);
+    cJSON_AddNumberToObject(sub, "dy", s.sy - s.cy);
+    cJSON_AddBoolToObject(obj, "edge_arrow", s.arrow);
+    cJSON_AddNumberToObject(obj, "parked_tile", s.parked_tile);
+    cJSON_AddNumberToObject(obj, "survey_count", s.survey_count);
+    cJSON_AddNumberToObject(obj, "survey_faint", static_cast<double>(s.faint.size()));
+    cJSON *c = cJSON_AddObjectToObject(obj, "counters");
+    cJSON_AddNumberToObject(c, "scrolls", static_cast<double>(s.scrolls));
+    cJSON_AddNumberToObject(c, "scroll_steps", static_cast<double>(s.scroll_steps));
+    cJSON_AddNumberToObject(c, "refused", static_cast<double>(s.refused));
+    cJSON_AddNumberToObject(c, "centers", static_cast<double>(s.centers));
+    cJSON_AddNumberToObject(c, "returns", static_cast<double>(s.returns));
+    cJSON_AddNumberToObject(c, "looks", static_cast<double>(s.looks));
+    cJSON *l = cJSON_AddObjectToObject(obj, "last");
+    cJSON_AddNumberToObject(l, "dx", s.last_dx);
+    cJSON_AddNumberToObject(l, "dy", s.last_dy);
+    cJSON_AddNumberToObject(l, "result", s.last_result);
+}
+
+void cam_shutdown(Ctx &ctx, void *p) {
+    (void)ctx;
+    delete static_cast<State *>(p);
+}
+
+State *st_of(Ctx &ctx) {
+    return module_state<State>(ctx, fgp_module_camera);
+}
+
+} // namespace
+
+const char *mode_name(Mode m) {
+    switch (m) {
+    case Mode::Follow:
+        return "follow";
+    case Mode::Look:
+        return "look";
+    case Mode::Parked:
+        return "parked";
+    case Mode::Return:
+        return "return";
+    }
+    return "follow";
+}
+
+Mode mode(Ctx &ctx) {
+    State *s = st_of(ctx);
+    return s ? s->mode : Mode::Follow;
+}
+
+void set_subject_tile(Ctx &ctx, int32_t tile) {
+    if (State *s = st_of(ctx))
+        s->subject_tile = tile;
+}
+
+int nearest_steps(int offset_px, int step_px) {
+    if (step_px <= 0)
+        return 0;
+    const int mag = std::abs(offset_px);
+    int n = mag / step_px;
+    if ((mag % step_px) * 2 > step_px)
+        ++n; /* ties go towards zero: a half-step offset needs no scroll */
+    return offset_px < 0 ? -n : n;
+}
+
+int follow_steps(int offset_px, int half_px, int step_px) {
+    if (step_px <= 0)
+        return 0;
+    const int over = std::abs(offset_px) - std::max(0, half_px);
+    if (over <= 0)
+        return 0;
+    const int n = (over + step_px - 1) / step_px;
+    return offset_px > 0 ? n : -n;
+}
+
+int ease_steps(int remaining, uint64_t left_us, uint64_t dt_us, double *carry) {
+    if (remaining == 0 || left_us <= dt_us) {
+        if (carry)
+            *carry = 0;
+        return remaining;
+    }
+    double share = double(remaining) * double(dt_us) / double(left_us) + (carry ? *carry : 0);
+    int n = static_cast<int>(share); /* towards zero */
+    if (std::abs(n) > std::abs(remaining))
+        n = remaining;
+    if (carry)
+        *carry = share - n;
+    return n;
+}
+
+void edge_point(const fgp_rect &view, int inset, int px, int py, int *ex, int *ey) {
+    const double l = view.x + inset, t = view.y + inset;
+    const double r = view.x + view.w - inset, b = view.y + view.h - inset;
+    const double cx = view.x + view.w / 2.0, cy = view.y + view.h / 2.0;
+    const double dx = px - cx, dy = py - cy;
+    double k = 0;
+    bool any = false;
+    if (dx != 0) {
+        k = (dx > 0 ? r - cx : l - cx) / dx;
+        any = true;
+    }
+    if (dy != 0) {
+        const double ky = (dy > 0 ? b - cy : t - cy) / dy;
+        k = any ? std::min(k, ky) : ky;
+    }
+    *ex = static_cast<int>(std::lround(cx + dx * k));
+    *ey = static_cast<int>(std::lround(cy + dy * k));
+}
+
+} // namespace camera
+} // namespace fgp
+
+extern const fgp::Module fgp_module_camera = {"camera",
+                                              fgp::camera::cam_init,
+                                              fgp::camera::cam_start,
+                                              fgp::camera::cam_tick,
+                                              nullptr,
+                                              fgp::camera::cam_safe_point,
+                                              fgp::camera::cam_reset,
+                                              fgp::camera::cam_dump,
+                                              fgp::camera::cam_shutdown};

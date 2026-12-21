@@ -1,0 +1,284 @@
+{
+ "$comment": "an interface-bar button (code 105) whose mapped action is not bound in world",
+ "expect": "ifacebar_coverage",
+ "screens": {
+  "fo2": {
+   "menu": {
+    "screen": "menu",
+    "context": "menu",
+    "match": {
+     "screen_tag": "menu",
+     "window_tag": "menu"
+    },
+    "entry": {
+     "fixed": "a"
+    },
+    "fallback_chain": [
+     "a",
+     "cancel"
+    ],
+    "nodes": {
+     "a": {
+      "type": "button",
+      "bind": {
+       "element": {
+        "code_up": 10
+       }
+      },
+      "edges": {
+       "up": "cancel",
+       "down": "b",
+       "left": "edge",
+       "right": "edge"
+      },
+      "glyph": {
+       "anchor": "on_button",
+       "focus": "nav.activate"
+      }
+     },
+     "b": {
+      "type": "button",
+      "bind": {
+       "element": {
+        "code_up": 11
+       }
+      },
+      "edges": {
+       "up": "a",
+       "down": "cancel",
+       "left": "edge",
+       "right": "edge"
+      },
+      "glyph": {
+       "anchor": "on_button",
+       "focus": "nav.activate"
+      }
+     },
+     "cancel": {
+      "type": "button",
+      "bind": {
+       "element": {
+        "code_up": 12
+       }
+      },
+      "edges": {
+       "up": "b",
+       "down": "a",
+       "left": "edge",
+       "right": "edge"
+      },
+      "glyph": {
+       "always": "nav.back",
+       "anchor": "on_button",
+       "focus": "nav.activate"
+      }
+     }
+    },
+    "back": "cancel",
+    "hints": [
+     {
+      "action": "nav.up",
+      "label": "hint.move"
+     },
+     {
+      "action": "nav.activate",
+      "label": "hint.select"
+     }
+    ],
+    "ignore": []
+   }
+  }
+ },
+ "snapshots": [
+  {
+   "format": "fgp-snapshot",
+   "version": 1,
+   "name": "menu",
+   "profile": "fo2",
+   "screen": {
+    "w": 640,
+    "h": 480
+   },
+   "screen_tag": "menu",
+   "conditions": [],
+   "windows": [
+    {
+     "id": 1,
+     "z": 0,
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 640,
+      "h": 480
+     },
+     "tag": "menu",
+     "flags": [],
+     "elements": [
+      {
+       "id": 1,
+       "rect": {
+        "x": 100,
+        "y": 50,
+        "w": 40,
+        "h": 40
+       },
+       "codes": {
+        "enter": -1,
+        "exit": -1,
+        "down": -1,
+        "up": 10,
+        "rdown": -1,
+        "rup": -1
+       },
+       "flags": []
+      },
+      {
+       "id": 2,
+       "rect": {
+        "x": 100,
+        "y": 100,
+        "w": 40,
+        "h": 40
+       },
+       "codes": {
+        "enter": -1,
+        "exit": -1,
+        "down": -1,
+        "up": 11,
+        "rdown": -1,
+        "rup": -1
+       },
+       "flags": []
+      },
+      {
+       "id": 3,
+       "rect": {
+        "x": 100,
+        "y": 150,
+        "w": 40,
+        "h": 40
+       },
+       "codes": {
+        "enter": -1,
+        "exit": -1,
+        "down": -1,
+        "up": 12,
+        "rdown": -1,
+        "rup": -1
+       },
+       "flags": []
+      }
+     ]
+    },
+    {
+     "id": 2,
+     "z": 1,
+     "rect": {
+      "x": 0,
+      "y": 380,
+      "w": 640,
+      "h": 100
+     },
+     "tag": "ifacebar",
+     "flags": [],
+     "elements": [
+      {
+       "id": 7,
+       "rect": {
+        "x": 100,
+        "y": 400,
+        "w": 40,
+        "h": 40
+       },
+       "codes": {
+        "enter": -1,
+        "exit": -1,
+        "down": -1,
+        "up": 105,
+        "rdown": -1,
+        "rup": -1
+       },
+       "flags": []
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "contexts": {
+  "version": 1,
+  "contexts": [
+   {
+    "id": "global"
+   },
+   {
+    "id": "ui",
+    "parent": "global"
+   },
+   {
+    "id": "menu",
+    "parent": "ui"
+   },
+   {
+    "id": "world",
+    "parent": "global"
+   }
+  ]
+ },
+ "bindings": {
+  "name": "default",
+  "contexts": {
+   "global": {
+    "sticks": {
+     "ls": "off",
+     "rs": "off"
+    },
+    "inputs": {}
+   },
+   "ui": {
+    "sticks": {
+     "ls": "nav",
+     "rs": "scroll"
+    },
+    "inputs": {
+     "dpad_up": {
+      "press": "nav.up",
+      "repeat": "nav"
+     },
+     "dpad_down": {
+      "press": "nav.down",
+      "repeat": "nav"
+     },
+     "dpad_left": {
+      "press": "nav.left",
+      "repeat": "nav"
+     },
+     "dpad_right": {
+      "press": "nav.right",
+      "repeat": "nav"
+     },
+     "a": "nav.activate",
+     "b": "nav.back"
+    }
+   },
+   "world": {
+    "sticks": {
+     "ls": "walk",
+     "rs": "off"
+    },
+    "inputs": {
+     "view": {
+      "tap": "host:inventory",
+      "pending": true
+     }
+    }
+   },
+   "menu": {
+    "inputs": {}
+   }
+  },
+  "ifacebar": {
+   "105": "host:character"
+  }
+ }
+}

@@ -1,0 +1,114 @@
+# fgps v1
+# S-pipboy: Pip-Boy (logo page, Status, Automaps and a place's levels, Archives, Alarm clock) and the in-map automap.
+# Same walk on the Junktown entrance save (Vault 13 forbids resting) (harness-scripts/saves.md: fo1in2/junktown, slot 1).
+# Rest runs 10 minutes of game time: only on the scratch game dir. Run:
+#   tools/fo-dev-run -g fallout1in2 -L fo1in2/junktown -l 1 -x harness-scripts/fo1in2/pipboy.fgps -o /tmp/fgp/pipboy-fo1in2
+profile fo1in2
+timeout 280s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+key p
+wait_until conditions=pipboy 15s
+wait 1s
+step
+expect context=pipboy focus=status         # entry: memory, else Status
+walk_graph report=pipboy-logo-walk.json frames=on activate=none
+
+focus status
+press a
+wait 1s
+step
+snapshot ui pipboy_status
+walk_graph report=pipboy-status-walk.json frames=on activate=none
+
+focus automaps
+press a
+wait 1s
+step
+snapshot ui pipboy_automaps
+walk_graph report=pipboy-automaps-walk.json frames=on activate=none
+
+# a place opens its levels (the map renders in the screen)
+focus lines2
+press a
+wait 1s
+step
+snapshot ui pipboy_levels
+walk_graph report=pipboy-levels-walk.json frames=on activate=none
+press b                                    # B: one level up (Back), not out of the Pip-Boy
+wait 1s
+step
+expect context=pipboy
+
+focus archives
+press a
+wait 1s
+step
+snapshot ui pipboy_archives
+walk_graph report=pipboy-archives-walk.json frames=on activate=none
+
+# Y opens the alarm clock from anywhere
+focus close
+press y
+wait 1s
+step
+snapshot ui pipboy_rest
+walk_graph report=pipboy-rest-walk.json frames=on activate=none
+focus rest
+press a                                    # Rest for ten minutes
+wait 3s
+step
+expect context=pipboy
+press b                                    # B at the top level closes the Pip-Boy
+wait_until conditions=!pipboy 10s
+step
+expect context=world.walk
+
+# opened with Rest (the shortcuts wheel's action) it enters on the rest list
+host rest
+wait_until conditions=pipboy 15s
+wait 1s
+step
+expect context=pipboy focus=rest
+press b
+wait_until conditions=!pipboy 10s
+
+# the automap
+key tab
+wait_until conditions=automap 15s
+wait 1s
+step
+expect context=automap focus=cancel
+snapshot ui automap
+walk_graph report=automap-walk.json frames=on activate=none
+focus detail
+press a
+wait 800ms
+step
+expect context=automap
+press a                                    # back to the first detail level
+wait 800ms
+step
+expect context=automap focus=detail
+focus cancel
+press a
+wait_until conditions=!automap 10s
+exit

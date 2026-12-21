@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/0x537711/fallout-gamepad/data/schema/wheel.schema.json",
+  "title": "fallout-gamepad wheel slots (data/wheels/object.json, data/wheels/shortcuts.json)",
+  "description": "The eight fixed directions of one wheel (architecture §3.14, UX §2.4, §2.5). object.json places the verbs the host reports (query_object_actions, fgp_radial_item.slot) by verb; shortcuts.json gives each direction a host action. Every direction appears exactly once.",
+  "type": "object",
+  "required": ["wheel", "slots"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "about": { "type": "string" },
+    "wheel": { "enum": ["object", "shortcuts"] },
+    "slots": {
+      "type": "array",
+      "minItems": 8,
+      "maxItems": 8,
+      "items": { "$ref": "#/$defs/slot" }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "dir": { "enum": ["up", "up_right", "right", "down_right", "down", "down_left", "left", "up_left"] },
+    "slot": {
+      "type": "object",
+      "required": ["dir", "label"],
+      "properties": {
+        "dir": { "$ref": "#/$defs/dir" },
+        "label": { "type": "string", "description": "Word shown in the wedge (object wheel: used when the host reports no label, i.e. a dimmed verb)" },
+        "verb": {
+          "enum": ["default", "use_item_on", "use_skill_on", "look", "push", "rotate", "approach", "extra"],
+          "description": "object.json: the fgp_radial_item.slot verb placed here"
+        },
+        "action": { "type": "string", "pattern": "^host:[a-z0-9_]+$", "description": "shortcuts.json: the host action run on a pick" },
+        "combat": { "type": "boolean", "description": "shortcuts.json: false = dimmed while in combat (default true)" },
+        "toast": { "type": "string", "description": "shortcuts.json: toast shown when picked" },
+        "badge": {
+          "type": "object",
+          "required": ["query", "text"],
+          "properties": {
+            "query": { "type": "string", "description": "host query_int name; non-zero shows the badge" },
+            "text": { "type": "string" }
+          },
+          "additionalProperties": false
+        },
+        "icon": { "type": "string", "pattern": "^(game|lib):[a-z0-9_]+$", "description": "Wedge art when the host reports none (object.json: a dimmed verb; shortcuts.json: always). game:<name> = the host's own art: query_int icon.<name> gives the fetch_icon id; lib:<glyph> = a common glyph of our atlas (data/glyphs). Neither found: the plain fallback box" },
+        "reason": { "type": "string", "description": "Shown in the centre when the slot is dimmed and highlighted (why it does nothing)" },
+        "doc": { "type": "string" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

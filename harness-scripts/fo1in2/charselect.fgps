@@ -1,0 +1,30 @@
+# fgps v1
+# S-chareditor: the premade character selector reached from New Game (UX §4.2.1). Entry is Take;
+# Next and Previous click the arrows (the premade changes, the screen stays); then walk_graph over
+# every node and declared edge. activate=none: Take, Modify and Create leave the screen, Back leaves
+# it too (B is Back), so no node is activated by the walker.
+# Run from a game dir without saves (do not pass -L).
+profile fo1in2
+timeout 150s
+wait_until screen=mainmenu 90s
+step
+key n
+wait_until screen=charselect 30s
+step 5
+expect screen=charselect focus=take
+focus next
+step 2
+press a
+wait 1s
+step 3
+expect screen=charselect focus=next
+focus prev
+step 2
+press a
+wait 1s
+step 3
+expect screen=charselect focus=prev
+focus take
+step 2
+walk_graph report=charselect-walk.json frames=on activate=none
+exit

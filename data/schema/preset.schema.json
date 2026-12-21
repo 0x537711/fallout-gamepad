@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/0x537711/fallout-gamepad/data/schema/preset.schema.json",
+  "title": "fallout-gamepad tuning preset (data/presets/<name>.json)",
+  "description": "A named set of tunable values applied over the current ones by fgp_preset_apply, the Tuning page or the harness 'preset' command (architecture §3.15). The file name must be <name>.json.",
+  "type": "object",
+  "required": ["name", "values"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$", "maxLength": 63 },
+    "description": { "type": "string" },
+    "values": { "$ref": "tunables.schema.json#/$defs/values", "minProperties": 1 }
+  },
+  "additionalProperties": false
+}

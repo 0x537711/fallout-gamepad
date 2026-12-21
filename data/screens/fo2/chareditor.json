@@ -1,0 +1,537 @@
+{
+  "$comment": "Character editor in creation mode, UX \u00a74.2.2. Window tagged 'editor' (engine GamepadScreenScope in characterEditorShow, creation only); 640x480, modal. Info rows are regions over the engine's own info buttons (525-534: the engine picks the row from the mouse position), and focus clicks the row (on_focus) so the info card follows focus. The trait and tag toggle buttons (536-553, 555-570) are not bound: A on a trait or skill row sends the engine key editor_toggle, which toggles the selected row (character_editor.cc). SPECIAL rows are adjusters on the engine's +/- buttons (code_down 503+i / 510+i) with value query editor.special. Name/Age/Sex are plain buttons that open their popups.",
+  "screen": "chareditor",
+  "context": "editor",
+  "match": {
+    "screen_tag": "editor",
+    "window_size": [
+      640,
+      480
+    ]
+  },
+  "entry": {
+    "fixed": "special"
+  },
+  "fallback_chain": [
+    "special",
+    "done"
+  ],
+  "regions": [
+    {
+      "id": "sec_name",
+      "nodes": [
+        "name"
+      ]
+    },
+    {
+      "id": "sec_age",
+      "nodes": [
+        "age"
+      ]
+    },
+    {
+      "id": "sec_sex",
+      "nodes": [
+        "sex"
+      ]
+    },
+    {
+      "id": "sec_special",
+      "nodes": [
+        "special"
+      ]
+    },
+    {
+      "id": "sec_traits",
+      "nodes": [
+        "traits_l",
+        "traits_r"
+      ]
+    },
+    {
+      "id": "sec_status",
+      "nodes": [
+        "vitals",
+        "derived"
+      ]
+    },
+    {
+      "id": "sec_skills",
+      "nodes": [
+        "skills"
+      ]
+    },
+    {
+      "id": "sec_footer",
+      "nodes": [
+        "options",
+        "done",
+        "cancel"
+      ]
+    }
+  ],
+  "nodes": {
+    "name": {
+      "type": "button",
+      "label": "Name",
+      "bind": {
+        "element": {
+          "code_up": 517
+        }
+      },
+      "edges": {
+        "up": "edge",
+        "down": "special[0]",
+        "left": "edge",
+        "right": "age"
+      },
+      "glyph": {
+        "anchor": "on_button",
+        "focus": "nav.activate"
+      }
+    },
+    "age": {
+      "type": "button",
+      "label": "Age",
+      "bind": {
+        "element": {
+          "code_up": 519
+        }
+      },
+      "edges": {
+        "up": "edge",
+        "down": "special[0]",
+        "left": "name",
+        "right": "sex"
+      },
+      "glyph": {
+        "anchor": "on_button",
+        "focus": "nav.activate"
+      }
+    },
+    "sex": {
+      "type": "button",
+      "label": "Sex",
+      "bind": {
+        "element": {
+          "code_up": 520
+        }
+      },
+      "edges": {
+        "up": "edge",
+        "down": "special[0]",
+        "left": "age",
+        "right": "vitals[0]"
+      },
+      "glyph": {
+        "anchor": "on_button",
+        "focus": "nav.activate"
+      },
+      "asym": [
+        "right"
+      ]
+    },
+    "special": {
+      "type": "list",
+      "item_type": "adjuster",
+      "label": "SPECIAL",
+      "bind": {
+        "region_list": {
+          "origin": [
+            19,
+            37
+          ],
+          "size": [
+            125,
+            22
+          ],
+          "step": [
+            0,
+            33
+          ],
+          "count": 7
+        }
+      },
+      "value_query": "editor.special",
+      "on_focus": "click",
+      "empty_fallback": "done",
+      "edges": {
+        "up": "name",
+        "down": "traits_l[0]",
+        "left": "adjust:-1",
+        "right": "adjust:+1"
+      },
+      "asym": [
+        "up"
+      ],
+      "glyph": {
+        "anchor": "ends",
+        "focus": "nav.left"
+      }
+    },
+    "special_inc": {
+      "bind": {
+        "adjust_control_of": {
+          "node": "special",
+          "role": "inc",
+          "element": {
+            "code_down": {
+              "from": 503,
+              "to": 509
+            }
+          }
+        }
+      }
+    },
+    "special_dec": {
+      "bind": {
+        "adjust_control_of": {
+          "node": "special",
+          "role": "dec",
+          "element": {
+            "code_down": {
+              "from": 510,
+              "to": 516
+            }
+          }
+        }
+      }
+    },
+    "traits_l": {
+      "type": "list",
+      "item_type": "toggle",
+      "label": "Traits (left)",
+      "bind": {
+        "region_list": {
+          "origin": [
+            23,
+            350
+          ],
+          "size": [
+            142,
+            13
+          ],
+          "step": [
+            0,
+            13
+          ],
+          "count": 8
+        }
+      },
+      "on_focus": "click",
+      "activate": "key:editor_toggle",
+      "empty_fallback": "done",
+      "edges": {
+        "up": "special[-1]",
+        "down": "edge",
+        "left": "edge",
+        "right": "traits_r@nearest"
+      },
+      "glyph": {
+        "anchor": "on_button",
+        "focus": "nav.activate"
+      }
+    },
+    "traits_r": {
+      "type": "list",
+      "item_type": "toggle",
+      "label": "Traits (right)",
+      "bind": {
+        "region_list": {
+          "origin": [
+            172,
+            350
+          ],
+          "size": [
+            145,
+            13
+          ],
+          "step": [
+            0,
+            13
+          ],
+          "count": 8
+        }
+      },
+      "on_focus": "click",
+      "activate": "key:editor_toggle",
+      "empty_fallback": "done",
+      "edges": {
+        "up": "derived[-1]",
+        "down": "edge",
+        "left": "traits_l@nearest",
+        "right": "options"
+      },
+      "asym": [
+        "up",
+        "right"
+      ],
+      "glyph": {
+        "anchor": "on_button",
+        "focus": "nav.activate"
+      }
+    },
+    "vitals": {
+      "type": "list",
+      "item_type": "info",
+      "label": "Hit points and conditions",
+      "bind": {
+        "region_list": {
+          "origin": [
+            191,
+            41
+          ],
+          "size": [
+            122,
+            13
+          ],
+          "step": [
+            0,
+            13
+          ],
+          "count": 8
+        }
+      },
+      "on_focus": "click",
+      "empty_fallback": "done",
+      "edges": {
+        "up": "sex",
+        "down": "derived[0]",
+        "left": "special@nearest",
+        "right": "skills@nearest"
+      },
+      "asym": [
+        "up",
+        "left",
+        "right"
+      ],
+      "glyph": {
+        "anchor": "none",
+        "reason": "info rows have no action; the frame alone marks focus"
+      }
+    },
+    "derived": {
+      "type": "list",
+      "item_type": "info",
+      "label": "Derived stats",
+      "bind": {
+        "region_list": {
+          "origin": [
+            191,
+            175
+          ],
+          "size": [
+            122,
+            13
+          ],
+          "step": [
+            0,
+            13
+          ],
+          "count": 10
+        }
+      },
+      "on_focus": "click",
+      "empty_fallback": "done",
+      "edges": {
+        "up": "vitals[-1]",
+        "down": "traits_r[0]",
+        "left": "special@nearest",
+        "right": "skills@nearest"
+      },
+      "asym": [
+        "down",
+        "left",
+        "right"
+      ],
+      "glyph": {
+        "anchor": "none",
+        "reason": "info rows have no action; the frame alone marks focus"
+      }
+    },
+    "skills": {
+      "type": "list",
+      "item_type": "toggle",
+      "label": "Skills (tag)",
+      "bind": {
+        "region_list": {
+          "origin": [
+            370,
+            27
+          ],
+          "size": [
+            223,
+            11
+          ],
+          "step": [
+            0,
+            11
+          ],
+          "count": 18
+        }
+      },
+      "on_focus": "click",
+      "activate": "key:editor_toggle",
+      "empty_fallback": "done",
+      "edges": {
+        "up": "edge",
+        "down": "sec_footer@memory",
+        "left": "derived@nearest",
+        "right": "edge"
+      },
+      "asym": [
+        "down",
+        "left"
+      ],
+      "glyph": {
+        "anchor": "on_button",
+        "focus": "nav.activate"
+      }
+    },
+    "options": {
+      "type": "button",
+      "label": "Options",
+      "bind": {
+        "element": {
+          "code_up": 501
+        }
+      },
+      "edges": {
+        "up": "skills[-1]",
+        "down": "done",
+        "left": "traits_r@memory",
+        "right": "done"
+      },
+      "asym": [
+        "up",
+        "left",
+        "down"
+      ],
+      "glyph": {
+        "anchor": "on_button",
+        "focus": "nav.activate"
+      }
+    },
+    "done": {
+      "type": "button",
+      "label": "Done",
+      "bind": {
+        "element": {
+          "code_up": 500
+        }
+      },
+      "commit": true,
+      "edges": {
+        "up": "skills[-1]",
+        "down": "cancel",
+        "left": "options",
+        "right": "cancel"
+      },
+      "asym": [
+        "up",
+        "down"
+      ],
+      "glyph": {
+        "anchor": "on_button",
+        "focus": "nav.commit"
+      }
+    },
+    "cancel": {
+      "type": "button",
+      "label": "Cancel",
+      "bind": {
+        "element": {
+          "code_up": 502
+        }
+      },
+      "edges": {
+        "up": "skills[-1]",
+        "down": "edge",
+        "left": "done",
+        "right": "edge"
+      },
+      "asym": [
+        "up"
+      ],
+      "glyph": {
+        "anchor": "on_button",
+        "focus": "nav.activate", "always": "nav.back"
+      }
+    }
+  },
+  "back": "cancel",
+  "ignore": [
+    {
+      "element": {
+        "code_down": 525
+      },
+      "reason": "SPECIAL info button: the special rows are regions over it and on_focus clicks them"
+    },
+    {
+      "element": {
+        "code_down": 526
+      },
+      "reason": "character points counter card; read in the Done validation message"
+    },
+    {
+      "element": {
+        "code_down": 528
+      },
+      "reason": "hit points and conditions info button: covered by the vitals rows"
+    },
+    {
+      "element": {
+        "code_down": 529
+      },
+      "reason": "derived stats info button: covered by the derived rows"
+    },
+    {
+      "element": {
+        "code_down": 530
+      },
+      "reason": "Skills title card; the skill rows carry the skill cards"
+    },
+    {
+      "element": {
+        "code_down": 531
+      },
+      "reason": "skills info button: covered by the skills rows"
+    },
+    {
+      "element": {
+        "code_down": 532
+      },
+      "reason": "tag skills counter card, shown through the skills rows"
+    },
+    {
+      "element": {
+        "code_down": 533
+      },
+      "reason": "Optional Traits title card; the trait rows carry the trait cards"
+    },
+    {
+      "element": {
+        "code_down": 534
+      },
+      "reason": "traits info button: covered by the trait rows"
+    },
+    {
+      "element": {
+        "code_up": {
+          "from": 536,
+          "to": 553
+        }
+      },
+      "reason": "tag buttons: A on the skill row sends editor_toggle (toggles the selected skill)"
+    },
+    {
+      "element": {
+        "code_up": {
+          "from": 555,
+          "to": 570
+        }
+      },
+      "reason": "trait buttons: A on the trait row sends editor_toggle (toggles the selected trait)"
+    }
+  ]
+}

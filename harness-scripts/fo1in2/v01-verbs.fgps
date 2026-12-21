@@ -1,0 +1,209 @@
+# fgps v1
+# V01 on Fallout 1 in 2: the same verbs as fo2/v01-verbs.fgps on the Vault 13 fixture (two item
+# columns; D-pad down steps in reading order). Hold A = the engine's click menu (D-pad down one
+# icon, release picks); X / Y drag a list item onto Item 1 / Item 2 (X on armour: onto the Armor
+# slot, wear); X on a slot drags its item back to the list. Each verb asserts where the item went in the host JSON (engine.inv).
+#   tools/fo-dev-run -g fallout1in2 -L fo1in2/v01-items -l 1 -x <this> -o <dir>   (save: harness-scripts/saves.md)
+# Fixture list in reading order: Back Pack 90, Leather Armor 1, Brass Knuckles 21, Flare 79 x2,
+# Stimpak 40 x4, 10mm JHP 29 x27, 10mm Pistol 8 x2, Knife 4; nothing equipped; active hand
+# Item 1 (left). An item put back into the list comes first.
+profile fo1in2
+timeout 280s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+expect engine.inv.item1=none engine.inv.list.8=2 engine.inv.active_hand=0
+key i
+wait_until conditions=inventory 15s
+step
+press dpad_down
+press dpad_up
+step
+expect engine.inv.cursor=0
+dump v01-start
+
+# -- wear armour: X on the leather armour drags it onto the Armor slot
+focus items
+press dpad_up 12
+step
+press dpad_down
+step
+expect focus=items focus.identity=1
+press x
+wait 600ms
+step
+expect engine.inv.armor.pid=1 engine.inv.list.1=none
+dump v01-worn
+
+# -- take it off: X on the Armor slot drags it back to the list (it comes first)
+focus armor
+step
+press x
+wait 600ms
+step
+expect engine.inv.armor=none engine.inv.list.1=1
+# list: Leather, Back Pack, Brass Knuckles, Flare x2, Stimpak x4, JHP, Pistol x2, Knife
+
+# -- equip left: X drags a pistol onto Item 1
+focus items
+press dpad_up 12
+step
+press dpad_down 6
+step
+expect focus=items focus.identity=8
+press x
+wait 600ms
+step
+expect engine.inv.item1.pid=8 engine.inv.list.8=1
+
+# -- unload: hold A on Item 1, one icon down (Unload), release
+focus item1
+step
+hold_with a wait 1s then press dpad_down then wait 400ms
+wait 600ms
+step
+expect engine.inv.item1.pid=8 engine.inv.item1.ammo=0 engine.inv.list.29>27 engine.inv.cursor=0
+dump v01-unloaded
+
+# -- load ammunition: X drags the 10mm JHP onto the pistol in Item 1
+focus items
+press dpad_up 12
+step
+press dpad_down 5
+step
+expect focus.identity=29
+press x
+wait 600ms
+step
+expect engine.inv.item1.pid=8 engine.inv.item1.ammo>0
+dump v01-loaded
+
+# -- equip right: Y drags the knife onto Item 2
+focus items
+press dpad_up 12
+step
+press dpad_down 7
+step
+expect focus.identity=4
+press y
+wait 600ms
+step
+expect engine.inv.item2.pid=4 engine.inv.list.4=none
+
+# -- Y drags the Back Pack onto Item 2: it takes the hand, the knife goes back to the list
+focus items
+press dpad_up 12
+step
+press dpad_down
+step
+expect focus.identity=90
+press y
+wait 600ms
+step
+expect engine.inv.item2.pid=90 engine.inv.list.90=none engine.inv.list.4=1
+# list: Knife, Leather, Brass Knuckles, Flare x2, Stimpak x4, JHP, Pistol
+
+# -- put in a bag: Y drags the brass knuckles onto the Back Pack in Item 2
+focus items
+press dpad_up 12
+step
+press dpad_down 2
+step
+expect focus.identity=21
+press y
+wait 600ms
+step
+expect engine.inv.bags.90.21=1 engine.inv.list.21=none
+dump v01-in-bag
+# list: Knife, Leather, Flare x2, Stimpak x4, JHP, Pistol
+
+# -- use: hold A on the stimpaks, one icon down (Use), release
+focus items
+press dpad_up 12
+step
+press dpad_down 3
+step
+expect focus.identity=40
+hold_with a wait 1s then press dpad_down then wait 400ms
+wait 800ms
+step
+expect screen=inventory engine.inv.list.40=3 engine.inv.cursor=0
+
+# -- drop: hold A on the flares, two icons down (Drop), release; the quantity prompt takes 1
+focus items
+press dpad_up 12
+step
+press dpad_down 2
+step
+expect focus.identity=79
+hold_with a wait 1s then press dpad_down 2 then wait 400ms
+wait_until conditions=counter 5s
+step
+press a
+wait_until screen=inventory conditions=!counter 5s
+wait 800ms
+step
+expect engine.inv.list.79=1 engine.inv.ground.79=1 engine.inv.cursor=0
+dump v01-dropped
+
+# -- look: hold A on the knife and release on the first icon (Look); nothing moves and the hand
+#    cursor comes back
+focus items
+press dpad_up 12
+step
+expect focus.identity=4
+hold a 2500ms nowait
+wait 1500ms
+expect engine.inv.cursor!=0
+dump v01-menu-held
+wait 1500ms
+step
+expect screen=inventory engine.inv.list.4=1 engine.inv.cursor=0
+
+# -- unequip: X on Item 2 drags the Back Pack onto the list
+focus item2
+step
+press x
+wait 600ms
+step
+expect engine.inv.item2=none engine.inv.list.90=1 engine.inv.bags.90.21=1
+
+# unload the pistol again for the reload check in the world
+focus item1
+step
+hold_with a wait 1s then press dpad_down then wait 400ms
+wait 600ms
+step
+expect engine.inv.item1.ammo=0 engine.inv.cursor=0
+key escape
+wait_until conditions=!inventory context=world.walk 10s
+wait 1s
+
+# -- reload without cycling: Item 1 is the active hand; X
+expect engine.inv.active_hand=0
+press x
+wait 1s
+expect engine.inv.item1.ammo>0
+dump v01-reloaded
+
+# -- sneak toggle: hold D-pad down, twice
+hold dpad_down 1s
+wait 500ms
+expect engine.inv.sneaking=true
+hold dpad_down 1s
+wait 500ms
+expect engine.inv.sneaking=false
+
+# -- rest list: the host action opens the Pip-Boy's rest list; the Vault 13 cave refuses rest
+#    with the engine's own box ("You cannot rest at this location!")
+host rest
+wait_until context=dbox 10s
+dump v01-rest
+exit

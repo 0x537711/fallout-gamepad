@@ -1,0 +1,50 @@
+{
+	"format":	"fgp-choose-audit",
+	"version":	1,
+	"live":	true,
+	"profile":	"fo1in2",
+	"player_tile":	22699,
+	"pass":	true,
+	"set":	"interactable",
+	"candidates":	25,
+	"automatic_focus":	"nothing",
+	"still_s":	60,
+	"duration_s":	168.8,
+	"names":	["Door (0xa)", "Bookshelf (0xc)", "Bookshelf (0xb)", "Shelves (0xe)", "Shelves (0xf)", "Door (0x8)", "Marcelles (0x6)", "Stuff (0x14)", "Locker (0x9)", "Door (0x13)", "Door (0x5)", "Desk (0x7)", "Shelves (0x10)", "Shelves (0x16)", "Junktown Peasant (0x11)", "Shelves (0x12)", "Bookshelf (0x18)", "Shelves (0x17)", "Door (0x1)", "Fridge (0x3)", "Bookcase (0x4)", "Door (0x2)", "Locker (0x19)", "Door (0x15)", "Brahmin (0xd)"],
+	"gates":	{
+		"stepping":	{
+			"pass":	true,
+			"failures":	[]
+		},
+		"pointing":	{
+			"pass":	true,
+			"failures":	[]
+		},
+		"highlight":	{
+			"pass":	true,
+			"failures":	[]
+		},
+		"still":	{
+			"pass":	true,
+			"failures":	[]
+		},
+		"drawn":	{
+			"pass":	true,
+			"failures":	[]
+		}
+	},
+	"notes":	[],
+	"data":	{
+		"pages":	3,
+		"share_beyond_first_page":	0.52,
+		"slice_width_min_deg":	15,
+		"slice_width_median_deg":	20.662299173150757,
+		"direction_error_max_deg":	44.217938745924471,
+		"direction_error_median_deg":	11.296708233967138,
+		"steps_max":	13,
+		"steps_median":	7,
+		"still_focus_changes":	0,
+		"pointed_choices":	25,
+		"pointed_choices_ok":	25
+	}
+}

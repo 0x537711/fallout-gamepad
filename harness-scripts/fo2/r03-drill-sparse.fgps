@@ -1,0 +1,30 @@
+# fgps v1
+# R03: the choose drill on the fixture save fo2/scene-sparse (V15SENT.MAP, Vault 15 entrance;
+# harness-scripts/saves.md). Smoke test: the script device chooses (bot=on), A is intercepted.
+#   fo-dev-run -g fallout2 -L fo2/scene-sparse -l 1 -t 400 -x <this> -o <dir>
+# Writes drill-choose-sparse.json and .md. The owner's version is r03-drill-sparse-owner.fgps.
+profile fo2
+timeout 400s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+# slot 1, whatever slot data/savegame/slotdat.ini remembers: page 1, first slot
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+drill choose sparse trials=3 bot=on values=default,walk-long block=1 seed=11
+exit

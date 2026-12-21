@@ -1,0 +1,275 @@
+# Fixture saves
+
+Saves used by harness scripts live in `~/Games/fo-ce-dev/saves/<game>/<name>/` (one save slot
+directory each) and are **never committed**. `tools/fo-dev-run -L <game>/<name> -l <slot>` copies
+one into `<gamedir>/data/savegame/SLOTnn` for the run and removes it afterwards. The scripts below
+load from slot 1 (main menu `l`, then Enter on the first slot), so pass `-l 1`.
+
+| Save | Game dir | Where | Player tile | Made by |
+|---|---|---|---|---|
+| `fo2/arroyo-temple` | `fallout2` | Temple of Trials entrance (map 126), first premade character | 17488 | `fo2/make-save-arroyo.fgps` |
+| `fo1in2/vault13` | `fallout1in2` | Vault 13 entrance cave by the door (map 35), first premade character | 17690 | `fo1in2/make-save-vault13.fgps` |
+| `fo2/v01-items` | `fallout2` | `fo2/arroyo-items` plus Leather Armor (1), a loaded 10mm Pistol (8), 24 boxes of 10mm JHP (29) and a Back Pack (90); nothing equipped, active hand Item 2. List top to bottom: Back Pack, JHP, Pistol, Leather, Healing Powder, Fruit, Knife ×2 | as arroyo-items | load `fo2/arroyo-items`, F6 into slot 2 ("v01"), with a one-off `FGP_DEV_GIVE="1:1,8:1,29:24,90:1"` patch in the engine build (`gamepadAdapterSafePoint`: `objectCreateWithProtoId` + `itemAdd`; not committed); then move `SLOT02` out |
+| `fo1in2/v01-items` | `fallout1in2` | `fo1in2/vault13` plus the same four items; nothing equipped, active hand Item 1. Reading order: Back Pack, Leather, Brass Knuckles, Flare ×2, Stimpak ×4, JHP, Pistol ×2, Knife | 17690 | the same, from `fo1in2/vault13` |
+| `fo2/chareditor-levelup`, `fo1in2/chareditor-levelup` | `fallout2`, `fallout1in2` | the starting map, level 3, 3500 XP, 20 unspent skill points, one perk owed (pressing `c` opens the perk picker, then the editor) | n/a | the make-save script, with a one-off `pcAddExperience(3500)` patch in the engine build (not committed); F6 slot 1 |
+
+## Regenerating a save
+
+The make-save scripts start a new game with the first premade character (`n`, then `t` on the
+character selector), wait for the first map, and quick save with F6 into slot 1 (the first quick
+save opens the slot picker: Enter takes slot 1, then a description and Enter). The engine writes
+the slot into the **real** game dir (`fo-dev-run`'s shadow dir links `data/` through), so the
+game dir must have no `data/SAVEGAME` before the run, and the slot is moved out afterwards:
+
+```sh
+WS=~/workspace/FO-1-2-controller
+BIN=<engine build>/fallout2-ce            # any build with the gamepad layer (FALLOUT_GAMEPAD=ON)
+G=~/Games/fo-ce-dev/fallout2              # fallout1in2 for the Vault 13 save
+$WS/fallout-gamepad/tools/fo-dev-run -g fallout2 -b $BIN \
+  -x $WS/fallout-gamepad/harness-scripts/fo2/make-save-arroyo.fgps -o /tmp/mksave; echo $?   # 0
+mkdir -p ~/Games/fo-ce-dev/saves/fo2
+mv $G/data/SAVEGAME/SLOT01 ~/Games/fo-ce-dev/saves/fo2/arroyo-temple
+rm $G/data/SAVEGAME/slotdat.ini && rmdir $G/data/SAVEGAME
+rm -f $G/data/maps/ARTEMPLE.SAV           # fallout1in2: data/MAPS/V13ENT.SAV
+```
+
+`/tmp/mksave/*-saved.png` shows "Quick save game successfully saved." in the message box.
+
+Both the load screen and the quick-save picker open on the slot remembered in
+`data/savegame/slotdat.ini`, which parallel runs in the same game dir rewrite; the scripts select
+slot 1 themselves (left arrow ×10 to page 1, Home, Enter). If another run has `data/savegame`
+open, the new slot lands beside its slots: move only `SLOT01` out, and leave its files alone.
+
+Side effects in the game dir (the engine does these on every new game or load, not only here):
+`data/worldmap.dat` is rewritten, session protos appear in `data/proto/{critters,items}` and map
+state in `data/maps/*.SAV` (Fallout 1in2: `data/MAPS`). The engine erases the `.SAV` and `.pro`
+session files itself at the next start (`_InitLoadSave`). A load also writes
+`data/savegame/slotdat.ini`; `fo-dev-run -L` removes it with the save dir it created.
+
+The saves are deterministic enough for absolute tile numbers in scripts: the player starts on the
+tile in the table, and the walk scripts' paths were the same in every run.
+
+## `fo2/arroyo-village` (C01)
+
+The Arroyo village (`arvillag.map`, player tile 20517, between the Elder's hut and the well): the
+scene-dump fixture of `fo2/world-candidates.fgps` (load it with `-L fo2/arroyo-village -l 21 --
+--dev-load-game=21`). New games start in the temple, so it is made in a **private copy** of the
+game dir whose sfall config starts on the village map:
+
+```sh
+P=~/Games/fo-ce-dev/fallout2-village        # scratch game dir (-g name); removed afterwards
+mkdir -p $P && for f in ~/Games/fo-ce-dev/fallout2/*; do [ "$(basename $f)" = data ] || ln -s $f $P/; done
+cp -r ~/Games/fo-ce-dev/fallout2/data $P/data && rm -rf $P/data/SAVEGAME $P/data/savegame
+mkdir -p $P/data/config && printf '[start]\nmap=arvillag.map\n' > $P/data/config/game#patch.cfg
+$WS/fallout-gamepad/tools/fo-dev-run -g fallout2-village -b $BIN \
+  -x $WS/fallout-gamepad/harness-scripts/fo2/make-save-arroyo.fgps -o /tmp/mksave
+mv $P/data/SAVEGAME/SLOT01 ~/Games/fo-ce-dev/saves/fo2/arroyo-village && rm -rf $P
+```
+
+The C01 save was made the same way, with a script that saved through Ctrl+S
+instead of F6 (same slot 1); either gives the village start.
+
+## Users of the saves (P01)
+
+`fo2/world-focus.fgps` (world focus live smoke) loads `fo2/arroyo-village` the same way as
+`fo2/world-candidates.fgps` (`-l 21 -- --dev-load-game=21`) and expects the names of that save
+(automatic focus "Arroyo Villager", steps to "Pot" and "Arroyo Elder", browse up "Shelf", down
+"Feargus"). `fo1in2/world-focus.fgps` loads `fo1in2/vault13` into slot 1 (`-l 1`) and expects
+"Bones", "Door Entry Computer", "Vault 13 Outer Door" and a "Cave Rat". A regenerated save with
+different contents needs those names updated. Their `snapshot scene` output is committed as
+`scenes/fo2/arroyo-village.json` and `scenes/fo1in2/vault13.json` (the choose-audit fixtures).
+
+## `fo2/klamath-downtown` (A01)
+
+Klamath downtown (`kladwtwn.map`, player tile 25075), 36 doors, mostly unlocked: the fixture of
+`fo2/a01-interact.fgps` (load from slot 1). The door at tile 23290 is reachable from 23291; the one
+at 23476 sits inside a fenced area and has no path. Made like the village save, in a private copy of
+the game dir (`-g fallout2-a01`) whose sfall config starts on `kladwtwn.map`, with
+`fo2/make-save-arroyo.fgps` (description "klam"); the slot was moved to
+`~/Games/fo-ce-dev/saves/fo2/klamath-downtown`. A private game dir also keeps parallel runs from
+colliding on `data/savegame/SLOT01`.
+
+## `fo2/u01-klamath`, `fo1in2/u01-casino` (U01)
+
+Fixtures of `{fo2,fo1in2}/u01-use-on.fgps` (load with `-l 21 -- --dev-load-game=21`). Both carry a
+Stimpak in the active hand and a high Lockpick skill, given by a one-off patch in the engine build
+(not committed, any branch): under `FGP_DEV_U01=1`, `gamepadAdapterSafePoint` once raises Lockpick
+(`skillAddForce`), creates a Stimpak (pid 40), adds it and sets `OBJECT_IN_RIGHT_HAND` on it
+(`inventoryEquip` refuses a Stimpak: no weapon art), and with `FGP_DEV_U01_LOCK=<tile>` calls
+`objectLock` on the door on that tile. Then F6 into slot 1 (description "u01") and the slot moved
+out, as above.
+- `fo2/u01-klamath`: from `fo2/klamath-downtown`, Lockpick 300 %, the Door at 23290 locked
+  (`FGP_DEV_U01_LOCK=23290`; its script handles lockpicking: "You deftly pick the lock"). Player
+  tile 25075.
+- `fo1in2/u01-casino`: from `fo1in2/scene-crowd` (Gizmo's casino), Lockpick 200 %; the Door at
+  21483 is locked in the map itself and its script unlocks it ("You manage to unlock the door.").
+  Player tile 18899. Not every locked door can be picked: Lockpick only does something when the
+  door's script handles it (the Vault 13 Outer Door, the casino door at 17118 and Junktown 21097
+  refuse silently).
+
+Run them in a private game dir (`fallout2-u01`, `fallout1in2-u01`): the scripts unlock doors and
+pass game time in `data/maps/*.SAV`.
+
+## R02: walk report and drill scene saves
+
+Made like the village save: a **private copy** of the game dir whose start map is the target map,
+then `make-save-arroyo.fgps` (Fallout 2) or `make-save-vault13.fgps` (Fallout 1in2), which quick
+save into slot 1. In Fallout 1in2 the start map is the `map=` line under `[start]` of the copy's
+own `data/config/game#patch.cfg` (the shipped file already has one: `V13ent.map`); in Fallout 2
+the copy gets a `data/config/game#patch.cfg` with `[start]` `map=...`. The copy:
+
+```sh
+G=~/Games/fo-ce-dev/fallout2; P=~/Games/fo-ce-dev/fallout2-r02   # scratch game dir (-g fallout2-r02)
+mkdir -p $P && for f in $G/*; do b=$(basename $f); case $b in data|debug.log) ;;
+  fallout2.cfg|ddraw.ini) cp $(readlink -f $f) $P/ ;; *) ln -s $(readlink -f $f) $P/ ;; esac; done
+cp -r $G/data $P/data && rm -rf $P/data/SAVEGAME $P/data/savegame       # Fo1in2: copy config, MAPS,
+                                                                       # proto, worldmap.dat; link the rest
+mkdir -p $P/data/config && printf '[start]\nmap=denbus1.map\n' > $P/data/config/game#patch.cfg
+$WS/fallout-gamepad/tools/fo-dev-run -g fallout2-r02 -b $BIN \
+  -x $WS/fallout-gamepad/harness-scripts/fo2/make-save-arroyo.fgps -o /tmp/mksave
+mv $P/data/SAVEGAME/SLOT01 ~/Games/fo-ce-dev/saves/fo2/den-east      # then rm -rf $P
+```
+
+| Save | Start map | Player tile | Used by |
+|---|---|---|---|
+| `fo2/den-east` | `denbus1.map` (the Den, by Becky's) | 13292 | `fo2/r02-walk-den-east.fgps` |
+| `fo2/vault-city-courtyard` | `vctyctyd.map` (outside the courtyard gate) | 27706 | `fo2/r02-walk-vault-city-courtyard.fgps` |
+| `fo1in2/shady-sands` | `shadye.map` (Shady Sands east, by the fields) | 20100 | `fo1in2/r02-walk-shady-sands.fgps` |
+| `fo1in2/junktown` | `junkent.map` (Junktown entrance, beside Kalnor) | 27707 | `fo1in2/r02-walk-junktown.fgps` |
+| `fo2/scene-sparse` | `V15SENT.MAP` (Vault 15 entrance) | start | `fo2/r02-scene-sparse.fgps` |
+| `fo1in2/scene-row` | `junkkill.map` (Killian's store) | start | `fo1in2/r02-scene-row.fgps` |
+| `fo1in2/scene-crowd` | `junkcsno.map` (Gizmo's casino) | start | `fo1in2/r02-scene-crowd.fgps` |
+| `fo1in2/scene-stacked` | `hotel.map` (Necropolis hotel) | start | `fo1in2/r02-scene-stacked.fgps` |
+| `fo1in2/scene-fight` | `v13ent.map`, **in combat** on the player's turn, cave rats | 18688 | `fo1in2/r02-scene-fight.fgps` |
+
+`scene-fight` is not a start-map save. It is made from `fo1in2/vault13` (`-L fo1in2/vault13 -l 1`):
+- a short stick route into the cave (the first 20 legs of `routes/fo1in2/junktown.json`, without
+  its start tile) until the rats start combat;
+- `wait_until context=combat.turn`;
+- F6 into slot **2** (slot 1 holds the loaded save, and overwriting it asks a question).
+
+Then store `SLOT02` as `saves/fo1in2/scene-fight`.
+
+The walk scripts also use `fo2/arroyo-village` and `fo2/klamath-downtown` (above); every R02 script
+loads slot 1 through the Load screen, so all of them take `-L <save> -l 1`. A walk run changes
+`data/maps/*.SAV` and `data/proto` in its game dir, so parallel runs (one per walk preset) each
+need their own copy.
+
+## Users of the saves (Q01)
+
+`fo2/q01-wheels-door.fgps` uses `fo2/klamath-downtown` (slot 1; the Door at 23290 from 23291, the
+Brahmin pen south of the start for the walk-then-hold-A check) and `fo2/q01-wheels-talk.fgps`
+uses `fo2/arroyo-village` (`-l 21 -- --dev-load-game=21`; the Arroyo Villager beside the start).
+`fo1in2/q01-wheels.fgps` and `fo1in2/q01-wheels-talk.fgps` use `fo1in2/scene-row` (slot 1): the
+first D-pad step from the start is the closed Door at 21097, the seventh is Marcelles. Run them in
+a private game dir (the door script moves the player and opens doors in `data/maps/*.SAV`). `q01-wheel-icons.fgps` uses the same saves as the door scripts (`fo2/klamath-downtown`, `fo1in2/scene-row`, slot 1).
+
+## `fo2/corrupt-slot`, `fo1in2/corrupt-slot` (S-saveload)
+
+One slot directory holding a single `SAVE.DAT` of 4096 random bytes, to get the one-button message box
+("Error loading save") out of the Load screen. They are made by hand and never committed:
+
+```sh
+for g in fo2 fo1in2; do mkdir -p ~/Games/fo-ce-dev/saves/$g/corrupt-slot
+  head -c 4096 /dev/urandom > ~/Games/fo-ce-dev/saves/$g/corrupt-slot/SAVE.DAT; done
+```
+
+`{fo2,fo1in2}/dbox_message.fgps` loads it into slot **2** (`-L fo2/corrupt-slot -l 2`; the main menu then has a
+save, so its entry is Load Game), focuses `slot2` and presses A. The save is only read; nothing is written.
+
+## S-saveload scripts
+
+`{fo2,fo1in2}/{options,prefs,saveload,dbox,dbox_message}.fgps` all use slot 1 of the normal fixture
+(`-L fo2/arroyo-temple -l 1`, `-L fo1in2/vault13 -l 1`) except `dbox_message`. The Save screen is only walked
+and cancelled: the overwrite confirm and the quit confirm are answered with No (B), the description popup with
+Cancel, and Done is never pressed on a save.
+
+
+## Users of the saves (M02)
+
+`fo1in2/m02-dest.fgps` uses `fo1in2/scene-fight` (slot 1; the player's turn at load on 18688 with
+6 AP, three hexes east is 19085). `fo2/m02-dest.fgps` uses `fo2/arroyo-temple` (slot 1) and enters
+combat itself with hold Y (9 AP; east of 17488 the stair railing blocks after 17687; three pushes
+south end on 18289, a 4-hex path round the railing). No fo2 combat save was needed. Both move the
+player and write `data/maps/*.SAV`, so run them in a private game dir.
+
+## S-skilldex scripts
+
+- `{fo2,fo1in2}/{skilldex,worldmap}.fgps`: the normal fixtures, slot 1 (`-L fo2/arroyo-temple -l 1`, `-L fo1in2/vault13 -l 1`). `skilldex` opens the Skilldex with `host skilldex`, walks it, closes it with A on Cancel (no skill is picked). `worldmap` opens the world map with `host worldmap`; each fixture knows one place, which the walker needs (it walks a list's up/down only for a one-row list).
+- `{fo2,fo1in2}/{elevator,worldmap_scroll}.fgps` use **no saved game**. They start a new game in a **scratch game dir** (`-g fallout2-s-skilldex`, `-g fallout1in2-s-skilldex`: a full copy of the dev dir with the saves removed, deleted afterwards) and need engine branch `dev/gamepad-s-skilldex`:
+  - **Elevator.** The scratch dir's `data/config/game#patch.cfg` has `[start]` `map=vctyvlt.map` (Fallout 2, the Vault City vault clinic) or, in Fallout 1in2, `map=vault13.map` instead of `V13ent.map`. Both maps put the player on tile 17095 with the same Elevator Door (13904) and Elevator (13504). The script walks `move_to 14892`, `move_to 13904` (twice, the door is closed), A to open it, `move_to 13504` (the elevator opens its panel). The elevator has three floors. No floor is pressed; B (Esc) leaves.
+  - **World map.** The engine's harness-only host actions `worldmap` (open the world map from the map, as an exit grid does) and `worldmap_all` (every place known first, so the list has 7 rows in Fallout 2 and 15 in Fallout 1in2). A new game in the scratch dir knows several. A row's A travels, so nothing is activated.
+
+## S-final scripts (called shot, movie, credits, death)
+
+- `{fo2,fo1in2}/calledshot.fgps`: `-L fo2/arroyo-temple` / `-L fo1in2/scene-fight`, slot 1, with `FGP_DEV_CALLED=1` and an engine build carrying the local dev hook (key `u` opens the called-shot window; never committed). Use a private game dir (`-g <name>`).
+- `{fo2,fo1in2}/death.fgps`: `FGP_DEV_DIE=1` and the local dev hook that kills the player; `-L fo2/arroyo-temple` / `-L fo1in2/vault13`, slot 1. Scratch copy only.
+- `{fo2,fo1in2}/movie.fgps`: no save; the game dir needs `skip_opening_movies=0` in its `fallout2.cfg`. `credits.fgps`: no save.
+
+## WM1: world map and town map (no save of its own)
+
+Neither game saves on the world map, so `{fo2,fo1in2}/{wm1-worldmap,townmap}.fgps` load the normal
+fixture (`-L fo2/arroyo-temple -l 1`, `-L fo1in2/vault13 -l 1`) and open the world map with the
+harness-only host action `worldmap` (engine branch `dev/gamepad-wm1`: a map transition to the world
+map, as an exit grid makes; `worldmap_all` marks every place known first). The first A on the
+starting place enters its map (a new game's place is not visited yet); the second world map then
+has a town map and, in Fallout 2, Klamath known.
+
+Run them in a **private copy** of the game dir (entering writes `data/maps`), with random
+encounters off so a trip is not cut short. Fallout 2 gets a new `data/config/game#patch.cfg`;
+Fallout 1in2 already has one with a `[worldmap]` section, so the two lines go under it:
+
+```sh
+G=~/Games/fo-ce-dev; P=$G/fallout2-wm1     # fallout1in2: copy data/config too, link art, sound, text
+mkdir -p $P && for f in $G/fallout2/*; do b=$(basename $f); case $b in data|debug.log) ;;
+  fallout2.cfg|ddraw.ini) cp $(readlink -f $f) $P/ ;; *) ln -s $(readlink -f $f) $P/ ;; esac; done
+cp -r $G/fallout2/data $P/data && rm -rf $P/data/SAVEGAME $P/data/savegame
+mkdir -p $P/data/config && printf '[worldmap]\nencounter_fix=1\nencounter_rate=1000000\n' > $P/data/config/game#patch.cfg
+$WS/fallout-gamepad/tools/fo-dev-run -g fallout2-wm1 -b $BIN -L fo2/arroyo-temple -l 1 \
+  -x $WS/fallout-gamepad/harness-scripts/fo2/wm1-worldmap.fgps -o /tmp/wm1-fo2      # then rm -rf $P
+```
+
+`encounter_fix=1` makes the engine count travel updates between encounter checks and
+`encounter_rate` is how many; a million is never reached on a test trip.
+## `fo2/temple-fight` (X01)
+
+The Temple of Trials foyer (map 3 of the temple, player tile 27705), **in combat on the player's
+turn** with 9 AP and a Giant Ant on the next hex (27505; another at 25507): the fixture of
+`fo2/x01-combat.fgps` (`-L fo2/temple-fight -l 1`). Made by `fo2/make-save-temple-fight.fgps` from
+`fo2/arroyo-temple` (`-L fo2/arroyo-temple -l 1`) in a scratch game dir: through the exit grid,
+towards the nearest ant until combat starts, beside it (`move_to 27705`), hold Y to end that turn,
+then F6 into slot **2** on the next turn. Move `SLOT02` to `saves/fo2/temple-fight`.
+
+## Users of the saves (X01)
+
+- `{fo2,fo1in2}/x01-combat.fgps`: `fo2/temple-fight`, `fo1in2/scene-fight` (slot 1). The rat beside
+  the player in `scene-fight` (18888) is alive (87 %, 3 AP for a punch).
+- `{fo2,fo1in2}/x01-explore-attack.fgps`: `fo2/arroyo-village`, `fo1in2/junktown` (slot 1, out of
+  combat): RT on the villager (No, then beside it on 20718 Yes), hold RT on Kalnor beside him
+  (26908, Yes, aimed). They start a fight: scratch game dir only.
+- `{fo2,fo1in2}/x01-end-combat.fgps`: `fo2/arroyo-temple`, `fo1in2/vault13` (slot 1): hold Y enters
+  combat, hold Y ends it.
+- All four write `data/maps/*.SAV`: run them in a scratch game dir. The engine seeds its random
+  numbers with the milliseconds since start, so under the harness the rolls repeat from run to run;
+  the fo2 script attacks over four turns so that one punch hits.
+
+## `fo2/party-sulik`, `fo1in2/party-ian`, `fo2/long-speech` (S-dialog)
+
+Fixtures of `fo2/dialog-party.fgps`, `fo1in2/dialog-party.fgps` and `fo2/dialog-paging.fgps` (all
+`-l 1`). No fixture had a party member, and no early Fallout 2 reply is long enough to overflow the
+speech box (four lines, about 280 characters), so a critter is put beside the player by a one-off
+patch in the engine build (not committed, any branch): under `FGP_DEV_PARTY=<pid>`,
+`gamepadAdapterSafePoint` once creates that critter (`objectCreateWithFrmIdProtoId`) two hexes
+south-east of the player (`tileGetTileInDirection(.., ROTATION_SE, 2)`), gives it the script
+`FGP_DEV_PARTY_SCRIPT=<scripts.lst line - 1>` (`objectSetScript(.., SCRIPT_TYPE_CRITTER, ..)`)
+and adds it to the party (`partyMemberAdd`) unless `FGP_DEV_NO_PARTY` is set. The pid must be a
+`party.txt` member for the party buttons. Then F6 into slot 2 and `SLOT02` moved out, as above.
+
+| Save | From | Critter | Env | Made by |
+|---|---|---|---|---|
+| `fo2/party-sulik` | `fo2/arroyo-village` | Sulik (16777313, `kcsulik.int` = 382), party member; one step left of the automatic focus ("Arroyo Villager") | `FGP_DEV_PARTY=16777313 FGP_DEV_PARTY_SCRIPT=382` | `fo2/make-save-party.fgps` |
+| `fo1in2/party-ian` | `fo1in2/vault13` | Ian (16777292, `ian.int` = 234), party member; one step right of "Bones". His script still opens with the first meeting ("What's your name?"); "I'm ..." then "What do you do here?" overflows (two pages) | `FGP_DEV_PARTY=16777292 FGP_DEV_PARTY_SCRIPT=234` | `fo1in2/make-save-party.fgps` |
+| `fo2/long-speech` | `fo2/arroyo-temple` | a "Warrior" (16777219) with the temple challenger's script (`actemvil.int` = 748), not in the party; the automatic focus. "I've got some questions for you first.", then "Why do we have to fight?" overflows (two pages). It must be made before the temple is passed: in the village save the script only gives a short line | `FGP_DEV_PARTY=16777219 FGP_DEV_PARTY_SCRIPT=748 FGP_DEV_NO_PARTY=1` | `fo2/make-save-long-speech.fgps` |
+
+Sulik reports Coward as unsupported (`party.txt`): that disposition button is disabled in his
+Combat Control panel. The scripts walk the panel without pressing its buttons (`activate=none`).

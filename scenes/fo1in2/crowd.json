@@ -1,0 +1,563 @@
+{
+	"format":	"fgp-scene",
+	"version":	1,
+	"profile":	"fo1in2",
+	"tick":	215,
+	"on_map":	true,
+	"map_generation":	3,
+	"screen":	{
+		"w":	1280,
+		"h":	720
+	},
+	"player":	{
+		"tile":	18899,
+		"x":	656,
+		"y":	322,
+		"flags":	8
+	},
+	"camera_center_tile":	18699,
+	"in_combat":	false,
+	"candidates":	[{
+			"handle":	"0xe",
+			"kind":	"container",
+			"name":	"Bookcase",
+			"hot":	{
+				"x":	342,
+				"y":	316
+			},
+			"rect":	{
+				"x":	313,
+				"y":	271,
+				"w":	60,
+				"h":	76
+			},
+			"tile":	18109,
+			"hex_distance":	10,
+			"flags":	["has_loot", "on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x6",
+			"kind":	"critter",
+			"name":	"Gustofer",
+			"hot":	{
+				"x":	575,
+				"y":	169
+			},
+			"rect":	{
+				"x":	566,
+				"y":	135,
+				"w":	20,
+				"h":	59
+			},
+			"tile":	16896,
+			"hex_distance":	11,
+			"flags":	["on_screen", "can_talk", "neutral", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x7",
+			"kind":	"critter",
+			"name":	"Boxing Guard",
+			"hot":	{
+				"x":	540,
+				"y":	161
+			},
+			"rect":	{
+				"x":	530,
+				"y":	127,
+				"w":	28,
+				"h":	64
+			},
+			"tile":	16897,
+			"hex_distance":	11,
+			"flags":	["on_screen", "can_talk", "neutral", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x8",
+			"kind":	"container",
+			"name":	"Dresser",
+			"hot":	{
+				"x":	364,
+				"y":	228
+			},
+			"rect":	{
+				"x":	356,
+				"y":	211,
+				"w":	66,
+				"h":	70
+			},
+			"tile":	17105,
+			"hex_distance":	12,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x4",
+			"kind":	"critter",
+			"name":	"Boxing Guard",
+			"hot":	{
+				"x":	604,
+				"y":	137
+			},
+			"rect":	{
+				"x":	594,
+				"y":	103,
+				"w":	28,
+				"h":	64
+			},
+			"tile":	16694,
+			"hex_distance":	13,
+			"flags":	["on_screen", "can_talk", "neutral", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x15",
+			"kind":	"scenery",
+			"name":	"Slot Machine",
+			"hot":	{
+				"x":	528,
+				"y":	488
+			},
+			"rect":	{
+				"x":	513,
+				"y":	444,
+				"w":	32,
+				"h":	75
+			},
+			"tile":	20911,
+			"hex_distance":	16,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x16",
+			"kind":	"scenery",
+			"name":	"Slot Machine",
+			"hot":	{
+				"x":	560,
+				"y":	512
+			},
+			"rect":	{
+				"x":	545,
+				"y":	468,
+				"w":	32,
+				"h":	75
+			},
+			"tile":	21311,
+			"hex_distance":	18,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x5",
+			"kind":	"container",
+			"name":	"Bookcase",
+			"hot":	{
+				"x":	918,
+				"y":	76
+			},
+			"rect":	{
+				"x":	889,
+				"y":	31,
+				"w":	60,
+				"h":	76
+			},
+			"tile":	16881,
+			"hex_distance":	19,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x9",
+			"kind":	"door",
+			"name":	"Door",
+			"hot":	{
+				"x":	58,
+				"y":	304
+			},
+			"rect":	{
+				"x":	47,
+				"y":	253,
+				"w":	23,
+				"h":	87
+			},
+			"tile":	17118,
+			"hex_distance":	19,
+			"flags":	["locked", "on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x3",
+			"kind":	"container",
+			"name":	"Bookshelf",
+			"hot":	{
+				"x":	108,
+				"y":	209
+			},
+			"rect":	{
+				"x":	56,
+				"y":	149,
+				"w":	105,
+				"h":	102
+			},
+			"tile":	16111,
+			"hex_distance":	20,
+			"flags":	["has_loot", "on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0xd",
+			"kind":	"container",
+			"name":	"Bookcase",
+			"hot":	{
+				"x":	105,
+				"y":	365
+			},
+			"rect":	{
+				"x":	82,
+				"y":	317,
+				"w":	48,
+				"h":	82
+			},
+			"tile":	17919,
+			"hex_distance":	20,
+			"flags":	["has_loot", "on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x1",
+			"kind":	"critter",
+			"name":	"Saul",
+			"hot":	{
+				"x":	479,
+				"y":	48
+			},
+			"rect":	{
+				"x":	472,
+				"y":	10,
+				"w":	15,
+				"h":	65
+			},
+			"tile":	15094,
+			"hex_distance":	21,
+			"flags":	["on_screen", "can_talk", "neutral", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x17",
+			"kind":	"door",
+			"name":	"Door",
+			"hot":	{
+				"x":	1255,
+				"y":	360
+			},
+			"rect":	{
+				"x":	1237,
+				"y":	310,
+				"w":	37,
+				"h":	85
+			},
+			"tile":	21483,
+			"hex_distance":	21,
+			"flags":	["locked", "on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0xf",
+			"kind":	"door",
+			"name":	"Door",
+			"hot":	{
+				"x":	1171,
+				"y":	158
+			},
+			"rect":	{
+				"x":	1153,
+				"y":	108,
+				"w":	37,
+				"h":	85
+			},
+			"tile":	18677,
+			"hex_distance":	22,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0xc",
+			"kind":	"critter",
+			"name":	"Neal",
+			"hot":	{
+				"x":	1128,
+				"y":	100
+			},
+			"rect":	{
+				"x":	1126,
+				"y":	76,
+				"w":	22,
+				"h":	59
+			},
+			"tile":	17876,
+			"hex_distance":	23,
+			"flags":	["on_screen", "can_talk", "neutral", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x10",
+			"kind":	"door",
+			"name":	"Door",
+			"hot":	{
+				"x":	131,
+				"y":	482
+			},
+			"rect":	{
+				"x":	113,
+				"y":	432,
+				"w":	37,
+				"h":	85
+			},
+			"tile":	19523,
+			"hex_distance":	24,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x2",
+			"kind":	"critter",
+			"name":	"Junktown Peasant",
+			"hot":	{
+				"x":	768,
+				"y":	14
+			},
+			"rect":	{
+				"x":	758,
+				"y":	-33,
+				"w":	21,
+				"h":	58
+			},
+			"tile":	15483,
+			"hex_distance":	25,
+			"flags":	["on_screen", "can_talk", "neutral", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x14",
+			"kind":	"critter",
+			"name":	"Casino Girl",
+			"hot":	{
+				"x":	207,
+				"y":	565
+			},
+			"rect":	{
+				"x":	199,
+				"y":	532,
+				"w":	17,
+				"h":	57
+			},
+			"tile":	20724,
+			"hex_distance":	25,
+			"flags":	["on_screen", "can_talk", "neutral", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x1a",
+			"kind":	"critter",
+			"name":	"Junktown Peasant",
+			"hot":	{
+				"x":	1198,
+				"y":	515
+			},
+			"rect":	{
+				"x":	1190,
+				"y":	481,
+				"w":	21,
+				"h":	61
+			},
+			"tile":	23291,
+			"hex_distance":	26,
+			"flags":	["on_screen", "can_talk", "neutral", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x1b",
+			"kind":	"scenery",
+			"name":	"Slot Machine",
+			"hot":	{
+				"x":	822,
+				"y":	598
+			},
+			"rect":	{
+				"x":	805,
+				"y":	567,
+				"w":	36,
+				"h":	73
+			},
+			"tile":	23307,
+			"hex_distance":	26,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x1e",
+			"kind":	"scenery",
+			"name":	"Slot Machine",
+			"hot":	{
+				"x":	944,
+				"y":	597
+			},
+			"rect":	{
+				"x":	929,
+				"y":	564,
+				"w":	32,
+				"h":	75
+			},
+			"tile":	23703,
+			"hex_distance":	26,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0xa",
+			"kind":	"container",
+			"name":	"Desk",
+			"hot":	{
+				"x":	1155,
+				"y":	56
+			},
+			"rect":	{
+				"x":	1121,
+				"y":	29,
+				"w":	84,
+				"h":	59
+			},
+			"tile":	17272,
+			"hex_distance":	27,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x18",
+			"kind":	"door",
+			"name":	"Door",
+			"hot":	{
+				"x":	579,
+				"y":	601
+			},
+			"rect":	{
+				"x":	561,
+				"y":	576,
+				"w":	37,
+				"h":	85
+			},
+			"tile":	22715,
+			"hex_distance":	27,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x1c",
+			"kind":	"scenery",
+			"name":	"Slot Machine",
+			"hot":	{
+				"x":	774,
+				"y":	603
+			},
+			"rect":	{
+				"x":	757,
+				"y":	579,
+				"w":	36,
+				"h":	73
+			},
+			"tile":	23309,
+			"hex_distance":	27,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x1d",
+			"kind":	"critter",
+			"name":	"Gambler",
+			"hot":	{
+				"x":	831,
+				"y":	607
+			},
+			"rect":	{
+				"x":	821,
+				"y":	589,
+				"w":	21,
+				"h":	61
+			},
+			"tile":	23507,
+			"hex_distance":	27,
+			"flags":	["on_screen", "can_talk", "neutral", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0xb",
+			"kind":	"container",
+			"name":	"Dresser",
+			"hot":	{
+				"x":	1242,
+				"y":	71
+			},
+			"rect":	{
+				"x":	1236,
+				"y":	55,
+				"w":	66,
+				"h":	70
+			},
+			"tile":	17871,
+			"hex_distance":	28,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x11",
+			"kind":	"scenery",
+			"name":	"Slot Machine",
+			"hot":	{
+				"x":	54,
+				"y":	514
+			},
+			"rect":	{
+				"x":	37,
+				"y":	471,
+				"w":	36,
+				"h":	73
+			},
+			"tile":	19727,
+			"hex_distance":	28,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x19",
+			"kind":	"critter",
+			"name":	"Gizmo's Guard",
+			"hot":	{
+				"x":	622,
+				"y":	611
+			},
+			"rect":	{
+				"x":	609,
+				"y":	599,
+				"w":	28,
+				"h":	64
+			},
+			"tile":	22914,
+			"hex_distance":	28,
+			"flags":	["on_screen", "can_talk", "neutral", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x12",
+			"kind":	"scenery",
+			"name":	"Slot Machine",
+			"hot":	{
+				"x":	6,
+				"y":	520
+			},
+			"rect":	{
+				"x":	-11,
+				"y":	483,
+				"w":	36,
+				"h":	73
+			},
+			"tile":	19729,
+			"hex_distance":	30,
+			"flags":	["on_screen", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}, {
+			"handle":	"0x13",
+			"kind":	"critter",
+			"name":	"Gambler",
+			"hot":	{
+				"x":	13,
+				"y":	537
+			},
+			"rect":	{
+				"x":	2,
+				"y":	503,
+				"w":	29,
+				"h":	63
+			},
+			"tile":	19929,
+			"hex_distance":	30,
+			"flags":	["on_screen", "can_talk", "neutral", "has_default_action"],
+			"sets":	["interactable", "targets"]
+		}],
+	"interactable_order":	["0xe", "0x6", "0x7", "0x8", "0x4", "0x15", "0x16", "0x5", "0x9", "0x3", "0xd", "0x1", "0x17", "0xf", "0xc", "0x10", "0x2", "0x14", "0x1a", "0x1b", "0x1e", "0xa", "0x18", "0x1c", "0x1d", "0xb", "0x11", "0x19", "0x12", "0x13"],
+	"targets_order":	["0x6", "0x7", "0x4", "0x1", "0xc", "0x2", "0x14", "0x1a", "0x1d", "0x19", "0x13", "0xe", "0x8", "0x15", "0x16", "0x5", "0x9", "0x3", "0xd", "0x17", "0xf", "0x10", "0x1b", "0x1e", "0xa", "0x18", "0x1c", "0xb", "0x11", "0x12"]
+}

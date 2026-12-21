@@ -1,0 +1,169 @@
+{
+  "$comment": "Compiler coverage fixture: every node type, bind kind, edge kind, activation form, entry and back form. Not a real screen; its graph is not meant to pass the validator's semantic checks.",
+  "screen": "kitchen_sink",
+  "context": "barter",
+  "match": {
+    "screen_tag": "barter",
+    "window_tag": "barter",
+    "window_size": [640, 480],
+    "modal": true,
+    "conditions": ["in_dialog", "!in_combat"],
+    "has_element": [{ "code_up": 13 }, { "code_enter": { "from": 1000, "to": 1019 } }]
+  },
+  "entry": {
+    "rule": "cond:in_dialog",
+    "then": { "memory": "items@memory", "key": "barter.trader" },
+    "else": "memory|done"
+  },
+  "fallback_chain": ["items", "done"],
+  "regions": [
+    { "id": "tabs", "nodes": ["tab_a", "tab_b"] },
+    { "id": "inventory", "nodes": ["items", "offer"], "tab": "tab_a" },
+    { "id": "editor", "nodes": ["qty", "special", "flag", "name", "stats"], "entry": "special", "tab": "tab_b" },
+    { "id": "footer", "nodes": ["done", "cancel", "talk"] }
+  ],
+  "nodes": {
+    "tab_a": {
+      "type": "button",
+      "bind": { "element": { "code_up": 200 } },
+      "edges": { "up": "edge", "down": "inventory@memory", "left": "wrap", "right": "tab_b" },
+      "glyph": { "anchor": "top_left", "focus": "nav.activate" }
+    },
+    "tab_b": {
+      "type": "button",
+      "bind": { "element": { "code_up": 201 } },
+      "edges": { "up": "edge", "down": "editor@memory", "left": "tab_a", "right": "wrap" },
+      "glyph": { "anchor": "top_left", "focus": "nav.activate" }
+    },
+    "items": {
+      "type": "list",
+      "item_type": "button",
+      "bind": { "element": { "code_enter": { "from": 1000, "to": 1019 } } },
+      "focus_rect": { "pad": [2, 0, 2, 0] },
+      "item_key": "barter.item_pid",
+      "empty_fallback": "done",
+      "edges": {
+        "up": "tabs@memory", "down": "exit:done", "left": "edge", "right": "offer@nearest",
+        "page_up": "scroll", "page_down": "scroll"
+      },
+      "secondary": { "do": "host:item_menu", "label": "hint.item_menu" },
+      "tertiary": { "do": "cmd:examine", "label": "hint.examine" },
+      "glyph": { "anchor": "left_outer", "focus": "nav.activate" }
+    },
+    "items_up": {
+      "bind": { "scroll_control_of": { "list": "items", "scrolls": "up", "element": { "code_up": 328 } } },
+      "glyph": { "anchor": "between", "always": "nav.scroll" }
+    },
+    "items_down": {
+      "bind": { "scroll_control_of": { "list": "items", "scrolls": "down", "element": { "code_up": 336 } } },
+      "glyph": { "anchor": "none", "reason": "the RS badge sits on items_up, between the pair" }
+    },
+    "offer": {
+      "type": "list",
+      "item_type": "info",
+      "bind": {
+        "region_list": { "window": "screen", "origin": [250, 40], "size": [60, 48], "step": [0, 48], "count_query": "barter.offer_count" }
+      },
+      "empty_fallback": "edge",
+      "edges": { "up": "items@memory", "down": "items[-1]", "left": "items[0]", "right": "computed" },
+      "glyph": { "anchor": "left_outer", "focus": "nav.activate" }
+    },
+    "qty": {
+      "type": "adjuster",
+      "bind": { "region": { "rect": [400, 100, 80, 20] } },
+      "focus_rect": { "window_rect": [390, 96, 140, 28] },
+      "value_query": "qty.value",
+      "edges": {
+        "up": "items[-1]", "down": "special[0]", "left": "adjust:-1", "right": "adjust:+1",
+        "page_up": "adjust:+10", "page_down": "adjust:-10"
+      },
+      "glyph": { "anchor": "ends", "focus": "nav.adjust" }
+    },
+    "qty_minus": {
+      "bind": { "adjust_control_of": { "node": "qty", "role": "dec", "element": { "code_up": 120, "nth": 0 } } },
+      "glyph": { "anchor": "on_button", "focus": "nav.left" }
+    },
+    "qty_plus": {
+      "bind": { "adjust_control_of": { "node": "qty", "role": "inc", "element": { "code_up": 120, "nth": 1 } } },
+      "glyph": { "anchor": "on_button", "focus": "nav.right" }
+    },
+    "special": {
+      "type": "list",
+      "item_type": "adjuster",
+      "bind": { "element": { "code_down": { "from": 501, "to": 507 } } },
+      "focus_rect": { "element_rect": [-4, -2, 140, 24] },
+      "inc": "key:plus",
+      "dec": "key:minus",
+      "on_focus": "click",
+      "edges": { "up": "qty", "down": "flag", "left": "adjust:-1", "right": "adjust:+1" },
+      "glyph": { "anchor": "ends", "focus": "nav.adjust" }
+    },
+    "flag": {
+      "type": "toggle",
+      "bind": { "element": { "code_up": "key:f" } },
+      "edges": { "up": "special@memory", "down": "name", "left": "edge", "right": "stats" },
+      "asym": ["right"],
+      "glyph": { "anchor": "on_button", "focus": "nav.activate", "offset": [1, -1] }
+    },
+    "name": {
+      "type": "text_field",
+      "bind": { "region": { "window": "barter", "rect": [20, 400, 120, 16] } },
+      "edges": { "up": "flag", "down": "done", "left": "edge", "right": "edge" },
+      "glyph": { "anchor": "right_outer", "focus": "nav.activate" }
+    },
+    "stats": {
+      "type": "info",
+      "bind": { "element": { "window": "any", "code_up": 300, "code_rup": 301 } },
+      "fallback": "flag",
+      "edges": { "up": "edge", "down": "edge", "left": "flag", "right": "edge" },
+      "asym": true,
+      "glyph": { "anchor": "none", "reason": "info node; nothing to press" }
+    },
+    "done": {
+      "type": "button",
+      "bind": { "element": { "window": "any", "code_up": 13 } },
+      "commit": true,
+      "activate": ["click", "key:enter"],
+      "edges": { "up": "items@memory", "down": "edge", "left": "edge", "right": "cancel" },
+      "glyph": { "anchor": "on_button", "always": "nav.commit" }
+    },
+    "cancel": {
+      "type": "button",
+      "bind": { "element": { "code_up": 27 } },
+      "activate": "hold_click",
+      "edges": { "up": "items@memory", "down": "edge", "left": "done", "right": "talk" },
+      "glyph": { "anchor": "on_button", "always": "nav.back" }
+    },
+    "talk": {
+      "type": "button",
+      "bind": { "element": { "code_up": 116, "code_rup": 117 } },
+      "activate": { "do": "right_click", "label": "hint.talk" },
+      "secondary": "click:stats",
+      "tertiary": "open_osk",
+      "bindings": { "menu": "activate:talk" },
+      "edges": { "up": "items@memory", "down": "edge", "left": "cancel", "right": "edge" },
+      "glyph": { "anchor": "top_right", "focus": "nav.activate" }
+    },
+    "done_tag": {
+      "bind": { "virtual": { "anchor_node": "done", "offset": [0, 30], "size": [40, 10] } },
+      "glyph": { "anchor": "below", "always": "nav.commit" }
+    }
+  },
+  "back": {
+    "rule": "editor.dirty != 0",
+    "then": "focus:cancel",
+    "else": { "rule": "!barter.open", "then": "cancel", "else": "key:escape" }
+  },
+  "hints": [
+    { "action": "nav.region_next", "label": "hint.section" },
+    { "action": "nav.activate", "label": "hint.select" }
+  ],
+  "ignore": [
+    { "element": { "code_up": 999 }, "reason": "decorative lamp; does nothing" }
+  ],
+  "guards": [
+    { "kind": "entry", "tunable": "guard.dialogue_ms" },
+    { "kind": "reply_set", "list": "items", "tunable": "guard.dialogue_ms" }
+  ],
+  "bindings": { "lb": "nav.region_prev", "rb": "nav.region_next", "x": "host:take_all" }
+}

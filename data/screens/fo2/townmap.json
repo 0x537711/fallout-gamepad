@@ -1,0 +1,38 @@
+{
+  "$comment": "Town map, UX §4.17 (WM1). It is drawn in the world-map window, which has no tag; the engine tags the screen 'townmap' while wmTownMapFunc runs (dev/gamepad-wm1). Entrances are the hotspot buttons the game places per town (code_up '1'+index = 49.., exit code 2069; ENTRANCE_LIST_CAPACITY is 10), so their neighbours are computed: entrances and Town/World form one ring (region 'map'). Town/World (84) is X from the entrances (secondary, its hotkey T: a click from a distance can be lost), and its up returns to the remembered entrance. B is Escape, which leaves the town map for the world map like Town/World. Memory per town (query townmap.area). The location list rows and their scroll arrows stay usable with the mouse; UX §4.17 gives the pad only the entrances and the map button (on the world map the list is the world-map graph's).",
+  "screen": "townmap",
+  "context": "townmap",
+  "match": { "screen_tag": "townmap" },
+  "entry": { "memory": "entrances[0]", "key": "townmap.area" },
+  "fallback_chain": ["townworld"],
+  "regions": [ { "id": "map", "nodes": ["entrances", "townworld"] } ],
+  "nodes": {
+    "entrances": {
+      "type": "list", "label": "Entrances",
+      "bind": { "element": { "code_up": { "from": 49, "to": 58 }, "code_exit": 2069 } },
+      "empty_fallback": "townworld",
+      "secondary": "key:t",
+      "edges": { "up": "computed", "down": "computed", "left": "computed", "right": "computed" },
+      "glyph": { "anchor": "above", "focus": "nav.activate" }
+    },
+    "townworld": {
+      "type": "button", "label": "Town/World",
+      "bind": { "element": { "code_up": 84 } },
+      "focus_rect": { "pad": [4, 4, 60, 4] },
+      "edges": { "up": "entrances@memory", "down": "computed", "left": "computed", "right": "computed" },
+      "glyph": { "anchor": "left_outer", "always": "nav.secondary" }
+    }
+  },
+  "back": "key:escape",
+  "ignore": [
+    { "element": { "code_up": 2000 }, "reason": "location list row: on the town map a click travels; UX §4.17 gives the pad the entrances and the map button only" },
+    { "element": { "code_up": 2001 }, "reason": "location list row (see 2000)" },
+    { "element": { "code_up": 2002 }, "reason": "location list row (see 2000)" },
+    { "element": { "code_up": 2003 }, "reason": "location list row (see 2000)" },
+    { "element": { "code_up": 2004 }, "reason": "location list row (see 2000)" },
+    { "element": { "code_up": 2005 }, "reason": "location list row (see 2000)" },
+    { "element": { "code_up": 2006 }, "reason": "location list row (see 2000)" },
+    { "element": { "code_up": 397 }, "reason": "location list scroll up (Ctrl+Up), list not on the town map's pad ring" },
+    { "element": { "code_up": 401 }, "reason": "location list scroll down (Ctrl+Down), list not on the town map's pad ring" }
+  ]
+}

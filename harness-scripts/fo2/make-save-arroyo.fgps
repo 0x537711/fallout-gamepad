@@ -1,0 +1,43 @@
+# fgps v1
+# W01: fixture save "fo2/arroyo-temple" (harness-scripts/saves.md). New game with the first
+# premade character (Take), into the Temple of Trials entrance, quick save to slot 1 with the
+# description "arroyo". Run from a game dir without saves; saves.md says how to move the slot out.
+profile fo2
+timeout 200s
+wait_until screen=mainmenu 90s
+step
+key n
+wait_until screen=charselect 30s
+step
+key t
+wait_until host.player_tile>=0 120s
+wait 3s
+dump arroyo-start
+key f6
+wait 2s
+# slot 1 in the picker, whatever slot data/savegame/slotdat.ini remembers
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait 2s
+key a
+key r
+key r
+key o
+key y
+key o
+key enter
+wait 3s
+expect conditions=!save_game
+dump arroyo-saved
+exit

@@ -1,0 +1,34 @@
+# fgps v1
+# R03: the choose drill for the OWNER (an owner tool; the drill only records). Sparse scene on the
+# fixture save fo2/scene-sparse (V15SENT.MAP, Vault 15 entrance; harness-scripts/saves.md).
+#   fo-dev-run -g fallout2 -L fo2/scene-sparse -l 1 -t 2400 -x <this> -o ~/Games/fo-ce-dev/drill-records/<name>
+# The window opens on i3 workspace 8; focus it and use your pad. A red arrow flashes on one
+# thing: focus it however you like (let the automatic focus find it, D-pad left/right, hold LB and
+# point) and press A. A does nothing in the game. 20 trials with the values as they are, then 20
+# with ambient.radius_hexes=4 and ambient.switch_ms=300 (edit `values=`: preset names, `default`,
+# `current`, or key=val;key=val sets; numbers only, an enum is its position).
+# Records: drill-choose-sparse.json and .md in the -o dir.
+profile fo2
+timeout 2400s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+drill choose sparse trials=20 human=on values=current,ambient.radius_hexes=4;ambient.switch_ms=300 block=20
+exit

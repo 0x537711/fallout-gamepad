@@ -1,0 +1,426 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/0x537711/fallout-gamepad/data/schema/screen.schema.json",
+  "title": "fallout-gamepad focus graph (one screen)",
+  "description": "data/screens/<profile>/<screen>.json (architecture §3.5, UX §3). A file with \"extends\" is a JSON merge patch (RFC 7386) over the same screen of another profile, so only its key names and shapes are checked here; the merged result is checked by the compiler (src/focus/graph.cc), which is authoritative. Keys starting with '_' and \"$comment\"/\"description\" are comments everywhere.",
+  "type": "object",
+  "if": { "required": ["extends"] },
+  "then": { "$ref": "#/$defs/patch" },
+  "else": { "$ref": "#/$defs/screen" },
+  "$defs": {
+    "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "comment": { "type": "string" },
+    "ints2": { "type": "array", "items": { "type": "integer" }, "minItems": 2, "maxItems": 2 },
+    "ints4": { "type": "array", "items": { "type": "integer" }, "minItems": 4, "maxItems": 4 },
+
+    "screen": {
+      "type": "object",
+      "required": ["context", "match", "entry", "nodes", "back"],
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false,
+      "properties": {
+        "$comment": { "$ref": "#/$defs/comment" },
+        "description": { "$ref": "#/$defs/comment" },
+        "screen": { "$ref": "#/$defs/name", "description": "Screen id; must equal the file name." },
+        "context": { "type": "string", "description": "Context pushed while this screen is active (data/contexts.json)." },
+        "root": { "type": "boolean", "description": "A root screen needs no B path (main menu)." },
+        "match": { "$ref": "#/$defs/match" },
+        "entry": { "$ref": "#/$defs/entry" },
+        "fallback_chain": { "type": "array", "items": { "$ref": "#/$defs/name" }, "description": "Used when the entry node is absent or disabled; must end at an always-present node." },
+        "regions": { "type": "array", "items": { "$ref": "#/$defs/region" }, "description": "Ordered, cyclic. Which gesture steps regions is a binding (nav.region_prev / nav.region_next), not part of the graph." },
+        "nodes": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "anyOf": [{ "$ref": "#/$defs/name" }, { "pattern": "^_" }, { "const": "$comment" }] },
+          "additionalProperties": { "$ref": "#/$defs/node" }
+        },
+        "back": { "$ref": "#/$defs/back" },
+        "hints": { "description": "Retired 2026-12-19 with the hint bar (owner decision: hints are glyph badges only). Accepted and ignored; do not add. Use glyph.always on the button a shortcut presses." },
+        "ignore": { "type": "array", "items": { "$ref": "#/$defs/ignore" } },
+        "guards": { "type": "array", "items": { "$ref": "#/$defs/guard" } },
+        "bindings": { "$ref": "#/$defs/bindings" },
+        "text_scroll": {
+          "type": "object", "additionalProperties": false, "required": ["up", "down"],
+          "description": "Text that scrolls but is no node's list (the dialogue's speech): RS and LT/RT run one step from any node, unless the focused node is a list with scroll controls or declares that page edge. Steps are key, click, host or cmd activations.",
+          "properties": {
+            "label": { "type": "string" },
+            "up": { "$ref": "#/$defs/activation" },
+            "down": { "$ref": "#/$defs/activation" }
+          }
+        }
+      }
+    },
+
+    "patch": {
+      "type": "object",
+      "required": ["extends"],
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false,
+      "properties": {
+        "extends": { "type": "string", "description": "Profile whose same-named screen this file patches (fo1in2 -> fo2)." },
+        "$comment": { "$ref": "#/$defs/comment" },
+        "description": { "$ref": "#/$defs/comment" },
+        "screen": { "$ref": "#/$defs/name" },
+        "context": { "type": ["string", "null"] },
+        "root": { "type": ["boolean", "null"] },
+        "match": { "type": ["object", "null"] },
+        "entry": { "type": ["object", "string", "null"] },
+        "fallback_chain": { "type": ["array", "null"] },
+        "regions": { "type": ["array", "null"] },
+        "nodes": { "type": ["object", "null"], "additionalProperties": { "type": ["object", "null"] } },
+        "back": { "type": ["object", "string", "null"] },
+        "hints": { "description": "Retired 2026-12-19; ignored." },
+        "ignore": { "type": ["array", "null"] },
+        "guards": { "type": ["array", "null"] },
+        "bindings": { "type": ["object", "null"] },
+        "text_scroll": { "type": ["object", "null"] }
+      }
+    },
+
+    "match": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "screen_tag": { "type": "string" },
+        "window_tag": { "type": "string" },
+        "window_size": { "$ref": "#/$defs/ints2" },
+        "modal": { "type": "boolean" },
+        "conditions": { "type": "array", "items": { "type": "string", "pattern": "^!?[a-z0-9_.]+$" }, "description": "Registered condition names; '!' negates." },
+        "has_element": {
+          "oneOf": [{ "$ref": "#/$defs/element" }, { "type": "array", "items": { "$ref": "#/$defs/element" } }]
+        }
+      }
+    },
+
+    "rule": {
+      "type": "string",
+      "description": "Host query expression: name, !name, name(arg), name OP int (== != < <= > >=), or cond:<condition>."
+    },
+
+    "target": {
+      "type": "string",
+      "pattern": "^(memory\\|)?[a-z][a-z0-9_]*(\\[-?[0-9]+\\]|@memory)?$",
+      "description": "node, list[i], list@memory, region@memory; a leading 'memory|' makes it a memory entry."
+    },
+
+    "entry": {
+      "oneOf": [
+        { "$ref": "#/$defs/target" },
+        {
+          "type": "object", "additionalProperties": false, "required": ["fixed"],
+          "properties": { "fixed": { "$ref": "#/$defs/target" } }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["memory"],
+          "properties": {
+            "memory": { "$ref": "#/$defs/target" },
+            "key": { "type": "string", "description": "Subject query keying the memory (container, trader, town)." }
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["rule", "then", "else"],
+          "properties": {
+            "rule": { "$ref": "#/$defs/rule" },
+            "then": { "$ref": "#/$defs/entry" },
+            "else": { "$ref": "#/$defs/entry" }
+          }
+        }
+      ]
+    },
+
+    "back": {
+      "oneOf": [
+        {
+          "type": "string",
+          "description": "\"edge\" (declared edge), a node name (activate it), \"focus:<target>\" (move focus), or key:/host:/cmd:/lib: activation (lib: only on library-drawn screens)."
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["rule", "then", "else"],
+          "properties": {
+            "rule": { "$ref": "#/$defs/rule" },
+            "then": { "$ref": "#/$defs/back" },
+            "else": { "$ref": "#/$defs/back" }
+          }
+        }
+      ]
+    },
+
+    "region": {
+      "type": "object",
+      "required": ["id", "nodes"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/name" },
+        "nodes": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/name" } },
+        "entry": { "$ref": "#/$defs/name", "description": "Landing node without memory (default: the first)." },
+        "tab": { "$ref": "#/$defs/name", "description": "The tab node of a region whose content swaps: LB/RB onto the region click it first, then land on the region's remembered node (never the tab itself) once the content is there. A plain focus stop, tab of one region only." }
+      }
+    },
+
+    "code": {
+      "oneOf": [
+        { "type": "integer", "not": { "const": -1 } },
+        { "type": "string", "pattern": "^key:.+$" },
+        {
+          "type": "object", "additionalProperties": false, "required": ["from", "to"],
+          "properties": { "from": { "type": "integer", "minimum": 0 }, "to": { "type": "integer", "minimum": 0 } }
+        }
+      ]
+    },
+
+    "window": {
+      "type": "string",
+      "minLength": 1,
+      "description": "\"screen\" (the matched window, default), \"any\" (any window in modal scope), or a window tag."
+    },
+
+    "element": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "anyOf": [
+        { "required": ["code_enter"] }, { "required": ["code_exit"] }, { "required": ["code_down"] },
+        { "required": ["code_up"] }, { "required": ["code_rdown"] }, { "required": ["code_rup"] }
+      ],
+      "properties": {
+        "window": { "$ref": "#/$defs/window" },
+        "nth": { "type": "integer", "minimum": 0, "description": "0-based pick among matches in reading order." },
+        "code_enter": { "$ref": "#/$defs/code" },
+        "code_exit": { "$ref": "#/$defs/code" },
+        "code_down": { "$ref": "#/$defs/code" },
+        "code_up": { "$ref": "#/$defs/code" },
+        "code_rdown": { "$ref": "#/$defs/code" },
+        "code_rup": { "$ref": "#/$defs/code" }
+      }
+    },
+
+    "bind": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "element": { "$ref": "#/$defs/element" },
+        "region": {
+          "type": "object", "additionalProperties": false, "required": ["rect"],
+          "properties": {
+            "window": { "$ref": "#/$defs/window" },
+            "rect": { "$ref": "#/$defs/ints4" },
+            "require_element": { "type": "boolean", "description": "Present only while an element of the window has its centre inside the rect (a code-less button the engine makes only sometimes)." }
+          }
+        },
+        "region_list": {
+          "type": "object", "additionalProperties": false, "required": ["origin", "size", "step"],
+          "oneOf": [{ "required": ["count"] }, { "required": ["count_query"] }],
+          "properties": {
+            "window": { "$ref": "#/$defs/window" },
+            "origin": { "$ref": "#/$defs/ints2" },
+            "size": { "$ref": "#/$defs/ints2" },
+            "step": { "$ref": "#/$defs/ints2" },
+            "count": { "type": "integer", "minimum": 0 },
+            "count_query": { "type": "string" }
+          }
+        },
+        "scroll_control_of": {
+          "type": "object", "additionalProperties": false, "required": ["list", "scrolls", "element"],
+          "properties": {
+            "list": { "$ref": "#/$defs/name" },
+            "scrolls": { "enum": ["up", "down", "page_up", "page_down"] },
+            "element": { "$ref": "#/$defs/element" }
+          }
+        },
+        "adjust_control_of": {
+          "type": "object", "additionalProperties": false, "required": ["node", "role", "element"],
+          "properties": {
+            "node": { "$ref": "#/$defs/name" },
+            "role": { "enum": ["inc", "dec"] },
+            "element": { "$ref": "#/$defs/element", "description": "One button; a code range binds one button per row of a list of adjusters (in code order)." }
+          }
+        },
+        "virtual": {
+          "type": "object", "additionalProperties": false, "required": ["anchor_node"],
+          "properties": {
+            "anchor_node": { "$ref": "#/$defs/name" },
+            "offset": { "$ref": "#/$defs/ints2" },
+            "size": { "$ref": "#/$defs/ints2" }
+          }
+        }
+      }
+    },
+
+    "focus_rect": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "additionalProperties": false,
+      "description": "Highlight rect when it differs from the click rect: pad grows the bound rect (l, t, r, b); element_rect is x, y relative to the bound rect plus w, h; window_rect is relative to the bound window.",
+      "properties": {
+        "pad": { "$ref": "#/$defs/ints4" },
+        "element_rect": { "$ref": "#/$defs/ints4" },
+        "window_rect": { "$ref": "#/$defs/ints4" }
+      }
+    },
+
+    "edge": {
+      "type": "string",
+      "description": "node | list[i] | list@memory | list@nearest | region@memory | edge (declared edge: nudge + nav.bump) | wrap (other end of the list or region) | scroll (lists) | adjust:+n / adjust:-n (adjusters) | exit:node (leave a list or adjuster) | computed (nearest focus stop that way within the node's region, else the whole screen; nothing that way: the next in ring order; a run of presses in one direction visits every member). On a list whose up/down are computed, rows have no order: every direction is spatial.",
+      "pattern": "^(edge|wrap|scroll|computed|adjust:[+-][1-9][0-9]*|exit:[a-z][a-z0-9_]*|[a-z][a-z0-9_]*(\\[-?[0-9]+\\]|@memory|@nearest)?)$"
+    },
+
+    "edges": {
+      "type": "object",
+      "required": ["up", "down", "left", "right"],
+      "additionalProperties": false,
+      "properties": {
+        "up": { "$ref": "#/$defs/edge" },
+        "down": { "$ref": "#/$defs/edge" },
+        "left": { "$ref": "#/$defs/edge" },
+        "right": { "$ref": "#/$defs/edge" },
+        "page_up": { "$ref": "#/$defs/edge" },
+        "page_down": { "$ref": "#/$defs/edge" }
+      }
+    },
+
+    "act_string": {
+      "type": "string",
+      "pattern": "^(none|open_osk|(click|right_click|hold_click)(:[a-z][a-z0-9_]*)?|(drag|focus):[a-z][a-z0-9_]*|(key|host|cmd|lib):.+)$"
+    },
+
+    "activation": {
+      "oneOf": [
+        { "$ref": "#/$defs/act_string" },
+        { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/act_string" }, "description": "A sequence." },
+        {
+          "type": "object", "additionalProperties": false, "required": ["do"],
+          "properties": {
+            "do": {
+              "oneOf": [
+                { "$ref": "#/$defs/act_string" },
+                { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/act_string" } }
+              ]
+            },
+            "label": { "type": "string", "description": "Retired label key (it named the hint bar's words); ignored." }
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["if", "then"],
+          "description": "Chosen when it runs (V01b): `then` when the rule holds, else `else` (default nothing). A rule without \"(n)\" is asked with the focused list item's identity (its item_key value, else its element code), 0 off lists.",
+          "properties": {
+            "if": { "type": "string", "description": "Host query expression, e.g. \"inv.is_armor\" (an unanswered query counts as 0)." },
+            "then": { "$ref": "#/$defs/activation" },
+            "else": { "$ref": "#/$defs/activation" }
+          }
+        }
+      ]
+    },
+
+    "glyph": {
+      "type": "object",
+      "required": ["anchor"],
+      "additionalProperties": false,
+      "properties": {
+        "anchor": {
+          "enum": ["none", "on_button", "top_left", "top_right", "bottom_left", "bottom_right", "left_outer",
+                   "right_outer", "above", "below", "center", "ends", "between"]
+        },
+        "focus": { "type": "string", "description": "Action badge shown while focused." },
+        "always": { "type": "string", "description": "Action badge shown permanently." },
+        "offset": { "$ref": "#/$defs/ints2" },
+        "reason": { "type": "string", "minLength": 1 }
+      },
+      "if": { "properties": { "anchor": { "const": "none" } } },
+      "then": { "required": ["reason"], "not": { "anyOf": [{ "required": ["focus"] }, { "required": ["always"] }] } }
+    },
+
+    "bindings": {
+      "type": "object",
+      "description": "Gesture -> action overrides for this screen or node (gesture and action names per data/bindings).",
+      "additionalProperties": { "type": "string", "minLength": 1 }
+    },
+
+    "node_type": { "enum": ["button", "list", "toggle", "adjuster", "info", "text_field"] },
+
+    "node": {
+      "type": "object",
+      "required": ["bind"],
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false,
+      "properties": {
+        "$comment": { "$ref": "#/$defs/comment" },
+        "description": { "$ref": "#/$defs/comment" },
+        "type": { "$ref": "#/$defs/node_type" },
+        "item_type": { "enum": ["button", "toggle", "adjuster", "info", "text_field"] },
+        "label": { "type": "string" },
+        "bind": { "$ref": "#/$defs/bind" },
+        "focus_rect": { "$ref": "#/$defs/focus_rect" },
+        "edges": { "$ref": "#/$defs/edges" },
+        "asym": {
+          "oneOf": [
+            { "const": true },
+            { "type": "array", "items": { "enum": ["up", "down", "left", "right", "page_up", "page_down"] } }
+          ]
+        },
+        "fallback": { "$ref": "#/$defs/name" },
+        "activate": { "$ref": "#/$defs/activation" },
+        "secondary": { "$ref": "#/$defs/activation" },
+        "tertiary": { "$ref": "#/$defs/activation" },
+        "on_focus": { "$ref": "#/$defs/activation" },
+        "inc": { "$ref": "#/$defs/activation" },
+        "dec": { "$ref": "#/$defs/activation" },
+        "bindings": { "$ref": "#/$defs/bindings" },
+        "glyph": { "$ref": "#/$defs/glyph" },
+        "commit": { "type": "boolean" },
+        "empty_fallback": { "$ref": "#/$defs/edge" },
+        "item_key": { "type": "string", "description": "Lists: host query giving each item's identity, asked as query_int(item_key, <element code or row>). Focus follows it across scrolls and refills, and a scroll that leaves the identity set unchanged is the list's true end (without it, only a disabled scroll control ends a scrolling list)." },
+        "value_query": {
+          "type": "string",
+          "pattern": "^(lib:.+|[a-z_][a-z0-9_.]*(\\(-?[0-9]+\\))?)$",
+          "description": "Adjusters: the current value, query_int(name, arg). arg is the \"(n)\" part, else the row's identity (lists of adjusters), else 0; \"lib:<node>\" on library-drawn pages. Shown in the state JSON (modules.focus.value); a step that leaves it unchanged is the adjuster's limit, a declared-edge bump."
+        },
+        "hold_menu": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Hold A (nav.hold_menu, V01): press and hold the pointer on this node's element so the engine shows its own press-and-hold menu; up/down move the held pointer one step (pointer.menu_step_px); releasing A releases the pointer, which picks.",
+          "properties": {
+            "prepare": { "$ref": "#/$defs/activation", "description": "Run before the press (e.g. right_click into the engine's menu cursor)." },
+            "prepare_when": { "type": "string", "description": "Host query expression; prepare (and later restore) only run when it holds." },
+            "restore": { "$ref": "#/$defs/activation", "description": "If prepare ran: run after the release, once the screen is on top again (after any prompt the picked verb opened) with the pointer idle, if restore_when holds then. Leaving the UI drops it." },
+            "highlight": { "type": "string", "pattern": "^[a-z_][a-z0-9_]*$", "description": "Host query prefix giving the highlighted icon of the held menu (<p>.count, <p>.x, <p>.y, <p>.w, <p>.h, screen logical px); the button holding the menu wears its glyph there." },
+            "restore_when": { "type": "string", "description": "Host query expression, asked once the screen is on top again with the pointer idle: restore runs only if it holds." }
+          }
+        },
+        "osk": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Text fields: what the on-screen keyboard is asked for (A or X opens it).",
+          "properties": {
+            "charset": { "enum": ["text", "name", "digits"], "description": "Keys offered (default text)." },
+            "max_len": { "type": "integer", "minimum": 1, "description": "Characters the field takes (default: what the engine reports)." },
+            "auto_open": { "type": "boolean", "description": "Open the keyboard when the screen is entered on this field and the pad is in use." }
+          }
+        }
+      }
+    },
+
+    "ignore": {
+      "type": "object",
+      "required": ["element", "reason"],
+      "additionalProperties": false,
+      "properties": { "element": { "$ref": "#/$defs/element" }, "reason": { "type": "string", "minLength": 1 } }
+    },
+
+    "guard": {
+      "type": "object",
+      "required": ["kind", "tunable"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "enum": ["entry", "reply_set"] },
+        "list": { "$ref": "#/$defs/name" },
+        "tunable": { "type": "string", "description": "Tunables key holding the duration." }
+      },
+      "if": { "properties": { "kind": { "const": "reply_set" } } },
+      "then": { "required": ["list"] }
+    }
+  }
+}

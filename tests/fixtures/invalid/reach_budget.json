@@ -1,0 +1,253 @@
+{
+ "$comment": "a 12-entry menu that does not wrap: cancel is 11 presses from the entry",
+ "expect": "reach_budget",
+ "screens": {
+  "fo2": {
+   "menu": {
+    "screen": "menu",
+    "context": "menu",
+    "match": {
+     "screen_tag": "menu",
+     "window_tag": "menu"
+    },
+    "entry": {
+     "fixed": "n0"
+    },
+    "fallback_chain": [
+     "cancel"
+    ],
+    "nodes": {
+     "n0": {
+      "type": "button",
+      "bind": {
+       "element": {
+        "code_up": 30
+       }
+      },
+      "edges": {
+       "up": "edge",
+       "down": "n1",
+       "left": "edge",
+       "right": "edge"
+      },
+      "glyph": {
+       "anchor": "on_button",
+       "focus": "nav.activate"
+      }
+     },
+     "n1": {
+      "type": "button",
+      "bind": {
+       "element": {
+        "code_up": 31
+       }
+      },
+      "edges": {
+       "up": "n0",
+       "down": "n2",
+       "left": "edge",
+       "right": "edge"
+      },
+      "glyph": {
+       "anchor": "on_button",
+       "focus": "nav.activate"
+      }
+     },
+     "n2": {
+      "type": "button",
+      "bind": {
+       "element": {
+        "code_up": 32
+       }
+      },
+      "edges": {
+       "up": "n1",
+       "down": "n3",
+       "left": "edge",
+       "right": "edge"
+      },
+      "glyph": {
+       "anchor": "on_button",
+       "focus": "nav.activate"
+      }
+     },
+     "n3": {
+      "type": "button",
+      "bind": {
+       "element": {
+        "code_up": 33
+       }
+      },
+      "edges": {
+       "up": "n2",
+       "down": "n4",
+       "left": "edge",
+       "right": "edge"
+      },
+      "glyph": {
+       "anchor": "on_button",
+       "focus": "nav.activate"
+      }
+     },
+     "n4": {
+      "type": "button",
+      "bind": {
+       "element": {
+        "code_up": 34
+       }
+      },
+      "edges": {
+       "up": "n3",
+       "down": "n5",
+       "left": "edge",
+       "right": "edge"
+      },
+      "glyph": {
+       "anchor": "on_button",
+       "focus": "nav.activate"
+      }
+     },
+     "n5": {
+      "type": "button",
+      "bind": {
+       "element": {
+        "code_up": 35
+       }
+      },
+      "edges": {
+       "up": "n4",
+       "down": "n6",
+       "left": "edge",
+       "right": "edge"
+      },
+      "glyph": {
+       "anchor": "on_button",
+       "focus": "nav.activate"
+      }
+     },
+     "n6": {
+      "type": "button",
+      "bind": {
+       "element": {
+        "code_up": 36
+       }
+      },
+      "edges": {
+       "up": "n5",
+       "down": "n7",
+       "left": "edge",
+       "right": "edge"
+      },
+      "glyph": {
+       "anchor": "on_button",
+       "focus": "nav.activate"
+      }
+     },
+     "n7": {
+      "type": "button",
+      "bind": {
+       "element": {
+        "code_up": 37
+       }
+      },
+      "edges": {
+       "up": "n6",
+       "down": "n8",
+       "left": "edge",
+       "right": "edge"
+      },
+      "glyph": {
+       "anchor": "on_button",
+       "focus": "nav.activate"
+      }
+     },
+     "n8": {
+      "type": "button",
+      "bind": {
+       "element": {
+        "code_up": 38
+       }
+      },
+      "edges": {
+       "up": "n7",
+       "down": "n9",
+       "left": "edge",
+       "right": "edge"
+      },
+      "glyph": {
+       "anchor": "on_button",
+       "focus": "nav.activate"
+      }
+     },
+     "n9": {
+      "type": "button",
+      "bind": {
+       "element": {
+        "code_up": 39
+       }
+      },
+      "edges": {
+       "up": "n8",
+       "down": "n10",
+       "left": "edge",
+       "right": "edge"
+      },
+      "glyph": {
+       "anchor": "on_button",
+       "focus": "nav.activate"
+      }
+     },
+     "n10": {
+      "type": "button",
+      "bind": {
+       "element": {
+        "code_up": 40
+       }
+      },
+      "edges": {
+       "up": "n9",
+       "down": "cancel",
+       "left": "edge",
+       "right": "edge"
+      },
+      "glyph": {
+       "anchor": "on_button",
+       "focus": "nav.activate"
+      }
+     },
+     "cancel": {
+      "type": "button",
+      "bind": {
+       "element": {
+        "code_up": 41
+       }
+      },
+      "edges": {
+       "up": "n10",
+       "down": "edge",
+       "left": "edge",
+       "right": "edge"
+      },
+      "glyph": {
+       "always": "nav.back",
+       "anchor": "on_button",
+       "focus": "nav.activate"
+      }
+     }
+    },
+    "back": "cancel",
+    "hints": [
+     {
+      "action": "nav.up",
+      "label": "hint.move"
+     },
+     {
+      "action": "nav.activate",
+      "label": "hint.select"
+     }
+    ],
+    "ignore": []
+   }
+  }
+ }
+}

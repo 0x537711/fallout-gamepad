@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/0x537711/fallout-gamepad/data/schema/choose-audit.schema.json",
+  "title": "fallout-gamepad live choosing-things audit (choose_audit)",
+  "description": "Written by choose_audit (src/harness/audit.h, architecture §6.7, UX §8.4 layer 1) into the dump dir. Gates: stepping, pointing, highlight, still, drawn. Data has no pass mark.",
+  "type": "object",
+  "required": ["format", "version", "live", "profile", "player_tile", "pass", "set", "candidates", "automatic_focus", "still_s", "duration_s", "names", "gates", "notes", "data"],
+  "properties": {
+    "format": { "const": "fgp-choose-audit" },
+    "version": { "const": 1 },
+    "live": { "const": true },
+    "profile": { "type": "string" },
+    "player_tile": { "type": "integer" },
+    "pass": { "type": "boolean" },
+    "set": { "enum": ["interactable", "targets"] },
+    "candidates": { "type": "integer", "minimum": 0 },
+    "automatic_focus": { "type": "string" },
+    "still_s": { "type": "number", "minimum": 0 },
+    "duration_s": { "type": "number", "minimum": 0 },
+    "names": { "type": "array", "items": { "type": "string" } },
+    "gates": {
+      "type": "object",
+      "required": ["stepping", "pointing", "highlight", "still", "drawn"],
+      "additionalProperties": { "$ref": "#/$defs/gate" }
+    },
+    "notes": { "type": "array", "items": { "type": "string" } },
+    "data": {
+      "type": "object",
+      "required": ["pages", "share_beyond_first_page", "slice_width_min_deg", "slice_width_median_deg", "direction_error_max_deg", "direction_error_median_deg", "steps_max", "steps_median", "still_focus_changes", "pointed_choices", "pointed_choices_ok"],
+      "additionalProperties": { "type": "number" }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "gate": {
+      "type": "object",
+      "required": ["pass", "failures"],
+      "properties": { "pass": { "type": "boolean" }, "failures": { "type": "array", "items": { "type": "string" } } },
+      "additionalProperties": false
+    }
+  }
+}

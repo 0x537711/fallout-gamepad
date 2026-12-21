@@ -1,0 +1,170 @@
+{
+  "$comment": "In-game Options menu, UX \u00a74.19.1. Six buttons: the original five plus the CE Help entry (it is absent when the game config turns it off; Prefs then goes straight to Exit). Up/down wrap, left/right are edges. Y opens Controller settings: the key is bound in the options context (data/bindings/default.json), the controller_tag node only draws its badge under the panel. Exit Game asks the confirm box (dbox graph) whose entry is No.",
+  "screen": "options",
+  "context": "options",
+  "match": {
+    "modal": true,
+    "window_size": [
+      164,
+      254
+    ],
+    "has_element": [
+      {
+        "code_up": 500
+      },
+      {
+        "code_up": 503
+      },
+      {
+        "code_up": 504
+      }
+    ]
+  },
+  "entry": {
+    "fixed": "save"
+  },
+  "fallback_chain": [
+    "save",
+    "done"
+  ],
+  "nodes": {
+    "save": {
+      "type": "button",
+      "label": "Save Game",
+      "bind": {
+        "element": {
+          "code_up": 500
+        }
+      },
+      "edges": {
+        "up": "done",
+        "down": "load",
+        "left": "edge",
+        "right": "edge"
+      },
+      "glyph": {
+        "anchor": "right_outer",
+        "focus": "nav.activate"
+      }
+    },
+    "load": {
+      "type": "button",
+      "label": "Load Game",
+      "bind": {
+        "element": {
+          "code_up": 501
+        }
+      },
+      "edges": {
+        "up": "save",
+        "down": "prefs",
+        "left": "edge",
+        "right": "edge"
+      },
+      "glyph": {
+        "anchor": "right_outer",
+        "focus": "nav.activate"
+      }
+    },
+    "prefs": {
+      "type": "button",
+      "label": "Preferences",
+      "bind": {
+        "element": {
+          "code_up": 502
+        }
+      },
+      "edges": {
+        "up": "load",
+        "down": "help",
+        "left": "edge",
+        "right": "edge"
+      },
+      "glyph": {
+        "anchor": "right_outer",
+        "focus": "nav.activate"
+      }
+    },
+    "help": {
+      "type": "button",
+      "label": "Help",
+      "bind": {
+        "element": {
+          "code_up": 505
+        }
+      },
+      "edges": {
+        "up": "prefs",
+        "down": "exit",
+        "left": "edge",
+        "right": "edge"
+      },
+      "glyph": {
+        "anchor": "right_outer",
+        "focus": "nav.activate"
+      },
+      "fallback": "exit"
+    },
+    "exit": {
+      "type": "button",
+      "label": "Exit Game",
+      "bind": {
+        "element": {
+          "code_up": 503
+        }
+      },
+      "edges": {
+        "up": "help",
+        "down": "done",
+        "left": "edge",
+        "right": "edge"
+      },
+      "glyph": {
+        "anchor": "right_outer",
+        "focus": "nav.activate"
+      }
+    },
+    "done": {
+      "type": "button",
+      "label": "Done",
+      "bind": {
+        "element": {
+          "code_up": 504
+        }
+      },
+      "edges": {
+        "up": "exit",
+        "down": "save",
+        "left": "edge",
+        "right": "edge"
+      },
+      "glyph": {
+        "anchor": "right_outer",
+        "focus": "nav.activate",
+        "always": "nav.back"
+      },
+      "commit": true
+    },
+    "controller_tag": {
+      "label": "Controller",
+      "bind": {
+        "virtual": {
+          "anchor_node": "done",
+          "offset": [
+            0,
+            40
+          ],
+          "size": [
+            137,
+            24
+          ]
+        }
+      },
+      "glyph": {
+        "anchor": "on_button",
+        "always": "libscreen.open:controller"
+      }
+    }
+  },
+  "back": "done"
+}

@@ -1,0 +1,21 @@
+# fgps v1
+# S-final: credits from the main menu (context credits, UX §4.21): A does nothing, B exits with one press.
+#   tools/fo-dev-run -g fallout2 -x <this> -o <dir>
+profile fo2
+timeout 120s
+wait_until screen=mainmenu 90s
+step
+key c
+wait_until context=credits 20s
+wait 800ms
+step
+dump credits
+press a
+wait 500ms
+step
+expect context=credits
+press b
+wait_until screen=mainmenu 20s
+step
+expect context=mainmenu
+exit

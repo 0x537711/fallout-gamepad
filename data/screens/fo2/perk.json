@@ -1,0 +1,152 @@
+{
+  "$comment": "Perk picker, UX \u00a74.2.3 (also the trait-mutate and tag-skill pickers: same window and codes). Window tagged 'perk' (GamepadScreenScope in perkDialogShow), 573x230, modal. The rows are text with one big engine button (501); the engine picks the row from the click y, so the rows are a region list (45,43, 12 px step, count and identity from perk.rows / perk.row_id) and on_focus sends perk_select_only before the click so that re-focusing a selected row never counts as the engine's second click that takes the perk. Taking a perk is Done only: A on a row moves focus to Done (focus:done), so a second A takes it. The scroll arrows are 572/574 and 573/575 (hold loops in the engine; one click is one line).",
+  "screen": "perk",
+  "context": "perk",
+  "match": {
+    "screen_tag": "perk",
+    "window_size": [
+      573,
+      230
+    ]
+  },
+  "entry": {
+    "fixed": "perks"
+  },
+  "fallback_chain": [
+    "perks",
+    "done",
+    "cancel"
+  ],
+  "regions": [
+    {
+      "id": "sec_list",
+      "nodes": [
+        "perks"
+      ]
+    },
+    {
+      "id": "sec_footer",
+      "nodes": [
+        "done",
+        "cancel"
+      ]
+    }
+  ],
+  "nodes": {
+    "perks": {
+      "type": "list",
+      "item_type": "info",
+      "label": "Perks",
+      "bind": {
+        "region_list": {
+          "origin": [
+            45,
+            43
+          ],
+          "size": [
+            192,
+            12
+          ],
+          "step": [
+            0,
+            12
+          ],
+          "count_query": "perk.rows"
+        }
+      },
+      "item_key": "perk.row_id",
+      "on_focus": [
+        "key:perk_select_only",
+        "click"
+      ],
+      "activate": "focus:done",
+      "empty_fallback": "cancel",
+      "edges": {
+        "up": "edge",
+        "down": "edge",
+        "left": "edge",
+        "right": "done"
+      },
+      "asym": [
+        "right"
+      ],
+      "glyph": {
+        "anchor": "none",
+        "reason": "a row only selects what the card shows; its A moves focus to Done, which wears the A badge"
+      }
+    },
+    "perks_up": {
+      "bind": {
+        "scroll_control_of": {
+          "list": "perks",
+          "scrolls": "up",
+          "element": {
+            "code_up": 574
+          }
+        }
+      }
+    },
+    "perks_down": {
+      "bind": {
+        "scroll_control_of": {
+          "list": "perks",
+          "scrolls": "down",
+          "element": {
+            "code_up": 575
+          }
+        }
+      }
+    },
+    "done": {
+      "type": "button",
+      "label": "Take",
+      "bind": {
+        "element": {
+          "code_up": 500
+        }
+      },
+      "commit": true,
+      "edges": {
+        "up": "edge",
+        "down": "edge",
+        "left": "perks@memory",
+        "right": "cancel"
+      },
+      "asym": [
+        "left"
+      ],
+      "glyph": {
+        "anchor": "on_button",
+        "focus": "nav.activate"
+      }
+    },
+    "cancel": {
+      "type": "button",
+      "label": "Cancel",
+      "bind": {
+        "element": {
+          "code_up": 502
+        }
+      },
+      "edges": {
+        "up": "edge",
+        "down": "edge",
+        "left": "done",
+        "right": "edge"
+      },
+      "glyph": {
+        "anchor": "on_button",
+        "focus": "nav.activate", "always": "nav.back"
+      }
+    }
+  },
+  "back": "cancel",
+  "ignore": [
+    {
+      "element": {
+        "code_up": 501
+      },
+      "reason": "the perk list's click button: covered by the perk rows"
+    }
+  ]
+}

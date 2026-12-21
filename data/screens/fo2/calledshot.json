@@ -1,0 +1,223 @@
+{
+  "$comment": "Aimed-shot body-part screen, UX \u00a74.6. The engine's own window (screen tag calledshot, 504x309, modal): eight 128x20 part buttons (code_up 0-3 left column in the engine's order Head, Eyes, Right arm, Right leg; 4-7 right column Torso, Groin, Left arm, Left leg) and the small red Cancel (Esc). Entry: the part last focused this session, else Torso. Cancel's up returns to the last part (region memory). B is Cancel (no AP cost). A on a part fires. Cancel (and B, from any node) click the Cancel button like the parts (X01: since the pointer fix PTR a click from another focused node registers; S-final had sent Esc).",
+  "screen": "calledshot",
+  "context": "calledshot",
+  "match": {
+    "screen_tag": "calledshot",
+    "modal": true
+  },
+  "entry": {
+    "memory": "torso"
+  },
+  "fallback_chain": [
+    "torso",
+    "cancel"
+  ],
+  "regions": [
+    {
+      "id": "parts",
+      "nodes": [
+        "head",
+        "eyes",
+        "rarm",
+        "rleg",
+        "torso",
+        "groin",
+        "larm",
+        "lleg"
+      ],
+      "entry": "torso"
+    },
+    {
+      "id": "buttons",
+      "nodes": [
+        "cancel"
+      ]
+    }
+  ],
+  "nodes": {
+    "head": {
+      "type": "button",
+      "label": "Head",
+      "bind": {
+        "element": {
+          "code_up": 0
+        }
+      },
+      "edges": {
+        "up": "edge",
+        "down": "eyes",
+        "left": "edge",
+        "right": "torso"
+      },
+      "glyph": {
+        "anchor": "left_outer",
+        "focus": "nav.activate"
+      }
+    },
+    "eyes": {
+      "type": "button",
+      "label": "Eyes",
+      "bind": {
+        "element": {
+          "code_up": 1
+        }
+      },
+      "edges": {
+        "up": "head",
+        "down": "rarm",
+        "left": "edge",
+        "right": "groin"
+      },
+      "glyph": {
+        "anchor": "left_outer",
+        "focus": "nav.activate"
+      }
+    },
+    "rarm": {
+      "type": "button",
+      "label": "Right arm",
+      "bind": {
+        "element": {
+          "code_up": 2
+        }
+      },
+      "edges": {
+        "up": "eyes",
+        "down": "rleg",
+        "left": "edge",
+        "right": "larm"
+      },
+      "glyph": {
+        "anchor": "left_outer",
+        "focus": "nav.activate"
+      }
+    },
+    "rleg": {
+      "type": "button",
+      "label": "Right leg",
+      "bind": {
+        "element": {
+          "code_up": 3
+        }
+      },
+      "edges": {
+        "up": "rarm",
+        "down": "cancel",
+        "left": "edge",
+        "right": "lleg"
+      },
+      "glyph": {
+        "anchor": "left_outer",
+        "focus": "nav.activate"
+      }
+    },
+    "torso": {
+      "type": "button",
+      "label": "Torso",
+      "bind": {
+        "element": {
+          "code_up": 4
+        }
+      },
+      "edges": {
+        "up": "edge",
+        "down": "groin",
+        "left": "head",
+        "right": "edge"
+      },
+      "glyph": {
+        "anchor": "right_outer",
+        "focus": "nav.activate"
+      }
+    },
+    "groin": {
+      "type": "button",
+      "label": "Groin",
+      "bind": {
+        "element": {
+          "code_up": 5
+        }
+      },
+      "edges": {
+        "up": "torso",
+        "down": "larm",
+        "left": "eyes",
+        "right": "edge"
+      },
+      "glyph": {
+        "anchor": "right_outer",
+        "focus": "nav.activate"
+      }
+    },
+    "larm": {
+      "type": "button",
+      "label": "Left arm",
+      "bind": {
+        "element": {
+          "code_up": 6
+        }
+      },
+      "edges": {
+        "up": "groin",
+        "down": "lleg",
+        "left": "rarm",
+        "right": "edge"
+      },
+      "glyph": {
+        "anchor": "right_outer",
+        "focus": "nav.activate"
+      }
+    },
+    "lleg": {
+      "type": "button",
+      "label": "Left leg",
+      "bind": {
+        "element": {
+          "code_up": 7
+        }
+      },
+      "edges": {
+        "up": "larm",
+        "down": "cancel",
+        "left": "rleg",
+        "right": "edge"
+      },
+      "glyph": {
+        "anchor": "right_outer",
+        "focus": "nav.activate"
+      }
+    },
+    "cancel": {
+      "type": "button",
+      "label": "Cancel",
+      "bind": {
+        "element": {
+          "code_up": 27
+        }
+      },
+      "focus_rect": {
+        "pad": [
+          4,
+          4,
+          4,
+          4
+        ]
+      },
+      "edges": {
+        "up": "parts@memory",
+        "down": "edge",
+        "left": "edge",
+        "right": "edge"
+      },
+      "glyph": {
+        "anchor": "below",
+        "focus": "nav.activate",
+        "always": "nav.back"
+      },
+      "commit": true
+    }
+  },
+  "back": "cancel",
+  "ignore": []
+}

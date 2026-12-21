@@ -1,0 +1,75 @@
+# fgps v1
+# W02: stick-walk route on the fixture save fo1in2/vault13 (harness-scripts/saves.md), Vault 13 entrance cave (EDG map edges: in_scroll_bounds cuts here):
+#   fo-dev-run -g fallout1in2 -L fo1in2/vault13 -l 1 -x <this> -o <dir>
+# Drives the left stick only (the walk module sends the destinations). Mechanical checks: the
+# player walks, never stands on a tile outside the scrollable area (walk.measure.bounds_violations,
+# checked every frame), no stuck state, no map change; release stops within a hex. Measurements
+# (overshoot, latency, rejections) are in the dumps (modules.walk.measure); no pass mark on them.
+profile fo1in2
+timeout 240s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+# slot 1, whatever slot data/savegame/slotdat.ini remembers: page 1, first slot
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+dump w02-start
+expect host.player_tile=17690 walk.available=true walk.phase=idle
+
+# eight screen directions, walking (deflection 0.5) and running (1.0), each released mid-walk
+stick left 0.5 0 1500ms
+wait_until host.player_moving=false 5s
+stick left -1 0 1500ms
+wait_until host.player_moving=false 5s
+stick left 0 -0.5 1500ms
+wait_until host.player_moving=false 5s
+stick left 0 1 1500ms
+wait_until host.player_moving=false 5s
+stick left -0.35 0.35 1500ms
+wait_until host.player_moving=false 5s
+stick left 0.7 -0.7 1500ms
+wait_until host.player_moving=false 5s
+stick left -0.7 -0.7 1500ms
+wait_until host.player_moving=false 5s
+stick left 0.35 0.35 1500ms
+wait_until host.player_moving=false 5s
+dump w02-directions
+expect walk.measure.accepted>0 walk.measure.hexes_entered>0 walk.phase=idle
+
+# long pushes towards the map's edges and into walls: the clamp and the detour limit hold
+stick left 0 -1 5s
+wait_until host.player_moving=false 5s
+stick left -1 0 5s
+wait_until host.player_moving=false 5s
+stick left 0 1 5s
+wait_until host.player_moving=false 5s
+stick left 1 0 5s
+wait_until host.player_moving=false 5s
+dump w02-edges
+
+# quick reversals
+stick left 1 0 600ms
+stick left -1 0 600ms
+stick left 1 0 600ms
+stick left -1 0 600ms
+wait_until host.player_moving=false 5s
+wait 500ms
+dump w02-end
+expect walk.measure.bounds_violations=0 walk.measure.stuck=0 walk.measure.stuck_after_release=0
+expect walk.measure.map_changes=0 walk.measure.refused=0 walk.phase=idle
+exit

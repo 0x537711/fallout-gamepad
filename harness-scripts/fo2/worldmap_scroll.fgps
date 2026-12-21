@@ -1,0 +1,196 @@
+# fgps v1
+# S-skilldex: world-map location list with every place known (7 rows in fo2, 15 in fo1in2): rows, scrolling, end of list. Runs in the SCRATCH game dir
+# (fallout2-s-skilldex): a new game, then the dev host action worldmap_all (engine branch dev/gamepad-s-skilldex)
+# opens the world map with every place known, so the list has rows to scroll. A on a row would travel, so the
+# walk activates nothing; the script ends with the world map still open (the game is closed by exit).
+#   tools/fo-dev-run -g fallout2-s-skilldex -x harness-scripts/fo2/worldmap_scroll.fgps -o /tmp/fgp/worldmap-scroll-fo2
+profile fo2
+timeout 290s
+wait_until screen=mainmenu 90s
+step
+key n
+wait_until screen=charselect 30s
+step
+key t
+wait_until host.player_tile>=0 120s
+wait 3s
+host worldmap_all
+wait_until conditions=worldmap 30s
+wait 2s
+step
+expect context=worldmap focus=towns
+# gap gm: every known place reaches the library (no 64 cap in enum_map_points): the engine's count of
+# known places (every area in city.txt after worldmap_all) and the module's place count are both 49
+expect engine.worldmap.known_places=49 modules.worldmap.places=49
+press dpad_down 3
+step
+expect focus=towns
+# Down through the rows (every known place is a row): the list scrolls at the last visible row and, after the
+# last place, lands on Town/World; further downs are edge bumps.
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+# WM1: a move at the visible end scrolls; the place the row then shows is the chosen one
+expect focus=towns modules.worldmap.list_on_chosen=true modules.worldmap.source="list"
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+press dpad_down
+wait 400ms
+step
+expect focus=townworld
+press dpad_up
+wait 500ms
+step
+expect focus=towns
+press dpad_left
+step
+expect focus=towns
+# WM1: stepping to a place whose row is scrolled out of view scrolls it into view and focuses it.
+# B clears the choice, so -> takes the nearest place (the party's, near the top of the list,
+# which is scrolled to its end now); <- from there wraps to the farthest.
+press b
+wait 300ms
+press dpad_right
+wait 3s
+step
+expect focus=towns modules.worldmap.source="step" modules.worldmap.list_on_chosen=true modules.worldmap.sync_pending=-1 modules.worldmap.scrolls>=1
+dump wm1-step-nearest
+press dpad_left
+wait 3s
+step
+expect focus=towns modules.worldmap.source="step" modules.worldmap.list_on_chosen=true modules.worldmap.sync_pending=-1
+dump wm1-step-farthest
+exit

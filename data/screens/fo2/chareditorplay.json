@@ -1,0 +1,544 @@
+{
+  "$comment": "Character screen in play (level-up and skill points), UX \u00a74.2.3. Window tagged 'editorplay' (GamepadScreenScope in characterEditorShow, play only; the engine also sets the editor condition). Name, Age and Sex are drawn, not buttons, so they are no nodes. Info rows are regions over the engine's info buttons 525-529/531 and on_focus clicks them (the card follows focus). The three folder tabs are one adjuster (value editor.folder) because the engine reads the tab from the mouse x: left/right send editor_folder_prev/next keys. Skill rows are an adjuster list (shared slider +/- pair 521/523, value editor.skill) while points are unspent or this visit changed any, else an info list; the two are the same 18 rows with count queries editor.skill_rows_adj / _info, each the other's fallback. Folder rows count and identity come from editor.folder_rows / editor.folder_row_id and scroll with the engine's arrows 17000/17001.",
+  "screen": "chareditorplay",
+  "context": "editor",
+  "match": {
+    "screen_tag": "editorplay",
+    "window_size": [
+      640,
+      480
+    ]
+  },
+  "entry": {
+    "rule": "editor.skill_points>0",
+    "then": "skills",
+    "else": {
+      "memory": "special"
+    }
+  },
+  "fallback_chain": [
+    "special",
+    "done"
+  ],
+  "regions": [
+    {
+      "id": "sec_special",
+      "nodes": [
+        "special"
+      ]
+    },
+    {
+      "id": "sec_level",
+      "nodes": [
+        "level"
+      ]
+    },
+    {
+      "id": "sec_folder",
+      "nodes": [
+        "tabs",
+        "folder"
+      ]
+    },
+    {
+      "id": "sec_status",
+      "nodes": [
+        "vitals",
+        "derived"
+      ]
+    },
+    {
+      "id": "sec_skills",
+      "nodes": [
+        "skills"
+      ]
+    },
+    {
+      "id": "sec_skills_info",
+      "nodes": [
+        "skills_info"
+      ]
+    },
+    {
+      "id": "sec_footer",
+      "nodes": [
+        "print",
+        "done",
+        "cancel"
+      ]
+    }
+  ],
+  "nodes": {
+    "special": {
+      "type": "list",
+      "item_type": "info",
+      "label": "SPECIAL",
+      "bind": {
+        "region_list": {
+          "origin": [
+            19,
+            37
+          ],
+          "size": [
+            125,
+            22
+          ],
+          "step": [
+            0,
+            33
+          ],
+          "count": 7
+        }
+      },
+      "on_focus": "click",
+      "empty_fallback": "done",
+      "edges": {
+        "up": "edge",
+        "down": "level[0]",
+        "left": "edge",
+        "right": "vitals@nearest"
+      },
+      "asym": [
+        "right"
+      ],
+      "glyph": {
+        "anchor": "none",
+        "reason": "info rows have no action; the frame alone marks focus"
+      }
+    },
+    "level": {
+      "type": "list",
+      "item_type": "info",
+      "label": "Level, experience, next level",
+      "bind": {
+        "region_list": {
+          "origin": [
+            28,
+            280
+          ],
+          "size": [
+            124,
+            10
+          ],
+          "step": [
+            0,
+            10
+          ],
+          "count": 3
+        }
+      },
+      "on_focus": "click",
+      "empty_fallback": "done",
+      "edges": {
+        "up": "special[-1]",
+        "down": "tabs",
+        "left": "edge",
+        "right": "derived@nearest"
+      },
+      "asym": [
+        "down",
+        "right"
+      ],
+      "glyph": {
+        "anchor": "none",
+        "reason": "info rows have no action; the frame alone marks focus"
+      }
+    },
+    "tabs": {
+      "type": "adjuster",
+      "label": "Perks, Karma, Kills",
+      "bind": {
+        "region": {
+          "rect": [
+            11,
+            327,
+            318,
+            33
+          ]
+        }
+      },
+      "value_query": "editor.folder",
+      "inc": "key:editor_folder_next",
+      "dec": "key:editor_folder_prev",
+      "edges": {
+        "up": "level[-1]",
+        "down": "folder[0]",
+        "left": "adjust:-1",
+        "right": "adjust:+1"
+      },
+      "asym": [
+        "up"
+      ],
+      "glyph": {
+        "anchor": "ends",
+        "focus": "nav.left"
+      }
+    },
+    "folder": {
+      "type": "list",
+      "item_type": "info",
+      "label": "Folder rows",
+      "bind": {
+        "region_list": {
+          "origin": [
+            28,
+            364
+          ],
+          "size": [
+            283,
+            11
+          ],
+          "step": [
+            0,
+            11
+          ],
+          "count_query": "editor.folder_rows"
+        }
+      },
+      "item_key": "editor.folder_row_id",
+      "on_focus": "click",
+      "empty_fallback": "tabs",
+      "fallback": "tabs",
+      "edges": {
+        "up": "tabs",
+        "down": "scroll",
+        "left": "tabs",
+        "right": "print"
+      },
+      "asym": [
+        "right",
+        "left"
+      ],
+      "glyph": {
+        "anchor": "none",
+        "reason": "info rows have no action; the frame alone marks focus"
+      }
+    },
+    "folder_up": {
+      "bind": {
+        "scroll_control_of": {
+          "list": "folder",
+          "scrolls": "up",
+          "element": {
+            "code_up": 17000
+          }
+        }
+      }
+    },
+    "folder_down": {
+      "bind": {
+        "scroll_control_of": {
+          "list": "folder",
+          "scrolls": "down",
+          "element": {
+            "code_up": 17001
+          }
+        }
+      }
+    },
+    "vitals": {
+      "type": "list",
+      "item_type": "info",
+      "label": "Hit points and conditions",
+      "bind": {
+        "region_list": {
+          "origin": [
+            191,
+            41
+          ],
+          "size": [
+            122,
+            13
+          ],
+          "step": [
+            0,
+            13
+          ],
+          "count": 8
+        }
+      },
+      "on_focus": "click",
+      "empty_fallback": "done",
+      "edges": {
+        "up": "edge",
+        "down": "derived[0]",
+        "left": "special@nearest",
+        "right": "skills@nearest"
+      },
+      "asym": [
+        "left",
+        "right"
+      ],
+      "glyph": {
+        "anchor": "none",
+        "reason": "info rows have no action; the frame alone marks focus"
+      }
+    },
+    "derived": {
+      "type": "list",
+      "item_type": "info",
+      "label": "Derived stats",
+      "bind": {
+        "region_list": {
+          "origin": [
+            191,
+            175
+          ],
+          "size": [
+            122,
+            13
+          ],
+          "step": [
+            0,
+            13
+          ],
+          "count": 10
+        }
+      },
+      "on_focus": "click",
+      "empty_fallback": "done",
+      "edges": {
+        "up": "vitals[-1]",
+        "down": "tabs",
+        "left": "special@nearest",
+        "right": "skills_info@nearest"
+      },
+      "asym": [
+        "down",
+        "left",
+        "right"
+      ],
+      "glyph": {
+        "anchor": "none",
+        "reason": "info rows have no action; the frame alone marks focus"
+      }
+    },
+    "skills": {
+      "type": "list",
+      "item_type": "adjuster",
+      "label": "Skills (spend points)",
+      "bind": {
+        "region_list": {
+          "origin": [
+            370,
+            27
+          ],
+          "size": [
+            223,
+            11
+          ],
+          "step": [
+            0,
+            11
+          ],
+          "count_query": "editor.skill_rows_adj"
+        }
+      },
+      "value_query": "editor.skill",
+      "on_focus": "click",
+      "empty_fallback": "skills_info",
+      "fallback": "skills_info",
+      "edges": {
+        "up": "edge",
+        "down": "sec_footer@memory",
+        "left": "adjust:-1",
+        "right": "adjust:+1"
+      },
+      "asym": [
+        "down"
+      ],
+      "glyph": {
+        "anchor": "ends",
+        "focus": "nav.left"
+      }
+    },
+    "skill_inc": {
+      "bind": {
+        "adjust_control_of": {
+          "node": "skills",
+          "role": "inc",
+          "element": {
+            "code_down": 521
+          }
+        }
+      }
+    },
+    "skill_dec": {
+      "bind": {
+        "adjust_control_of": {
+          "node": "skills",
+          "role": "dec",
+          "element": {
+            "code_down": 523
+          }
+        }
+      }
+    },
+    "skills_info": {
+      "type": "list",
+      "item_type": "info",
+      "label": "Skills",
+      "bind": {
+        "region_list": {
+          "origin": [
+            370,
+            27
+          ],
+          "size": [
+            223,
+            11
+          ],
+          "step": [
+            0,
+            11
+          ],
+          "count_query": "editor.skill_rows_info"
+        }
+      },
+      "on_focus": "click",
+      "empty_fallback": "skills",
+      "fallback": "skills",
+      "edges": {
+        "up": "edge",
+        "down": "sec_footer@memory",
+        "left": "vitals@nearest",
+        "right": "edge"
+      },
+      "asym": [
+        "down",
+        "left"
+      ],
+      "glyph": {
+        "anchor": "none",
+        "reason": "info rows have no action; the frame alone marks focus"
+      }
+    },
+    "print": {
+      "type": "button",
+      "label": "Print",
+      "bind": {
+        "element": {
+          "code_up": 501
+        }
+      },
+      "edges": {
+        "up": "skills[-1]",
+        "down": "done",
+        "left": "folder@memory",
+        "right": "done"
+      },
+      "asym": [
+        "up",
+        "left",
+        "down"
+      ],
+      "glyph": {
+        "anchor": "on_button",
+        "focus": "nav.activate"
+      }
+    },
+    "done": {
+      "type": "button",
+      "label": "Done",
+      "bind": {
+        "element": {
+          "code_up": 500
+        }
+      },
+      "commit": true,
+      "edges": {
+        "up": "skills[-1]",
+        "down": "cancel",
+        "left": "print",
+        "right": "cancel"
+      },
+      "asym": [
+        "up",
+        "down"
+      ],
+      "glyph": {
+        "anchor": "on_button",
+        "focus": "nav.commit"
+      }
+    },
+    "cancel": {
+      "type": "button",
+      "label": "Cancel",
+      "bind": {
+        "element": {
+          "code_up": 502
+        }
+      },
+      "edges": {
+        "up": "skills[-1]",
+        "down": "edge",
+        "left": "done",
+        "right": "edge"
+      },
+      "asym": [
+        "up"
+      ],
+      "glyph": {
+        "anchor": "on_button",
+        "focus": "nav.activate", "always": "nav.back"
+      }
+    }
+  },
+  "back": "cancel",
+  "ignore": [
+    {
+      "element": {
+        "code_down": 525
+      },
+      "reason": "SPECIAL info button: covered by the special rows"
+    },
+    {
+      "element": {
+        "code_down": 526
+      },
+      "reason": "level, experience and next-level info button: covered by the level rows"
+    },
+    {
+      "element": {
+        "code_down": 527
+      },
+      "reason": "folder list info button: covered by the folder rows"
+    },
+    {
+      "element": {
+        "code_down": 528
+      },
+      "reason": "hit points and conditions info button: covered by the vitals rows"
+    },
+    {
+      "element": {
+        "code_down": 529
+      },
+      "reason": "derived stats info button: covered by the derived rows"
+    },
+    {
+      "element": {
+        "code_down": 530
+      },
+      "reason": "Skills title card; the skill rows carry the skill cards"
+    },
+    {
+      "element": {
+        "code_down": 531
+      },
+      "reason": "skills info button: covered by the skill rows"
+    },
+    {
+      "element": {
+        "code_down": 532
+      },
+      "reason": "skill points counter card, shown through the skill rows"
+    },
+    {
+      "element": {
+        "code_up": 535
+      },
+      "reason": "folder tab strip: the tabs adjuster steps it with editor_folder_prev/next (the engine reads the tab from the click x)"
+    }
+  ]
+}

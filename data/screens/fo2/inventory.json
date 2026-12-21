@@ -1,0 +1,80 @@
+{
+  "$comment": "Inventory, UX §4.10. Matched by the engine screen tag inventory (innermost tag: the quantity prompt that opens over it is tagged counter and matches the quantity screen). Items are the engine's slot buttons (code_enter 1000+, row-major, 6 rows here); hands and armour are 2600-2602; the portrait button 2500 leaves an opened bag. The engine's verbs are its own press-and-hold click menu (arrow cursor) and its drag targets (hand cursor), and the pad drives both (V01). A tap examines: right click (arrow cursor), click (an arrow-cursor click is Look), right click (hand cursor again). Holding A (nav.hold_menu) right-clicks to the arrow cursor and holds the pointer down on the item, so the engine opens its menu (Look / Use / Unload / Drop / Cancel); up/down move the held pointer one icon, releasing A picks, and the hand cursor comes back. On a list item X drags it onto Item 1 and Y onto Item 2: the engine equips it there, loads ammo into the weapon held there, or puts it into the bag held there. X on armour (query inv.is_armor(pid): 1 for armour, 0 otherwise and when unanswered) drags it onto the Armor slot instead: the engine wears it. On a slot X drags its item onto the last visible list row (list_drop) to unequip it; the engine puts it into the item on that row instead when that is a container.",
+  "screen": "inventory",
+  "context": "inventory",
+  "match": { "screen_tag": "inventory", "modal": true },
+  "entry": { "memory": "items" },
+  "fallback_chain": ["items", "done"],
+  "regions": [
+    { "id": "list", "nodes": ["items"] },
+    { "id": "equip", "nodes": ["bag_exit", "armor", "item1", "item2"], "entry": "armor" },
+    { "id": "bottom", "nodes": ["done"] }
+  ],
+  "nodes": {
+    "items": {
+      "type": "list", "label": "Items",
+      "bind": { "element": { "code_enter": { "from": 1000, "to": 1005 } } },
+      "item_key": "inv.pid",
+      "empty_fallback": "done",
+      "edges": { "up": "edge", "down": "edge", "left": "edge", "right": "equip@memory" },
+      "activate": { "do": ["right_click", "click", "right_click"], "label": "hint.examine" },
+      "hold_menu": { "prepare": "right_click", "prepare_when": "inv.cursor == 0", "restore": "right_click", "restore_when": "inv.cursor == 1", "highlight": "actmenu" },
+      "secondary": { "if": "inv.is_armor", "then": "drag:armor", "else": "drag:item1" },
+      "tertiary": "drag:item2",
+      "glyph": { "anchor": "left_outer", "focus": "nav.activate" }
+    },
+    "items_up": {
+      "bind": { "scroll_control_of": { "list": "items", "scrolls": "up", "element": { "code_down": 328 } } }
+    },
+    "items_down": {
+      "bind": { "scroll_control_of": { "list": "items", "scrolls": "down", "element": { "code_down": 336 } } }
+    },
+    "bag_exit": {
+      "type": "button", "label": "Leave bag",
+      "bind": { "element": { "code_down": 2500 } },
+      "edges": { "up": "edge", "down": "armor", "left": "items@memory", "right": "edge" },
+      "glyph": { "anchor": "on_button", "focus": "nav.activate", "always": "nav.back" }
+    },
+    "armor": {
+      "type": "button", "label": "Armor",
+      "bind": { "element": { "code_enter": 2602 } },
+      "edges": { "up": "bag_exit", "down": "item1", "left": "items@memory", "right": "item1" },
+      "activate": { "do": ["right_click", "click", "right_click"], "label": "hint.examine" },
+      "hold_menu": { "prepare": "right_click", "prepare_when": "inv.cursor == 0", "restore": "right_click", "restore_when": "inv.cursor == 1", "highlight": "actmenu" },
+      "secondary": "drag:list_drop",
+      "tertiary": { "do": ["right_click", "click", "right_click"], "label": "hint.examine" },
+      "glyph": { "anchor": "on_button", "focus": "nav.activate" }
+    },
+    "item1": {
+      "type": "button", "label": "Item 1",
+      "bind": { "element": { "code_enter": 2601 } },
+      "edges": { "up": "armor", "down": "edge", "left": "armor", "right": "item2" },
+      "activate": { "do": ["right_click", "click", "right_click"], "label": "hint.examine" },
+      "hold_menu": { "prepare": "right_click", "prepare_when": "inv.cursor == 0", "restore": "right_click", "restore_when": "inv.cursor == 1", "highlight": "actmenu" },
+      "secondary": "drag:list_drop",
+      "tertiary": { "do": ["right_click", "click", "right_click"], "label": "hint.examine" },
+      "glyph": { "anchor": "on_button", "focus": "nav.activate" }
+    },
+    "item2": {
+      "type": "button", "label": "Item 2",
+      "bind": { "element": { "code_enter": 2600 } },
+      "edges": { "up": "edge", "down": "edge", "left": "item1", "right": "done" },
+      "activate": { "do": ["right_click", "click", "right_click"], "label": "hint.examine" },
+      "hold_menu": { "prepare": "right_click", "prepare_when": "inv.cursor == 0", "restore": "right_click", "restore_when": "inv.cursor == 1", "highlight": "actmenu" },
+      "secondary": "drag:list_drop",
+      "tertiary": { "do": ["right_click", "click", "right_click"], "label": "hint.examine" },
+      "glyph": { "anchor": "on_button", "focus": "nav.activate" }
+    },
+    "list_drop": {
+      "bind": { "virtual": { "anchor_node": "armor", "offset": [-108, 92], "size": [64, 48] } }
+    },
+    "done": {
+      "type": "button", "label": "Done", "commit": true,
+      "bind": { "element": { "code_up": 27 } },
+      "edges": { "up": "edge", "down": "edge", "left": "item2", "right": "edge" },
+      "glyph": { "anchor": "on_button", "focus": "nav.activate", "always": "nav.back" }
+    }
+  },
+  "back": { "rule": "inv.in_bag", "then": "bag_exit", "else": "done" },
+  "ignore": []
+}
