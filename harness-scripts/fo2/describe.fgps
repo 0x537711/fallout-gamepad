@@ -1,0 +1,109 @@
+# fgps v1
+# Item description box (overlay/describe.h): the pad walks the inventory list and the slots;
+# at each item the box's text (modules.describe.text) is dumped, then A examines the item through
+# the engine's own click and the panel's text (engine.inv.examined, recorded by the engine's
+# inventoryRenderItemDescription) is dumped beside it. tools/describe-compare.py checks that the
+# two agree for every item.
+#   tools/fo-dev-run -g fallout2 -L fo2/v01-items -l 27 -x <this> -o <dir> -- --dev-load-game=27
+#   (save: harness-scripts/saves.md; a slot of its own, so parallel runs on slot 1 do not collide)
+#   python3 tools/describe-compare.py <dir>
+# Fixture list, top to bottom: Back Pack 90, 10mm JHP 29 x24, 10mm Pistol 8, Leather Armor 1,
+# Healing Powder 273, Fruit 71, Knife 4 x2; nothing equipped. 6 rows show at a time.
+profile fo2
+timeout 280s
+wait_until host.player_tile>=0 context=world.walk 120s
+wait 2s
+key i
+wait_until conditions=inventory 15s
+step
+# the first pad press takes over from the mouse
+press dpad_down
+press dpad_up 8
+step
+expect focus=items focus.identity=90 modules.describe.shown=true modules.describe.arg=1000
+dump desc-row0
+press a
+wait 800ms
+step
+expect engine.inv.examine_count>=1 modules.describe.shown=true
+dump desc-row0-examined
+press dpad_down
+step
+expect focus.identity=29 modules.describe.arg=1001
+dump desc-row1
+press a
+wait 800ms
+step
+dump desc-row1-examined
+press dpad_down
+step
+expect focus.identity=8
+dump desc-row2
+press a
+wait 800ms
+step
+dump desc-row2-examined
+press dpad_down
+step
+expect focus.identity=1
+dump desc-row3
+press a
+wait 800ms
+step
+dump desc-row3-examined
+press dpad_down
+step
+expect focus.identity=273
+dump desc-row4
+press a
+wait 800ms
+step
+dump desc-row4-examined
+press dpad_down
+step
+expect focus.identity=71
+dump desc-row5
+press a
+wait 800ms
+step
+dump desc-row5-examined
+# past the last visible row: the list scrolls (the engine redraws a moment later)
+press dpad_down
+wait 600ms
+step
+expect focus.identity=4
+dump desc-row6
+press a
+wait 800ms
+step
+dump desc-row6-examined
+# wear the leather armour (X on armour) and describe the Armor slot
+press dpad_up 3
+step
+expect focus.identity=1
+press x
+wait 800ms
+step
+expect engine.inv.armor.pid=1
+press dpad_right
+step
+expect focus=armor modules.describe.shown=true modules.describe.arg=2602
+dump desc-armor
+press a
+wait 800ms
+step
+dump desc-armor-examined
+# empty hand slots: no box
+press dpad_down
+step
+expect focus=item1 modules.describe.shown=false
+dump desc-item1-empty
+press dpad_right
+step
+expect focus=item2 modules.describe.shown=false
+press dpad_right
+step
+expect focus=done modules.describe.shown=false
+key escape
+wait_until conditions=!inventory 10s
+exit

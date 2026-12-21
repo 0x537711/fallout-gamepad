@@ -48,6 +48,7 @@
     X(camera)                                                                                      \
     X(pointer_driver)                                                                              \
     FGP_DRILL_MODULE(X)                                                                            \
+    X(describe)                                                                                    \
     X(hud)                                                                                         \
     X(overlay)                                                                                     \
     X(report)                                                                                      \

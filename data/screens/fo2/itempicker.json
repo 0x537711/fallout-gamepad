@@ -14,6 +14,7 @@
       "type": "list", "label": "Items",
       "bind": { "element": { "code_enter": { "from": 1000, "to": 1005 } } },
       "item_key": "inv.pid",
+      "describe": "inv.describe",
       "empty_fallback": "cancel",
       "edges": { "up": "edge", "down": "cancel", "left": "edge", "right": "bag_exit" },
       "tertiary": { "do": ["right_click", "click", "right_click"], "label": "hint.examine" },

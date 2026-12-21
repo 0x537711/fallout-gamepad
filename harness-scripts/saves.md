@@ -307,3 +307,9 @@ objects run through the building. Load them directly (no main menu):
 | `fo2/cant-leave-room` | "bug cant leave room": the small south-east room, its door at 21659 | 21457 | `fo2/cant-leave-room-walk.fgps` |
 
 `fo2/ncr-tandi` is an older NCR save of the owner's (not used by a script).
+
+## `fo2/v01-items` for the item description box
+
+`fo2/describe.fgps` loads `fo2/v01-items` directly (`-l 27 -- --dev-load-game=27`), not through the
+load screen's slot 1, so it does not collide with parallel runs that use slot 1. Then
+`tools/describe-compare.py <dir>` compares the box's text with the engine's examine for each item.

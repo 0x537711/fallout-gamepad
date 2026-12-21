@@ -372,6 +372,7 @@
         "glyph": { "$ref": "#/$defs/glyph" },
         "commit": { "type": "boolean" },
         "empty_fallback": { "$ref": "#/$defs/edge" },
+        "describe": { "type": "string", "pattern": "^[a-z_][a-z0-9_.]*$", "description": "Item description box (overlay/describe.h): host query_text naming the focused thing, asked with the element code (list items: their slot's code; single nodes: the code the bind selects) or the row (region lists). Lines are separated by newlines; the first is the title. No answer = no box." },
         "item_key": { "type": "string", "description": "Lists: host query giving each item's identity, asked as query_int(item_key, <element code or row>). Focus follows it across scrolls and refills, and a scroll that leaves the identity set unchanged is the list's true end (without it, only a disabled scroll control ends a scrolling list)." },
         "value_query": {
           "type": "string",

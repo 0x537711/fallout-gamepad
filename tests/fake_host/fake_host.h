@@ -98,6 +98,8 @@ public:
     /* query_int by (name, arg); consulted before int_queries (per-item queries) */
     std::map<std::pair<std::string, int32_t>, int32_t> int_queries_arg;
     std::map<std::string, std::string> text_queries;
+    /* query_text by (name, arg); consulted before text_queries */
+    std::map<std::pair<std::string, int32_t>, std::string> text_queries_arg;
     std::map<std::string, fgp_handle> handle_queries;
     std::map<std::string, uint32_t> condition_bits; /* name -> bit index (informational) */
     std::vector<FakeObject> objects;

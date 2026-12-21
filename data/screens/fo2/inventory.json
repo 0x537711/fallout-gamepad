@@ -1,5 +1,5 @@
 {
-  "$comment": "Inventory, UX §4.10. Matched by the engine screen tag inventory (innermost tag: the quantity prompt that opens over it is tagged counter and matches the quantity screen). Items are the engine's slot buttons (code_enter 1000+, row-major, 6 rows here); hands and armour are 2600-2602; the portrait button 2500 leaves an opened bag. The engine's verbs are its own press-and-hold click menu (arrow cursor) and its drag targets (hand cursor), and the pad drives both (V01). A tap examines: right click (arrow cursor), click (an arrow-cursor click is Look), right click (hand cursor again). Holding A (nav.hold_menu) right-clicks to the arrow cursor and holds the pointer down on the item, so the engine opens its menu (Look / Use / Unload / Drop / Cancel); up/down move the held pointer one icon, releasing A picks, and the hand cursor comes back. On a list item X drags it onto Item 1 and Y onto Item 2: the engine equips it there, loads ammo into the weapon held there, or puts it into the bag held there. X on armour (query inv.is_armor(pid): 1 for armour, 0 otherwise and when unanswered) drags it onto the Armor slot instead: the engine wears it. On a slot X drags its item onto the last visible list row (list_drop) to unequip it; the engine puts it into the item on that row instead when that is a container.",
+  "$comment": "Inventory, UX §4.10. Matched by the engine screen tag inventory (innermost tag: the quantity prompt that opens over it is tagged counter and matches the quantity screen). Items are the engine's slot buttons (code_enter 1000+, row-major, 6 rows here); hands and armour are 2600-2602; the portrait button 2500 leaves an opened bag. The engine's verbs are its own press-and-hold click menu (arrow cursor) and its drag targets (hand cursor), and the pad drives both (V01). While the pad browses, a box left of the window shows the focused item's examine text (describe: query_text inv.describe(slot code), overlay/describe.h). A tap examines: right click (arrow cursor), click (an arrow-cursor click is Look), right click (hand cursor again). Holding A (nav.hold_menu) right-clicks to the arrow cursor and holds the pointer down on the item, so the engine opens its menu (Look / Use / Unload / Drop / Cancel); up/down move the held pointer one icon, releasing A picks, and the hand cursor comes back. On a list item X drags it onto Item 1 and Y onto Item 2: the engine equips it there, loads ammo into the weapon held there, or puts it into the bag held there. X on armour (query inv.is_armor(pid): 1 for armour, 0 otherwise and when unanswered) drags it onto the Armor slot instead: the engine wears it. On a slot X drags its item onto the last visible list row (list_drop) to unequip it; the engine puts it into the item on that row instead when that is a container.",
   "screen": "inventory",
   "context": "inventory",
   "match": { "screen_tag": "inventory", "modal": true },
@@ -15,6 +15,7 @@
       "type": "list", "label": "Items",
       "bind": { "element": { "code_enter": { "from": 1000, "to": 1005 } } },
       "item_key": "inv.pid",
+      "describe": "inv.describe",
       "empty_fallback": "done",
       "edges": { "up": "edge", "down": "edge", "left": "edge", "right": "equip@memory" },
       "activate": { "do": ["right_click", "click", "right_click"], "label": "hint.examine" },
@@ -38,6 +39,7 @@
     "armor": {
       "type": "button", "label": "Armor",
       "bind": { "element": { "code_enter": 2602 } },
+      "describe": "inv.describe",
       "edges": { "up": "bag_exit", "down": "item1", "left": "items@memory", "right": "item1" },
       "activate": { "do": ["right_click", "click", "right_click"], "label": "hint.examine" },
       "hold_menu": { "prepare": "right_click", "prepare_when": "inv.cursor == 0", "restore": "right_click", "restore_when": "inv.cursor == 1", "highlight": "actmenu" },
@@ -48,6 +50,7 @@
     "item1": {
       "type": "button", "label": "Item 1",
       "bind": { "element": { "code_enter": 2601 } },
+      "describe": "inv.describe",
       "edges": { "up": "armor", "down": "edge", "left": "armor", "right": "item2" },
       "activate": { "do": ["right_click", "click", "right_click"], "label": "hint.examine" },
       "hold_menu": { "prepare": "right_click", "prepare_when": "inv.cursor == 0", "restore": "right_click", "restore_when": "inv.cursor == 1", "highlight": "actmenu" },
@@ -58,6 +61,7 @@
     "item2": {
       "type": "button", "label": "Item 2",
       "bind": { "element": { "code_enter": 2600 } },
+      "describe": "inv.describe",
       "edges": { "up": "edge", "down": "edge", "left": "item1", "right": "done" },
       "activate": { "do": ["right_click", "click", "right_click"], "label": "hint.examine" },
       "hold_menu": { "prepare": "right_click", "prepare_when": "inv.cursor == 0", "restore": "right_click", "restore_when": "inv.cursor == 1", "highlight": "actmenu" },

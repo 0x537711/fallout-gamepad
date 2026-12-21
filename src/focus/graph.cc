@@ -1490,7 +1490,7 @@ void Compiler::parse_node(const cJSON *v, Node &n, int self) {
         "type",     "item_type",   "bind",      "focus_rect",     "edges",    "asym",
         "fallback", "activate",    "secondary", "tertiary",       "on_focus", "bindings",
         "glyph",    "commit",      "label",     "empty_fallback", "item_key", "inc",
-        "dec",      "value_query", "osk",       "hold_menu",      nullptr};
+        "dec",      "value_query", "osk",       "hold_menu",      "describe", nullptr};
     check_keys(v, keys);
 
     std::string type;
@@ -1659,6 +1659,14 @@ void Compiler::parse_node(const cJSON *v, Node &n, int self) {
     get_bool(v, "commit", false, &n.commit);
     get_string(v, "label", false, &n.label);
     get_string(v, "item_key", false, &n.item_key);
+    if (get_string(v, "describe", false, &n.describe)) {
+        Scope sd(*this, "describe");
+        if (!n.focusable() ||
+            (n.bind.kind != BindKind::Element && n.bind.kind != BindKind::RegionList))
+            error(DiagCode::BadValue, "describe needs a focus stop bound to an element or rows");
+        else if (n.describe.empty())
+            error(DiagCode::BadValue, "describe needs a query name");
+    }
     if (get_string(v, "value_query", false, &n.value_query)) {
         Scope sq(*this, "value_query");
         parse_value_query(n, eff);

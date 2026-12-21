@@ -950,6 +950,8 @@ The library always emits it with a 32×16 logical box centred on the tile centre
 - Pixel goldens: `tests/test_hud.cc` renders FakeHost draw lists through the SDL2 software renderer (built-in font, our own art) into `tests/golden/hud_*.png`.
 - Not yet: RT's live item name (no host query yet).
 
+**Item description box (owner request 2026-12-21)** (module `describe`, `src/overlay/describe.{h,cc}`, just before `hud`; `describe.h` is the authority). While the pad browses a screen, a focused node with `describe` (screen graphs: the inventory's list, Armor, Item 1, Item 2; the item picker's list) gets a word-wrapped text box beside the screen's window, left by default: host `query_text(describe, <element code or row>)`, lines separated by `\n`, the first a title above a separator. The fallout2-ce adapter answers `inv.describe` with what the engine's inventory examine gives its stats panel (name, description and extra lines, weight), built without drawing and without running scripts. Placement, width, gap and colours are the `describe` tunable group (`overlay.describe*`); with no room on either side (640×480) it overlaps the window on the preferred side. State JSON `modules.describe` (shown, text, arg, placement, box, lines, cut). Harness: `harness-scripts/fo2/describe.fgps` + `tools/describe-compare.py` (box text = the engine's own examine, item by item).
+
 ### 3.17 Config, telemetry
 
 **Telemetry is dropped (owner, 2026-12-19)**: not built, not scheduled. Config stays.

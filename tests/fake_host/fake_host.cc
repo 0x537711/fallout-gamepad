@@ -84,8 +84,13 @@ fgp_host FakeHost::host() {
         *out = it->second;
         return 1;
     };
-    h.query_text = [](void *u, const char *name, int32_t, char *out, int32_t cap) -> int {
+    h.query_text = [](void *u, const char *name, int32_t arg, char *out, int32_t cap) -> int {
         FakeHost *f = self(u);
+        auto ia = f->text_queries_arg.find(std::make_pair(std::string(name ? name : ""), arg));
+        if (ia != f->text_queries_arg.end() && cap > 0) {
+            copy_cstr(out, (size_t)cap, ia->second);
+            return 1;
+        }
         auto it = f->text_queries.find(name ? name : "");
         if (it == f->text_queries.end() || cap <= 0)
             return 0;

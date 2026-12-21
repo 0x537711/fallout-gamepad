@@ -354,6 +354,11 @@ Rules the validator enforces:
   "Scrolled but nothing changed" is how the runtime sees the true end. Without `item_key` it
   sees the end only when the engine disables the arrow, so the validator warns
   (`list_true_end`).
+- **`describe`.** Names a host `query_text` that describes what the node focuses; the item
+  description box (`overlay/describe.h`) shows its answer beside the window while the pad browses.
+  It is asked with the element code (list items: their slot's code, not their `item_key`
+  identity; single nodes: the code the bind selects) or the row (region lists). Lines are
+  separated by `\n`, the first is the title. No answer means no box (empty slots).
 - **`empty_fallback`.** Required. It is where focus goes when the list is empty.
 - **Scroll arrows** (`scroll_control_of`). Roles are `up`, `down`, `page_up` and `page_down`.
   They are never focus stops.

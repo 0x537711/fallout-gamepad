@@ -42,9 +42,9 @@ constexpr int32_t kCodeBase = 1000;
 
 /* Tunable groups in the order of architecture §3.15; groups not listed follow in declaration
    order. */
-const char *const kGroupOrder[] = {"walk",   "camera",   "ambient", "cycle",   "select", "focus",
-                                   "dest",   "worldmap", "hold",    "repeat",  "stick",  "trigger",
-                                   "radial", "wheel",    "guard",   "overlay", "pointer"};
+const char *const kGroupOrder[] = {
+    "walk",   "camera", "ambient", "cycle",  "select", "focus", "dest",    "worldmap", "hold",
+    "repeat", "stick",  "trigger", "radial", "wheel",  "guard", "overlay", "describe", "pointer"};
 
 /* Colours a colour tunable steps through (overlay.* colours). */
 const uint32_t kPalette[] = {0xFFB000FFu, 0xFFFFFFFFu, 0x40FF40FFu, 0x40E0FFFFu, 0xFF4040FFu,

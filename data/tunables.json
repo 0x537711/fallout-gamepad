@@ -158,6 +158,13 @@
     { "key": "overlay.badge_rim_color", "type": "color", "default": "#101010FF", "unit": "rgba", "group": "overlay", "ux": "UX §6.1 Outline", "doc": "1 px rim around every badge" },
     { "key": "overlay.toast_text_color", "type": "color", "default": "#E6E1C8FF", "unit": "rgba", "group": "overlay", "ux": "UX §6.3 Toasts", "doc": "Toast text colour" },
     { "key": "overlay.toast_back_color", "type": "color", "default": "#000000B4", "unit": "rgba", "group": "overlay", "ux": "UX §6.3 Toasts", "doc": "Dark backing behind toast text" },
+    { "key": "overlay.describe", "type": "bool", "default": true, "unit": "", "group": "describe", "ux": "owner request 2026-12-21, overlay/describe.h", "doc": "Item description box beside the inventory while the pad browses it" },
+    { "key": "overlay.describe_side", "type": "enum", "default": "left", "values": ["left", "right"], "unit": "", "group": "describe", "ux": "overlay/describe.h", "doc": "Side of the inventory window the description box prefers (it takes the other side when there is no room)" },
+    { "key": "overlay.describe_width_px", "type": "int", "default": 180, "min": 100, "max": 400, "unit": "px", "group": "describe", "ux": "overlay/describe.h", "doc": "Description box width in logical px (narrower when the screen edge is closer)" },
+    { "key": "overlay.describe_gap_px", "type": "int", "default": 6, "min": 0, "max": 40, "unit": "px", "group": "describe", "ux": "overlay/describe.h", "doc": "Space between the window and the description box" },
+    { "key": "overlay.describe_text_color", "type": "color", "default": "#3CF800FF", "unit": "rgba", "group": "describe", "ux": "overlay/describe.h", "doc": "Description box text and separator colour (the game's panel green)" },
+    { "key": "overlay.describe_back_color", "type": "color", "default": "#000000D0", "unit": "rgba", "group": "describe", "ux": "overlay/describe.h", "doc": "Description box backing" },
+    { "key": "overlay.describe_rim_color", "type": "color", "default": "#3CF80060", "unit": "rgba", "group": "describe", "ux": "overlay/describe.h", "doc": "Description box 1 px border" },
     { "key": "rumble.strength", "type": "float", "default": 0.5, "min": 0, "max": 1, "unit": "fraction", "group": "rumble", "ux": "UX §7 Rumble, §9.6", "doc": "Rumble strength; 0 disables" }
   ]
 }

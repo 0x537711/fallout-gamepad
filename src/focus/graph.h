@@ -325,6 +325,10 @@ struct Node {
     /* lists */
     Edge empty_fallback;
     std::string item_key; /* query giving each item's identity; empty = element code / row */
+    /* overlay/describe: host query_text naming what is focused here (the item description box),
+     * asked with the element code (list items: their slot's code; single nodes: the bind's
+     * code) or the row (region lists). Empty = no box. */
+    std::string describe;
     std::vector<int> scroll_controls; /* nodes bound as scroll_control_of this list */
     /* adjusters */
     Activation inc, dec;        /* how one step is made, when not by a +/- control */
