@@ -162,6 +162,7 @@ struct Cand {
     double rad = 0, hexes = 0, straight = 0;
     int32_t tx = 0, ty = 0; /* tile centre */
     fgp_path path{};
+    bool exit = false; /* the path enters an exit grid (exit_path_ok) */
 };
 
 struct WalkState {
@@ -199,6 +200,9 @@ struct WalkState {
     double issued_angle = 0;
     std::vector<int32_t> path;
     int32_t path_len = 0, path_start = -1;
+    /* the path of the last accepted move that enters an exit grid (until the next move or map):
+     * its hexes outside the scrollable area are the way out, not bounds violations */
+    std::vector<int32_t> exit_path;
 
     /* queued for the safe point */
     bool pend_move = false;
@@ -209,6 +213,7 @@ struct WalkState {
     Vec2 pend_dir;
     std::vector<int32_t> pend_path;
     int32_t pend_len = 0;
+    bool pend_exit = false;
     IssueRecord pend_rec;
     bool pend_stop = false;
     uint32_t pend_stop_gen = 0;
@@ -267,6 +272,42 @@ bool tile_info(Ctx &ctx, WalkState &s, int32_t tile, fgp_tile_info *out, IssueRe
     return tile >= 0 && ctx.host.query_tile(ctx.host.user, tile, out) == 1 && out->valid;
 }
 
+/* An exit grid on the tile: query_tile's occupant is an FGP_OBJ_EXIT_GRID object. */
+bool exit_grid_at(Ctx &ctx, const fgp_tile_info &ti) {
+    if (ti.occupant == FGP_HANDLE_NONE || !ctx.host.query_object)
+        return false;
+    fgp_object o;
+    std::memset(&o, 0, sizeof o);
+    return ctx.host.query_object(ctx.host.user, ti.occupant, &o) == 1 &&
+           o.kind == FGP_OBJ_EXIT_GRID;
+}
+
+/* The clamp on a path (walk.h step 2): every hex in_scroll_bounds, unless the path enters an
+ * exit grid. The engine leaves the map on the first exit-grid hex the player enters, as after a
+ * click (objectSetLocation sets the map transition), and Fallout 2 maps put their exit grids
+ * beyond the scroll-blocker line that bounds the scrollable area. So the way out may cross that
+ * line, and the hexes after the exit grid are never walked. *exit: the path enters an exit grid
+ * (looked up only when the bounds test fails). */
+bool path_clamp_ok(Ctx &ctx, WalkState &s, IssueRecord &rec, const fgp_path &p, bool *exit) {
+    *exit = false;
+    const int32_t n = std::max(0, std::min(p.tile_count, FGP_PATH_MAX_TILES));
+    bool in = p.tile_count >= p.length;
+    for (int32_t i = 0; in && i < n; ++i) {
+        fgp_tile_info pi;
+        in = tile_info(ctx, s, p.tiles[i], &pi, &rec) && pi.in_scroll_bounds;
+    }
+    if (in)
+        return true;
+    for (int32_t i = 0; i < n; ++i) {
+        fgp_tile_info pi;
+        if (tile_info(ctx, s, p.tiles[i], &pi, &rec) && exit_grid_at(ctx, pi)) {
+            *exit = true;
+            return true;
+        }
+    }
+    return false;
+}
+
 /* ---- events ---- */
 
 void emit_issue(Ctx &ctx, WalkState &s, const IssueRecord &r) {
@@ -298,10 +339,11 @@ void emit_issue(Ctx &ctx, WalkState &s, const IssueRecord &r) {
     std::snprintf(buf, sizeof buf,
                   "{\"event\":\"walk\",\"what\":\"issue\",\"seq\":%llu,\"why\":\"%s\","
                   "\"result\":\"%s\",\"from\":%d,\"tile\":%d,\"run\":%s,\"ray\":%d,"
-                  "\"stick_deg\":%.1f,\"hexes\":%.2f,\"path_len\":%d,\"path_queries\":%d}",
+                  "\"stick_deg\":%.1f,\"hexes\":%.2f,\"path_len\":%d,\"path_queries\":%d,"
+                  "\"exit\":%s}",
                   static_cast<unsigned long long>(r.seq), why_name(r.why), result_name(r.result),
                   r.from_tile, r.tile, r.run ? "true" : "false", r.ray, r.stick_deg, r.hexes,
-                  r.path_len, r.path_queries);
+                  r.path_len, r.path_queries, r.exit ? "true" : "false");
     emit_event(ctx, buf);
     if (s.obs.issue)
         s.obs.issue(s.obs.user, r);
@@ -413,7 +455,8 @@ bool scan_ray(Ctx &ctx, WalkState &s, IssueRecord &rec, double rad, int32_t ray,
             rec.rejections.blocked++;
             continue;
         }
-        if (!ti.in_scroll_bounds) {
+        /* an exit grid beyond the scroll-blocker line is a destination: the way out */
+        if (!ti.in_scroll_bounds && !exit_grid_at(ctx, ti)) {
             rec.rejections.bounds++;
             continue;
         }
@@ -436,16 +479,13 @@ bool scan_ray(Ctx &ctx, WalkState &s, IssueRecord &rec, double rad, int32_t ray,
         }
         /* the clamp holds for the way there too: no hex of the path outside the scrollable area
          * (without EDG data the host's bounds are lines of scroll blockers, which a path to a
-         * tile beyond them would cross; W01 pitfall 6) */
-        bool path_in = p.tile_count >= p.length;
-        for (int32_t i = 0; path_in && i < p.tile_count && i < FGP_PATH_MAX_TILES; ++i) {
-            fgp_tile_info pi;
-            path_in = tile_info(ctx, s, p.tiles[i], &pi, &rec) && pi.in_scroll_bounds;
-        }
-        if (!path_in) {
+         * tile beyond them would cross; W01 pitfall 6), unless the path leaves the map */
+        bool exit = false;
+        if (!path_clamp_ok(ctx, s, rec, p, &exit)) {
             rec.rejections.path_bounds++;
             continue;
         }
+        out->exit = exit;
         out->tile = tile;
         out->ray = ray;
         out->rad = rad;
@@ -454,6 +494,61 @@ bool scan_ray(Ctx &ctx, WalkState &s, IssueRecord &rec, double rad, int32_t ray,
         out->tx = ti.x;
         out->ty = ti.y;
         out->path = p;
+        return true;
+    }
+    return false;
+}
+
+/* The stick's ray beyond the look-ahead, near to far, for the way out of the map: the first
+ * exit-grid tile with a path inside the detour limit. Only when the clamp turned the ray's own
+ * points down (scan_ray found nothing and counted bounds or path_bounds rejections): the band
+ * between the scroll-blocker line and the exit grids can be wider than the look-ahead, and every
+ * point of it short of an exit grid is (rightly) refused. The ray goes as far as a path the host
+ * reports in full (FGP_PATH_MAX_TILES hexes) and ends off the map. No new feel value: pushing
+ * at the line behaves as before wherever no exit grid lies along the stick. */
+bool scan_exit(Ctx &ctx, WalkState &s, IssueRecord &rec, double rad, double lookahead,
+               int32_t ptile, int32_t pcx, int32_t pcy, Cand *out) {
+    const fgp_host_state &hs = ctx.host_state;
+    int32_t prev = -2;
+    int32_t queries = 0;
+    for (long i = std::max(1L, std::lround(lookahead)) + 1; i <= FGP_PATH_MAX_TILES; ++i) {
+        const double k = double(i);
+        const Vec2 off = project(s.lat, rad, k);
+        const int32_t tile =
+            ctx.host.screen_to_tile(ctx.host.user, int32_t(std::lround(hs.player_x + off.x)),
+                                    int32_t(std::lround(hs.player_y + off.y)));
+        if (tile < 0)
+            return false; /* off the map */
+        if (tile == prev || tile == ptile)
+            continue;
+        prev = tile;
+        fgp_tile_info ti;
+        if (!tile_info(ctx, s, tile, &ti, &rec) || !ti.walkable || !exit_grid_at(ctx, ti))
+            continue;
+        if (queries >= kMaxPathQueries)
+            return false;
+        const double straight = hex_length(s.lat, ti.x - pcx, ti.y - pcy);
+        fgp_path p;
+        std::memset(&p, 0, sizeof p);
+        queries++;
+        rec.path_queries++;
+        s.m.path_queries++;
+        if (ctx.host.query_path(ctx.host.user, tile, &p) != 1 || !p.reachable || p.length <= 0)
+            continue;
+        if (!detour_ok(p.length, straight, tv(ctx, s.t.detour_factor), tv(ctx, s.t.detour_add)))
+            continue;
+        bool exit = false;
+        if (!path_clamp_ok(ctx, s, rec, p, &exit) || !exit)
+            continue;
+        out->tile = tile;
+        out->ray = 0;
+        out->rad = rad;
+        out->hexes = k;
+        out->straight = straight;
+        out->tx = ti.x;
+        out->ty = ti.y;
+        out->path = p;
+        out->exit = true;
         return true;
     }
     return false;
@@ -496,6 +591,11 @@ void attempt(Ctx &ctx, WalkState &s, Why why, uint64_t now) {
 
     Cand c;
     bool found = scan_ray(ctx, s, rec, s.angle, 0, lookahead, hs.player_tile, pcx, pcy, &c);
+    if (!found && rec.rejections.bounds + rec.rejections.path_bounds > 0 &&
+        scan_exit(ctx, s, rec, s.angle, lookahead, hs.player_tile, pcx, pcy, &c)) {
+        found = true;
+        s.m.exit_reach++;
+    }
     if (!found && slide > 0) {
         Cand a, b;
         const bool fa =
@@ -531,6 +631,7 @@ void attempt(Ctx &ctx, WalkState &s, Why why, uint64_t now) {
     rec.hexes = c.hexes;
     rec.straight = c.straight;
     rec.path_len = c.path.length;
+    rec.exit = c.exit;
     if (c.hexes + kEps < lookahead)
         s.m.shortened++;
 
@@ -550,6 +651,7 @@ void attempt(Ctx &ctx, WalkState &s, Why why, uint64_t now) {
     s.pend_gen = hs.map_generation;
     s.pend_angle = s.angle;
     s.pend_len = c.path.length;
+    s.pend_exit = c.exit;
     s.pend_path.assign(c.path.tiles,
                        c.path.tiles + std::max(0, std::min(c.path.tile_count, FGP_PATH_MAX_TILES)));
     const double dl = std::hypot(double(c.tx - pcx), double(c.ty - pcy));
@@ -600,6 +702,12 @@ void frame(Ctx &ctx, WalkState &s, uint64_t now) {
     if (tile_info(ctx, s, hs.player_tile, &ti, nullptr))
         f.in_bounds = ti.in_scroll_bounds != 0;
     s.m.frames++;
+    /* on the way out: a hex of the accepted path into an exit grid (path_clamp_ok) */
+    if (!f.in_bounds &&
+        std::find(s.exit_path.begin(), s.exit_path.end(), f.tile) != s.exit_path.end()) {
+        f.in_bounds = true;
+        s.m.exit_path_frames++;
+    }
     if (!f.in_bounds) {
         s.m.bounds_violations++;
         s.m.last_violation_tile = f.tile;
@@ -688,6 +796,7 @@ void w_tick(Ctx &ctx, void *p, uint64_t now) {
     if (s.have_gen && hs.map_generation != s.map_gen) {
         if (s.engaged || s.move_active || s.pend_move || s.stop_open)
             s.m.map_changes++;
+        s.exit_path.clear();
         drop_pending_move(ctx, s);
         s.pend_stop = false;
         s.move_active = false;
@@ -702,6 +811,24 @@ void w_tick(Ctx &ctx, void *p, uint64_t now) {
     }
     s.map_gen = hs.map_generation;
     s.have_gen = true;
+
+    /* the hex map is gone (the world map, after an exit grid to it): no stop can be performed
+     * there and no overshoot trial settles. The move and the stop are void, as on a new map;
+     * coming back loads a map (a new map_generation). */
+    if (hs.player_tile < 0 &&
+        (s.engaged || s.move_active || s.pend_move || s.pend_stop || s.stop_open)) {
+        s.m.left_map++;
+        drop_pending_move(ctx, s);
+        s.pend_stop = false;
+        s.move_active = false;
+        s.dest = -1;
+        s.stop_open = false;
+        s.engaged = false;
+        s.blocked = false;
+        s.run = false;
+        s.lat_open = false;
+        s.exit_path.clear();
+    }
 
     const bool moving = (hs.player_flags & FGP_PF_MOVING) != 0;
     if (s.move_active) {
@@ -883,15 +1010,13 @@ bool recheck_path(Ctx &ctx, WalkState &s, IssueRecord &rec) {
         rec.rejections.unreachable++;
         return false;
     }
-    bool path_in = p.tile_count >= p.length;
-    for (int32_t i = 0; path_in && i < p.tile_count && i < FGP_PATH_MAX_TILES; ++i) {
-        fgp_tile_info pi;
-        path_in = tile_info(ctx, s, p.tiles[i], &pi, &rec) && pi.in_scroll_bounds;
-    }
-    if (!path_in) {
+    bool exit = false;
+    if (!path_clamp_ok(ctx, s, rec, p, &exit)) {
         rec.rejections.path_bounds++;
         return false;
     }
+    s.pend_exit = exit;
+    rec.exit = exit;
     rec.from_tile = now.player_tile;
     rec.path_len = p.length;
     s.pend_len = p.length;
@@ -953,6 +1078,17 @@ void w_safe_point(Ctx &ctx, void *p, fgp_phase phase) {
             s.issued_angle = s.pend_angle;
             s.path = s.pend_path;
             s.path_len = s.pend_len;
+            /* a move on from a hex of the way out (a re-issue on the line, or past it with a
+             * path in bounds) keeps that way: the player stands on it until the next hex */
+            if (std::find(s.exit_path.begin(), s.exit_path.end(), rec.from_tile) ==
+                s.exit_path.end())
+                s.exit_path.clear();
+            if (s.pend_exit) {
+                for (int32_t t : s.pend_path)
+                    if (std::find(s.exit_path.begin(), s.exit_path.end(), t) == s.exit_path.end())
+                        s.exit_path.push_back(t);
+                s.m.exit_moves++;
+            }
             s.path_start = rec.from_tile;
             if (rec.why != Why::Remaining && rec.why != Why::Run) {
                 s.lat_open = true;
@@ -1000,6 +1136,7 @@ void issue_json(cJSON *o, const IssueRecord &r) {
     cJSON_AddNumberToObject(o, "path_len", r.path_len);
     cJSON_AddNumberToObject(o, "path_queries", r.path_queries);
     cJSON_AddNumberToObject(o, "tile_queries", r.tile_queries);
+    cJSON_AddBoolToObject(o, "exit", r.exit);
     add_rejections_json(cJSON_AddObjectToObject(o, "rejections"), r.rejections);
 }
 
@@ -1090,6 +1227,10 @@ void w_dump(Ctx &ctx, void *p, cJSON *o) {
     cJSON_AddNumberToObject(mj, "last_stuck_tile", m.last_stuck_tile);
     cJSON_AddNumberToObject(mj, "stuck_after_release", double(m.stuck_after_release));
     cJSON_AddNumberToObject(mj, "map_changes", double(m.map_changes));
+    cJSON_AddNumberToObject(mj, "left_map", double(m.left_map));
+    cJSON_AddNumberToObject(mj, "exit_moves", double(m.exit_moves));
+    cJSON_AddNumberToObject(mj, "exit_reach", double(m.exit_reach));
+    cJSON_AddNumberToObject(mj, "exit_path_frames", double(m.exit_path_frames));
     cJSON_AddNumberToObject(mj, "handovers", double(m.handovers));
     stats_json(mj, "overshoot", m.overshoots);
     stats_json(mj, "latency_ms", m.latency_ms);

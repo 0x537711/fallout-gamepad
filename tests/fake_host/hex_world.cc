@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <deque>
 #include <map>
@@ -18,6 +19,9 @@ namespace {
  */
 const int32_t kDq[6] = {1, 1, 0, -1, -1, 0};
 const int32_t kDr[6] = {0, -1, -1, 0, 1, 1};
+
+/* handles of the exit-grid objects: this plus the tile */
+constexpr fgp_handle kExitHandleBase = 0x10000;
 
 HexWorld *world(void *u) {
     return static_cast<HexWorld *>(static_cast<FakeHost *>(u));
@@ -120,6 +124,17 @@ void HexWorld::sprite(int32_t *x, int32_t *y) const {
     }
 }
 
+void HexWorld::set_exit(int32_t t) {
+    if (!exits_.insert(t).second)
+        return;
+    FakeObject o;
+    o.obj.handle = kExitHandleBase + fgp_handle(t);
+    o.obj.kind = FGP_OBJ_EXIT_GRID;
+    o.obj.tile = t;
+    std::snprintf(o.obj.name, sizeof o.obj.name, "Exit Grid");
+    objects.push_back(o);
+}
+
 void HexWorld::advance(double ms) {
     if (!moving)
         return;
@@ -144,6 +159,20 @@ void HexWorld::advance(double ms) {
         player = path.front();
         path.erase(path.begin());
         entered.push_back(player);
+        if (is_exit(player)) { /* the engine leaves the map on an exit-grid tile */
+            exits_taken.push_back(player);
+            moving = running = false;
+            path.clear();
+            progress = 0;
+            stop_after = SIZE_MAX;
+            if (exit_to_worldmap) {
+                state.player_tile = -1;
+            } else {
+                player = exit_arrival;
+                state.map_generation++;
+            }
+            break;
+        }
         if (stop_after != SIZE_MAX && stop_after > 0)
             --stop_after;
         if (path.empty() || stop_after == 0) {
@@ -188,7 +217,7 @@ fgp_host HexWorld::host() {
         w->centre(t, &out->x, &out->y);
         out->walkable = w->is_wall(t) ? 0 : 1;
         out->in_scroll_bounds = w->in_bounds(t) ? 1 : 0;
-        out->occupant = FGP_HANDLE_NONE;
+        out->occupant = w->is_exit(t) ? kExitHandleBase + fgp_handle(t) : FGP_HANDLE_NONE;
         return 1;
     };
     h.screen_to_tile = [](void *u, int32_t x, int32_t y) -> int32_t {

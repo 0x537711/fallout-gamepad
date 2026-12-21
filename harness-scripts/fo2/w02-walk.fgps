@@ -3,8 +3,11 @@
 #   fo-dev-run -g fallout2 -L fo2/arroyo-temple -l 1 -x <this> -o <dir>
 # Drives the left stick only (the walk module sends the destinations). Mechanical checks: the
 # player walks, never stands on a tile outside the scrollable area (walk.measure.bounds_violations,
-# checked every frame), no stuck state, no map change; release stops within a hex. Measurements
-# (overshoot, latency, rejections) are in the dumps (modules.walk.measure); no pass mark on them.
+# checked every frame; the way out through an exit grid is exempt), no stuck state; release stops
+# within a hex. The north-west run takes the temple's exit grid, as a click on it would (exit grids
+# pass the clamp since the exit-grid fix), so the later legs run in the temple and back out: map
+# changes are counted, not gated. Measurements (overshoot, latency, rejections) are in the dumps
+# (modules.walk.measure); no pass mark on them.
 profile fo2
 timeout 240s
 wait_until screen=mainmenu 90s
@@ -71,5 +74,5 @@ wait_until host.player_moving=false 5s
 wait 500ms
 dump w02-end
 expect walk.measure.bounds_violations=0 walk.measure.stuck=0 walk.measure.stuck_after_release=0
-expect walk.measure.map_changes=0 walk.measure.refused=0 walk.phase=idle
+expect walk.measure.exit_moves>=1 walk.measure.refused=0 walk.phase=idle
 exit

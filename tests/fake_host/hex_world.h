@@ -22,7 +22,11 @@
  * between hexes), player_flags (MOVING, RUNNING, CAN_RUN unless can_run is false, SNEAKING)
  * advance(ms) moves the player: walk_hps / run_hps hexes per second; the tile changes once the
  * sprite has covered a full hex. A next hex that has become a wall ends the move there
- * (keep_path) or re-paths to the target (the original engine's rule). */
+ * (keep_path) or re-paths to the target (the original engine's rule).
+ * Exit grids (set_exit): query_tile's occupant is an FGP_OBJ_EXIT_GRID object (in `objects`);
+ * entering one leaves the map as the engine does (objectSetLocation sets the map transition):
+ * the move ends, the player is placed on exit_arrival and map_generation goes up (or, with
+ * exit_to_worldmap, the hex map goes away: state.player_tile = -1). */
 
 #include "fake_host/fake_host.h"
 
@@ -58,6 +62,9 @@ public:
     /** A single tile outside the scrollable area although walkable (a scroll-blocker object:
      *  Fallout 2 maps without EDG data). */
     void set_blocker(int32_t t) { blockers_.insert(t); }
+    /** An exit grid on the tile (adds its object to `objects`). */
+    void set_exit(int32_t t);
+    bool is_exit(int32_t t) const { return exits_.count(t) != 0; }
     void place(int32_t t);
 
     /** Advance the walk by `ms`. */
@@ -85,7 +92,10 @@ public:
 
     /* ---- recorded ---- */
     std::vector<double> perform_ms;
-    std::vector<int32_t> entered; /* tiles entered, in order */
+    std::vector<int32_t> entered;     /* tiles entered, in order */
+    std::vector<int32_t> exits_taken; /* exit-grid tiles entered (each one a map change) */
+    int32_t exit_arrival = 0;         /* the player's tile on the new map */
+    bool exit_to_worldmap = false;    /* exits open the world map: player_tile -1, same map */
 
     /* ---- walk state ---- */
     int32_t player = 0;
@@ -104,6 +114,7 @@ private:
     int32_t cols_, rows_;
     std::set<int32_t> walls_;
     std::set<int32_t> blockers_;
+    std::set<int32_t> exits_;
     int32_t bq0_ = -1, br0_ = -1, bq1_ = -1, br1_ = -1;
     void sprite(int32_t *x, int32_t *y) const;
 };

@@ -282,6 +282,84 @@ TEST_CASE("walk: a line of scroll blockers is not crossed (the path is clamped t
     CHECK(wk::phase(*r.ctx) == wk::Phase::Blocked);
 }
 
+namespace {
+
+/* The scroll-blocker line of the test above (q = 32 - r / 2: two hexes east of the player at
+ * row 20) and a line of exit grids `gap` hexes beyond it, as Fallout 2 maps lay them out
+ * (Klamath downtown: the line about 5 hexes short of the exit grids). */
+void blocker_line_and_exits(WalkRig &r, int32_t gap) {
+    for (int32_t row = 0; row < 40; ++row) {
+        r.w.set_blocker(r.w.tile(32 - row / 2, row));
+        const int32_t q = 32 - row / 2 + gap;
+        if (q < 40)
+            r.w.set_exit(r.w.tile(q, row));
+    }
+    r.w.exit_arrival = r.w.tile(5, 5);
+}
+
+} // namespace
+
+TEST_CASE("walk: an exit grid beyond the scroll-blocker line is walked onto (the way out)") {
+    /* within the look-ahead: the stick's own ray takes the exit grid across the line */
+    WalkRig r;
+    blocker_line_and_exits(r, 2);
+    r.push(0, 1.0);
+    r.run(3000);
+    REQUIRE(r.w.exits_taken.size() == 1);
+    CHECK(r.w.exits_taken[0] == r.w.tile(24, 20));
+    CHECK(r.w.player == r.w.tile(5, 5));
+    CHECK(r.m().map_changes == 1);
+    CHECK(r.m().exit_moves >= 1);
+    CHECK(r.m().bounds_violations == 0); /* the blocker hex on the way out is not a violation */
+    CHECK(r.m().exit_path_frames > 0);
+    bool exit_issue = false;
+    for (const auto &i : r.issues)
+        exit_issue = exit_issue || (i.result == wk::Result::Accepted && i.exit);
+    CHECK(exit_issue);
+
+    /* beyond the look-ahead (the default 4): the ray is followed to the exit grid, the slides
+     * along the line are not taken */
+    WalkRig f;
+    blocker_line_and_exits(f, 7);
+    f.push(0, 1.0);
+    f.run(5000);
+    REQUIRE(f.w.exits_taken.size() == 1);
+    CHECK(f.w.exits_taken[0] == f.w.tile(29, 20));
+    CHECK(f.m().exit_reach >= 1);
+    CHECK(f.m().bounds_violations == 0);
+    CHECK(f.m().slides == 0);
+
+    /* diagonally into the line: still out through the exit grids */
+    WalkRig d;
+    blocker_line_and_exits(d, 3);
+    d.push(30, 1.0);
+    d.run(5000);
+    CHECK(d.w.exits_taken.size() == 1);
+    CHECK(d.m().bounds_violations == 0);
+
+    /* an exit grid to the world map: the hex map goes away mid-walk, the stop that cannot be
+     * performed there is void and the walk is idle (not "stopping" for the whole world map) */
+    WalkRig m;
+    blocker_line_and_exits(m, 2);
+    m.w.exit_to_worldmap = true;
+    m.push(0, 1.0);
+    m.run(3000);
+    REQUIRE(m.w.exits_taken.size() == 1);
+    m.stick(0, 0);
+    m.run(500);
+    CHECK(wk::phase(*m.ctx) == wk::Phase::Idle);
+    CHECK(m.m().left_map == 1);
+    CHECK(m.m().bounds_violations == 0);
+
+    /* pushing away from the exits never takes one; without exit grids the line holds (above) */
+    WalkRig a;
+    blocker_line_and_exits(a, 2);
+    a.push(180, 1.0);
+    a.run(3000);
+    CHECK(a.w.exits_taken.empty());
+    CHECK(a.m().exit_moves == 0);
+}
+
 TEST_CASE("walk: detours are rejected, a wall is walked up to, slides, then stops") {
     WalkRig r;
     /* a wall three hexes east of the player, rows 0..37 (the way round is at the far end) */

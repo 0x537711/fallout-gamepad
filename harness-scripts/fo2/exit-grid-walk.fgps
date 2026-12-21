@@ -1,0 +1,40 @@
+# fgps v1
+# Stick-walk onto an exit grid (owner bug: "impossible to approach area exit grids with the
+# stick"). Fixture fo2/arroyo-temple (harness-scripts/saves.md), slot 1; the map change writes
+# data/maps/*.SAV, so run it in a private copy of the game dir:
+#   fo-dev-run -g <private copy> -L fo2/arroyo-temple -l 1 -x <this> -o <dir>
+# The "Temple: Foyer" exit grid lies 9 hexes up-left of the start, beyond the scroll-blocker line.
+# Pushing the left stick at it walks onto it and the engine loads the temple map, as after a click
+# on the grid. Mechanical checks: the map changes, the way out is no bounds violation.
+profile fo2
+timeout 180s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+# slot 1, whatever slot data/savegame/slotdat.ini remembers: page 1, first slot
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+expect host.player_tile=17488 walk.available=true walk.phase=idle
+dump exit-grid-start
+stick left -0.72 -0.69 8s
+wait_until host.map_generation>3 host.player_tile>=0 context=world.walk 30s
+wait 1s
+dump exit-grid-after
+expect walk.measure.exit_moves>=1 walk.measure.bounds_violations=0 walk.measure.stuck=0
+expect host.player_tile!=17488
+exit

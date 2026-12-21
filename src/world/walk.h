@@ -17,6 +17,13 @@
  *      path query (3) every hex of the path must be in_scroll_bounds too: without EDG data the
  *      host's bounds are lines of scroll-blocker tiles (W01 pitfall 6), and a destination beyond
  *      such a line passes the tile test while its path crosses the line.
+ *      Exit grids are the exception (owner: walking onto one leaves the map, as a click would):
+ *      a destination on an exit grid, and a path that enters one, pass the clamp. Fallout 2 maps
+ *      put the exit grids beyond the scroll-blocker line, so the way out crosses it; the engine
+ *      changes the map on the first exit-grid hex entered. When the clamp refuses every point of
+ *      the stick's ray, the ray is followed beyond the look-ahead to the first exit grid along
+ *      it (the band between the line and the grids can be wider than the look-ahead). The
+ *      hexes of such a path are not counted as bounds violations.
  *   3. Detour limit. query_path from the player: reachable and
  *      length <= walk.detour_factor x straight + walk.detour_add (straight = hex_length between
  *      the tile centres). A rejected point also falls back to the next shorter one, so pushing at
@@ -142,6 +149,7 @@ struct IssueRecord {
     int32_t path_len = 0;
     int32_t path_queries = 0;
     int32_t tile_queries = 0;
+    bool exit = false; /* the path enters an exit grid (exempt from the bounds clamp) */
     Rejections rejections;
 };
 
@@ -197,6 +205,11 @@ struct Measure {
     int32_t last_stuck_tile = -1;
     uint64_t stuck_after_release = 0; /* still moving 1 s after a stop was performed */
     uint64_t map_changes = 0;         /* map_generation changed while the walk was active */
+    uint64_t left_map = 0;   /* the hex map went away (player_tile < 0) while the walk was active */
+    uint64_t exit_moves = 0; /* accepted moves whose path enters an exit grid */
+    uint64_t exit_reach = 0; /* exit destinations found beyond the look-ahead (scan_exit) */
+    uint64_t exit_path_frames = 0;    /* frames out of bounds on the path of an exit move (not
+                                         bounds violations) */
     uint64_t handovers = 0;           /* an act on the focus took over the walk */
     std::vector<int32_t> overshoots;  /* settled release stops, in order */
     std::vector<uint32_t> latency_ms; /* attempt accepted -> first frame moving in its direction */

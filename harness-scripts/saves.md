@@ -285,3 +285,10 @@ and adds it to the party (`partyMemberAdd`) unless `FGP_DEV_NO_PARTY` is set. Th
 
 Sulik reports Coward as unsupported (`party.txt`): that disposition button is disabled in his
 Combat Control panel. The scripts walk the panel without pressing its buttons (`activate=none`).
+
+## Exit grids (stick-walk)
+
+`fo2/exit-grid-walk.fgps` (`fo2/arroyo-temple`: the "Temple: Foyer" exit grid up-left of 17488)
+and `fo2/exit-grid-walk-worldmap.fgps` (`fo2/klamath-downtown`: the street's exit grids east of
+25075, to the world map) walk onto an exit grid with the stick. Run them in a private game dir:
+the map change writes `data/maps/*.SAV`.
