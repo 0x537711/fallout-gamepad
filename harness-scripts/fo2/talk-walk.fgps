@@ -1,0 +1,52 @@
+# fgps v1
+# Talk from a distance: the pad's Talk (A on a critter) is the engine's actionTalk (actions.cc),
+# the routine the mouse's arrow click and action-menu Talk call (game_mouse.cc). Outside combat it
+# walks only when the critter is 9 or more hexes away or the line to it is blocked; nearer, the
+# dialogue opens where the player stands. Fixture save fo2/arroyo-village (harness-scripts/saves.md):
+#   fo-dev-run -g fallout2 -L fo2/arroyo-village -l 21 -x <this> -o <dir> -- --dev-load-game=21
+# 1. Near: 6 hexes right of the start the Arroyo Villager is 8 hexes away. Talk: the dialogue
+#    opens and the player has not moved.
+# 2. Far: 6 hexes further right it is 14 hexes away. Talk: the player walks first, and the
+#    dialogue opens on a different tile.
+profile fo2
+timeout 240s
+wait_until host.player_tile>=0 context=world.walk 120s
+wait 2s
+
+# 1. Near
+move_to @192,0
+wait_until engine.walk.moving=false 10s
+wait 1s
+expect host.player_tile=21111
+hold_with lb stick right -1.0 0.0 300ms
+step
+expect world_focus.name="Arroyo Villager"
+press a
+wait_until conditions=dialog 20s
+dump talk-near
+expect host.player_tile=21111
+wait 1s
+step
+# the last reply ends the conversation
+press dpad_up
+step
+press a
+wait_until conditions=!dialog 10s
+wait 1s
+
+# 2. Far
+move_to @192,0
+wait_until engine.walk.moving=false 10s
+wait 1s
+expect host.player_tile=21705
+hold_with lb stick right -1.0 0.0 300ms
+step
+expect world_focus.name="Arroyo Villager"
+press a
+wait_until engine.walk.moving=true 5s
+expect conditions=!dialog
+dump talk-far-walking
+wait_until conditions=dialog 30s
+dump talk-far
+expect host.player_tile!=21705
+exit
