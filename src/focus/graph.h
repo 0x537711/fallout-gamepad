@@ -338,6 +338,7 @@ struct Node {
         bool on = false;
         std::string wheel;
         std::string name_query;
+        std::string label; /* word beside the held-A badge on the focused node ("Actions") */
         std::vector<WheelVerb> verbs;
     } hold_wheel;
     std::vector<Binding> bindings;

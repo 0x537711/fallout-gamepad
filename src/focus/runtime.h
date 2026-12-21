@@ -214,6 +214,12 @@ bool run_wheel_verb(Ctx &ctx, uint32_t token, const std::string &verb);
  *  opens no wheel: the node has no hold_wheel). false when there is no graph frame. */
 bool request_activate(Ctx &ctx);
 
+/** The word beside a badge of the focused node (overlay/hud.h): `action` "nav.activate",
+ *  "nav.secondary" or "nav.tertiary" gives that activation's label (an if activation: the label
+ *  of the branch its rule picks now for the focused target, else its own); "hold" gives
+ *  hold_wheel.label. "" when there is none, or no graph frame. */
+std::string badge_label(Ctx &ctx, const std::string &action);
+
 /** A menu: activation (the engine's press-and-hold menu, picked with the held pointer) is in
  *  progress; the screen takes no other activation meanwhile. */
 bool menu_pick_busy(Ctx &ctx);

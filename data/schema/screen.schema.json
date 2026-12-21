@@ -400,6 +400,7 @@
           "properties": {
             "wheel": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$", "description": "Wheel data file id (data/wheels/<id>.json)." },
             "name_query": { "type": "string", "pattern": "^[a-z_][a-z0-9_.]*$", "description": "Host query_text naming the target, asked with its element code; the first line is drawn in the wheel's centre." },
+            "label": { "type": "string", "description": "Word beside the held-A badge of the focused node (\"Actions\")." },
             "verbs": {
               "type": "object",
               "additionalProperties": {

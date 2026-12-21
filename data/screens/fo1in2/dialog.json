@@ -11,8 +11,8 @@
       "focus_rect": { "pad": [24, 44, 21, 6] },
       "edges": { "up": "barter", "down": "edge", "left": "replies@memory", "right": "edge" },
       "fallback": "combat_control",
-      "secondary": { "do": "key:b", "label": "hint.barter" },
-      "tertiary": { "do": "click:review", "label": "hint.review" },
+      "secondary": { "do": "key:b", "label": "Barter" },
+      "tertiary": { "do": "click:review", "label": "Review" },
       "asym": ["left"],
       "glyph": { "anchor": "on_button", "focus": "nav.activate" }
     }

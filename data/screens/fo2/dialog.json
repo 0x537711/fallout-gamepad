@@ -46,11 +46,11 @@
       },
       "secondary": {
         "do": "key:b",
-        "label": "hint.barter"
+        "label": "Barter"
       },
       "tertiary": {
         "do": "click:review",
-        "label": "hint.review"
+        "label": "Review"
       },
       "glyph": {
         "anchor": "left_outer",
@@ -86,11 +86,11 @@
       },
       "secondary": {
         "do": "key:b",
-        "label": "hint.barter"
+        "label": "Barter"
       },
       "tertiary": {
         "do": "click:review",
-        "label": "hint.review"
+        "label": "Review"
       },
       "glyph": {
         "anchor": "on_button",
@@ -127,11 +127,11 @@
       "activate": "click",
       "secondary": {
         "do": "key:b",
-        "label": "hint.barter"
+        "label": "Barter"
       },
       "tertiary": {
         "do": "click:review",
-        "label": "hint.review"
+        "label": "Review"
       },
       "glyph": {
         "anchor": "on_button",
@@ -170,11 +170,11 @@
       "activate": "click",
       "secondary": {
         "do": "key:b",
-        "label": "hint.barter"
+        "label": "Barter"
       },
       "tertiary": {
         "do": "click:review",
-        "label": "hint.review"
+        "label": "Review"
       },
       "asym": [
         "left"

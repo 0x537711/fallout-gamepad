@@ -16,9 +16,9 @@
       "value_query": "counter.value",
       "edges": { "up": "edge", "down": "all", "left": "adjust:-1", "right": "adjust:+1",
                  "page_up": "adjust:-10", "page_down": "adjust:+10" },
-      "activate": { "do": "click:done", "label": "hint.accept" },
-      "secondary": { "do": "key:1", "label": "hint.minimum" },
-      "tertiary": { "do": "click:all", "label": "hint.all" },
+      "activate": { "do": "click:done", "label": "Done" },
+      "secondary": { "do": "key:1", "label": "One" },
+      "tertiary": { "do": "click:all", "label": "All" },
       "glyph": { "anchor": "ends", "focus": "nav.left" }
     },
     "minus": {
@@ -33,8 +33,8 @@
       "fallback": "done",
       "edges": { "up": "value", "down": "done", "left": "edge", "right": "done" },
       "asym": ["down", "right"],
-      "secondary": { "do": "key:1", "label": "hint.minimum" },
-      "tertiary": { "do": "click:all", "label": "hint.all" },
+      "secondary": { "do": "key:1", "label": "One" },
+      "tertiary": { "do": "click:all", "label": "All" },
       "glyph": { "anchor": "on_button", "focus": "nav.activate", "always": "nav.tertiary" }
     },
     "done": {
@@ -42,8 +42,8 @@
       "bind": { "element": { "code_up": 500 } },
       "edges": { "up": "value", "down": "cancel", "left": "edge", "right": "cancel" },
       "asym": ["up"],
-      "secondary": { "do": "key:1", "label": "hint.minimum" },
-      "tertiary": { "do": "click:all", "label": "hint.all" },
+      "secondary": { "do": "key:1", "label": "One" },
+      "tertiary": { "do": "click:all", "label": "All" },
       "glyph": { "anchor": "on_button", "focus": "nav.activate" }
     },
     "cancel": {

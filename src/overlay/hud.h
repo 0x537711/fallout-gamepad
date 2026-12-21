@@ -23,7 +23,18 @@
  * item) its glyph.focus action as an amber badge, plus X / Y badges beside it for secondary /
  * tertiary activations that no node on the screen wears as an always badge. Anchors place the
  * badge against the node's click rect (focus::badge_rect); ends: the arrow pair at both ends;
- * between: one RS badge between a list's two scroll controls. A badge whose action comes from a
+ * between: one RS badge between a list's two scroll controls.
+ *
+ * WORDS (owner request 2026-12-21, overlay.badge_labels): when the screen names what the focused
+ * node's buttons do (activation labels, followed through `if` for the focused target, and
+ * hold_wheel.label; focus::badge_label), its focus badges (A, X / Y, and the held A that opens
+ * the item wheel, with the hold arc) are drawn instead as a small legend, one "[glyph] word" per
+ * row, outside the node on its right (its left when the screen edge is closer), so it covers no
+ * neighbouring list row. Words use the overlay's own font (overlay/ttf.h) at
+ * overlay.badge_label_px, sharp at the window's resolution. Always badges stay where they are.
+ * State JSON focus_labels: "a Wear, x Wear, y Item 2, a(hold) Actions".
+ *
+ * A badge whose action comes from a
  * hold-type slot gets the hold arc. While the item wheel is open on such a screen, none of these
  * badges are drawn (the wheel draws its own).
  *
@@ -48,8 +59,8 @@
  * Text is the game's interface font (host rasterize_text, cached per text, colour and palette
  * generation), else the built-in 6x10 font.
  *
- * State JSON `hud`: badges (count), world_badge ("a Use" or ""), fallback_badge, toast,
- * drawn_cmds.
+ * State JSON `hud`: badges (count), world_badge ("a Use" or ""), focus_labels, fallback_badge,
+ * toast, drawn_cmds.
  */
 #ifndef FGP_OVERLAY_HUD_H
 #define FGP_OVERLAY_HUD_H

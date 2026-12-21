@@ -192,7 +192,12 @@ centre inside the rect.
     value, else its element code). Off lists it gets 0. An unanswered query counts as 0, so name
     the rule after the case that needs the host (inventory X:
     `{"if": "inv.is_armor", "then": "drag:armor", "else": "drag:item1"}`)
-  - `{"do": …, "label": "…"}` (the label is inert since the hint bar went, 2026-12-19)
+  - `{"do": …, "label": "…"}`: the label is a short plain word ("Wear", "Item 1", "Look") drawn
+    beside the badge of that activation's button when the node has focus (owner request
+    2026-12-21; the hint bar it once fed went on 2026-12-19). Inside an `if`, label the
+    branches: the word follows the branch the rule picks for the focused item. When any of the
+    focused node's badges has a word, they are all drawn as a small legend beside the node
+    instead of at the glyph anchor (overlay/hud.h). `hold_wheel.label` names the held A.
 - Mark exactly one node `"commit": true` when the screen has a Done/Accept that Menu should press.
 - `hold_wheel` opens the library's item wheel on the node when A is held (the context binds A as
   `{"tap": "nav.activate", "wheel": "radial.open:item", "aim": "left"}`): `wheel` names the

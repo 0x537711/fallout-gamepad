@@ -943,7 +943,7 @@ Regions in LB/RB order: Items → Slots → Done.
 
 - **Item wheel** (hold A past `hold.action_wheel_ms`; `data/wheels/item.json`): up Use, right Unload, down Drop, left Look, up-left Wear, down-left Item 1, down-right Item 2, up-right Take off. The left stick steers; letting go of A over a wedge picks, a centred release closes with nothing done (`wheel.action_stay_open`), B closes. Verbs the item does not have are dimmed, not removed. Look / Use / Unload / Drop are exactly the engine's click menu for that item (`inventoryWindowOpenContextMenu`: query `inv.menu.<verb>`) and are picked in that menu with the held pointer, so Drop on a stack gets the engine's quantity prompt. Wear / Item 1 / Item 2 / Take off are the drags X and Y make.
 - **Bindings:** RS scrolls; LT/RT page. B closes the wheel if open, leaves a bag if inside one, otherwise is Done.
-- **Glyphs:** A beside the focused row, with X and Y beside it when the row has them; B on Done; RS on the scroll arrows. The wheel draws its own glyphs.
+- **Glyphs:** the focused item or slot shows its buttons with a word each, as a small legend to its right (owner request 2026-12-21): armour "A Wear, X Wear, Y Item 2, hold A Actions"; other items "A Look, X Item 1, Y Item 2, hold A Actions"; a slot "A Look, X Take off, Y Look, hold A Actions". B on Done; RS on the scroll arrows. The wheel draws its own glyphs. `overlay.badge_labels` turns the words off (glyphs only, as before).
 - **Edge cases:** opening the inventory in combat costs AP by the original rules; the screen title area shows the cost paid. Tier 2: the description follows focus after a 500 ms dwell, as BG3's tooltip does (a setting).
 
 ### 4.11 Item picker ("Use item on…")

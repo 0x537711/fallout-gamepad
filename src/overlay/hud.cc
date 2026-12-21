@@ -13,6 +13,7 @@
 #include "input/gesture.h"
 #include "overlay/drawlist.h"
 #include "overlay/glyphs.h"
+#include "overlay/ttf.h"
 #include "pointer/arbiter.h"
 #include "tuning/tunables.h"
 #include "widgets/wheel.h"
@@ -41,6 +42,10 @@ namespace {
 constexpr int kAtlasImage = 2;
 constexpr int kTextImageFirst = 400;
 constexpr int kTextImageCount = 48;
+constexpr int kLabelImageFirst = kTextImageFirst + kTextImageCount; /* crisp badge words */
+constexpr int kLabelImageCount = 16;
+constexpr float kRefOutputH = 1080.0f; /* overlay.badge_label_px is given for a 1080-line window */
+constexpr int kMinLabelEm = 8;         /* smallest crisp word, output px: still legible */
 
 /* Layout in logical px (UX §6.1), not feel values. */
 constexpr int kGap = 3;   /* between a glyph and its word, or between two badges */
@@ -57,6 +62,17 @@ struct Style {
     int toast_ms = 0, fade_ms = 0;
     uint32_t badge = 0, badge_focus = 0, rim = 0, text = 0, back = 0;
     uint32_t label = 0, label_back = 0; /* the world label's colours (overlay.focus_*) */
+    bool badge_labels = true;           /* words beside the focused node's badges */
+    int badge_label_px = 0;
+};
+
+/* A crisp badge word (ttf, output px). */
+struct LabelImg {
+    std::string text;
+    int em = 0;
+    uint32_t rgba = 0;
+    int id = 0, w = 0, h = 0;
+    uint64_t used = 0;
 };
 
 struct TextImg {
@@ -72,6 +88,7 @@ struct State {
     Style st;
     int atlas_scale = 0;
     std::vector<TextImg> texts;
+    std::vector<LabelImg> labels;
     uint64_t text_clock = 0;
     bool pad_seen = false;
     /* toast */
@@ -80,6 +97,7 @@ struct State {
     uint32_t disconnects = 0;
     /* last tick, for the state JSON and the audit */
     std::string world_badge;
+    std::string focus_labels; /* the focused node's labelled badges, "a Wear, x Wear, ..." */
     bool fallback_badge = false;
     int badges = 0, cmds = 0, items = 0;
 };
@@ -113,6 +131,8 @@ void read_style(Ctx &ctx, Style &s) {
     s.back = col(ctx, "overlay.toast_back_color", 0x000000B4u);
     s.label = col(ctx, "overlay.focus_color", 0xFFB000FFu);
     s.label_back = col(ctx, "overlay.focus_rim_color", 0x101010FFu);
+    s.badge_labels = tunables::get(ctx, "overlay.badge_labels", 1) != 0;
+    s.badge_label_px = static_cast<int>(tunables::get(ctx, "overlay.badge_label_px", 0));
 }
 
 const char *family(Ctx &ctx, const Style &s) {
@@ -385,6 +405,141 @@ bool paint_hold_menu_badge(Ctx &ctx, State &s, BadgeCtx &b, const focus::LiveVie
     return true;
 }
 
+/* ---- the focused node's labelled badges ------------------------------------------------- */
+
+/* One badge of the focused node with its word: "[A] Wear". */
+struct LegendRow {
+    std::string glyph, label, input;
+    bool hold = false;
+};
+
+/* Crisp raster of `text` at em `em` (output px), cached; nullptr when the font is unavailable. */
+const LabelImg *label_raster(State &s, DrawList &dl, const std::string &text, int em,
+                             uint32_t rgba) {
+    if (text.empty() || !ttf::available(ttf::kSans))
+        return nullptr;
+    /* never reallocated, so the pointers a legend holds stay valid while it is laid out */
+    s.labels.reserve(kLabelImageCount);
+    for (LabelImg &l : s.labels)
+        if (l.text == text && l.em == em && l.rgba == rgba && dl.has_image(l.id)) {
+            l.used = ++s.text_clock;
+            return &l;
+        }
+    std::vector<uint8_t> px;
+    int w = 0, h = 0;
+    if (!ttf::render(ttf::kSans, static_cast<float>(em), text, rgba, &px, &w, &h))
+        return nullptr;
+    LabelImg *slot;
+    if (static_cast<int>(s.labels.size()) < kLabelImageCount) {
+        s.labels.push_back(LabelImg());
+        slot = &s.labels.back();
+        slot->id = kLabelImageFirst + static_cast<int>(s.labels.size()) - 1;
+    } else {
+        slot = &*std::min_element(
+            s.labels.begin(), s.labels.end(),
+            [](const LabelImg &a, const LabelImg &b) { return a.used < b.used; });
+    }
+    dl.set_image(slot->id, w, h, px.data());
+    slot->text = text;
+    slot->em = em;
+    slot->rgba = rgba;
+    slot->w = w;
+    slot->h = h;
+    slot->used = ++s.text_clock;
+    return slot;
+}
+
+/* The focused node's badges as a small legend, one "[glyph] word" per row, outside the node on
+ * its right (on its left when the screen edge is closer), so it covers no neighbouring list row.
+ * Glyphs are drawn in logical px like every badge; words in output px with the overlay's own
+ * font, sharp at the window's resolution (the built-in font when that is unavailable). */
+void paint_legend(Ctx &ctx, State &s, Painter &p, const fgp_rect &r,
+                  const std::vector<LegendRow> &rows) {
+    const fgp_host_state &hs = ctx.host_state;
+    const float os = hs.output_scale > 0.0f ? hs.output_scale : 1.0f;
+    const int vx = hs.output_viewport.w > 0 ? hs.output_viewport.x : 0;
+    const int vy = hs.output_viewport.h > 0 ? hs.output_viewport.y : 0;
+    const float out_h = hs.output_h > 0 ? static_cast<float>(hs.output_h) : hs.screen_h * os;
+    const int em = std::max(
+        kMinLabelEm, static_cast<int>(std::lround(s.st.badge_label_px * out_h / kRefOutputH)));
+    const int k = s.st.k;
+    const ttf::Metrics m = ttf::metrics(ttf::kSans, static_cast<float>(em));
+    struct Laid {
+        const LabelImg *img = nullptr;
+        int gw = 0, gh = 0, tw = 0; /* logical px */
+    };
+    std::vector<Laid> laid(rows.size());
+    int row_h = 0, w = 0;
+    for (size_t i = 0; i < rows.size(); ++i) {
+        fgp_rect g;
+        if (!glyph_rect(ctx, s, rows[i].glyph, &g))
+            continue;
+        Laid &l = laid[i];
+        l.gw = g.w * k;
+        l.gh = g.h * k;
+        l.img = label_raster(s, *p.dl, rows[i].label, em, fade(s.st.label, 1.0f));
+        if (l.img)
+            l.tw = static_cast<int>(std::ceil((l.img->w) / os));
+        else
+            l.tw = static_cast<int>(rows[i].label.size()) * kFontCellW;
+        const int th =
+            l.img ? static_cast<int>(std::ceil((m.ascent + m.descent) / os)) : kFontCellH;
+        row_h = std::max(row_h, std::max(l.gh, th));
+        w = std::max(w, l.gw + (rows[i].label.empty() ? 0 : kGap + l.tw));
+    }
+    if (row_h <= 0)
+        return;
+    const int pad = 2;
+    row_h += 2; /* room for the glyph rim and the hold arc */
+    const int box_w = w + 2 * pad, box_h = static_cast<int>(rows.size()) * row_h + 2 * pad;
+    int x = r.x + r.w + focus::kBadgeOutside;
+    if (x + box_w > hs.screen_w)
+        x = r.x - focus::kBadgeOutside - box_w;
+    x = std::max(0, x);
+    const int y = std::max(0, std::min(r.y, hs.screen_h - box_h));
+    p.dl->rect_fill(FGP_SPACE_LOGICAL, {x, y, box_w, box_h},
+                    fade(s.st.label_back, p.alpha * 0.85f));
+    for (size_t i = 0; i < rows.size(); ++i) {
+        const Laid &l = laid[i];
+        if (l.gw <= 0)
+            continue;
+        const int ry = y + pad + static_cast<int>(i) * row_h;
+        Painter q = p;
+        q.k = static_cast<float>(k);
+        q.ox = x + pad;
+        q.oy = ry + (row_h - l.gh) / 2;
+        paint_glyph(q, rows[i].glyph, 0, 0, s.st.badge_focus);
+        fgp_rect g;
+        glyph_rect(ctx, s, rows[i].glyph, &g);
+        if (rows[i].hold)
+            paint_hold_arc(q, 0, 0, g.w, g.h, s.st.badge_focus);
+        if (rows[i].label.empty())
+            continue;
+        const int tx = x + pad + l.gw + kGap;
+        if (l.img) {
+            const int oh = m.ascent + m.descent;
+            const int ox = vx + static_cast<int>(std::lround(tx * os)) - 1;
+            const int oy = vy + static_cast<int>(std::lround((ry + row_h / 2.0f) * os)) - oh / 2;
+            const fgp_rect src{0, 0, l.img->w, oh};
+            const fgp_rect dst{ox, oy, l.img->w, oh};
+            if (p.alpha >= 1.0f)
+                p.dl->image(FGP_SPACE_OUTPUT, l.img->id, src, dst);
+            else
+                p.dl->glyph(FGP_SPACE_OUTPUT, l.img->id, src, dst, fade(0xFFFFFFFFu, p.alpha));
+        } else {
+            p.dl->text(FGP_SPACE_LOGICAL, tx, ry + (row_h - kFontCellH) / 2, rows[i].label.c_str(),
+                       fade(s.st.label, p.alpha));
+        }
+    }
+    s.focus_labels.clear();
+    for (const LegendRow &row : rows) {
+        if (!s.focus_labels.empty())
+            s.focus_labels += ", ";
+        s.focus_labels +=
+            row.input + (row.hold ? "(hold)" : "") + (row.label.empty() ? "" : " " + row.label);
+    }
+}
+
 void paint_badges(Ctx &ctx, State &s, Painter &p, const focus::LiveView &lv,
                   const focus::FocusInfo &fi) {
     BadgeCtx b{&p};
@@ -392,6 +547,8 @@ void paint_badges(Ctx &ctx, State &s, Painter &p, const focus::LiveView &lv,
     std::set<int> between_done;
     /* while A holds an engine menu, the glyph sits on its highlighted icon, not on the focus */
     const bool menu_held = paint_hold_menu_badge(ctx, s, b, lv);
+    std::vector<LegendRow> legend; /* drawn last, over the other badges */
+    fgp_rect legend_rect{0, 0, 0, 0};
     for (const focus::Resolved &r : *lv.res) {
         if (r.disabled || r.node < 0 || r.node >= static_cast<int>(scr.nodes.size()))
             continue;
@@ -441,6 +598,40 @@ void paint_badges(Ctx &ctx, State &s, Painter &p, const focus::LiveView &lv,
         /* focused, a button that only wears its shortcut still shows A beside it (owner rule:
            A next to the focused button) */
         const std::string focus_action = focus::focus_badge_action(n);
+        auto worn = [&scr](const char *a) {
+            for (const focus::Node &o : scr.nodes)
+                if (o.glyph.always == a)
+                    return true;
+            return false;
+        };
+        if (focused && !focus_action.empty() && s.st.badge_labels) {
+            /* the badges with their words, when the screen gives any word (owner request
+               2026-12-21: "I have no idea what each button does") */
+            std::vector<LegendRow> rows;
+            bool any = false;
+            auto add = [&](const std::string &action, const std::string &label, bool hold) {
+                const std::string g = badge_glyph(ctx, scr, action);
+                if (g.empty())
+                    return;
+                std::string in = input_for(ctx, action);
+                if (in.empty())
+                    in = screen_input_for(&scr, action);
+                rows.push_back(LegendRow{g, label, in, hold});
+                any = any || !label.empty();
+            };
+            add(focus_action, focus::badge_label(ctx, focus_action), hold_slot(ctx, focus_action));
+            if (n.secondary.kind != focus::ActKind::None && !worn("nav.secondary"))
+                add("nav.secondary", focus::badge_label(ctx, "nav.secondary"), false);
+            if (n.tertiary.kind != focus::ActKind::None && !worn("nav.tertiary"))
+                add("nav.tertiary", focus::badge_label(ctx, "nav.tertiary"), false);
+            if (n.hold_wheel.on)
+                add("radial.open:" + n.hold_wheel.wheel, focus::badge_label(ctx, "hold"), true);
+            if (any) {
+                legend_rect = r.rect;
+                legend = std::move(rows);
+                continue;
+            }
+        }
         if (focused && !focus_action.empty()) {
             const std::string gl = badge_glyph(ctx, scr, focus_action);
             int right = -1;
@@ -466,12 +657,6 @@ void paint_badges(Ctx &ctx, State &s, Painter &p, const focus::LiveView &lv,
             }
             /* X / Y beside it when the element has them and no button of the screen wears them
                (a Barter button wearing X already says what X does) */
-            auto worn = [&scr](const char *a) {
-                for (const focus::Node &o : scr.nodes)
-                    if (o.glyph.always == a)
-                        return true;
-                return false;
-            };
             const char *extra[2] = {
                 n.secondary.kind != focus::ActKind::None && !worn("nav.secondary") ? "nav.secondary"
                                                                                    : nullptr,
@@ -496,6 +681,10 @@ void paint_badges(Ctx &ctx, State &s, Painter &p, const focus::LiveView &lv,
                 right = q.ox + gr.w * s.st.k;
             }
         }
+    }
+    if (!legend.empty()) {
+        paint_legend(ctx, s, p, legend_rect, legend);
+        b.count += static_cast<int>(legend.size());
     }
     s.badges = b.count;
 }
@@ -656,6 +845,7 @@ void h_tick(Ctx &ctx, void *p, uint64_t now) {
     }
 
     s.world_badge.clear();
+    s.focus_labels.clear();
     s.fallback_badge = false;
     s.badges = s.cmds = s.items = 0;
     OverlayState *ov = state(ctx);
@@ -736,6 +926,7 @@ void h_dump(Ctx &, void *p, cJSON *obj) {
     State &s = *static_cast<State *>(p);
     cJSON_AddNumberToObject(obj, "badges", s.badges);
     cJSON_AddStringToObject(obj, "world_badge", s.world_badge.c_str());
+    cJSON_AddStringToObject(obj, "focus_labels", s.focus_labels.c_str());
     cJSON_AddBoolToObject(obj, "fallback_badge", s.fallback_badge);
     cJSON_AddStringToObject(obj, "toast", s.toast.c_str());
     cJSON_AddNumberToObject(obj, "drawn_cmds", s.cmds);

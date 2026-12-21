@@ -17,7 +17,8 @@
       "describe": "inv.describe",
       "empty_fallback": "cancel",
       "edges": { "up": "edge", "down": "cancel", "left": "edge", "right": "bag_exit" },
-      "tertiary": { "do": ["right_click", "click", "right_click"], "label": "hint.examine" },
+      "activate": { "do": "click", "label": "Use" },
+      "tertiary": { "do": ["right_click", "click", "right_click"], "label": "Look" },
       "glyph": { "anchor": "left_outer", "focus": "nav.activate" }
     },
     "items_up": {

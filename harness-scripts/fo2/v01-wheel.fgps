@@ -23,6 +23,8 @@ press dpad_down
 press dpad_up 8
 step
 expect focus=items focus.identity=17 engine.inv.cursor=0
+# the focused item's buttons with their words (overlay/hud.h)
+expect modules.hud.focus_labels="a Wear, x Wear, y Item 2, a(hold) Actions"
 dump wheel-start
 
 # -- tap A on armour wears it (the drag X makes: onto the Armor slot)
@@ -35,6 +37,8 @@ dump wheel-tap-worn
 # -- hold A on the Armor slot: the wheel shows the slot's verbs; a centred release does nothing
 focus armor
 step
+wait 200ms
+expect modules.hud.focus_labels="a Look, x Take off, y Look, a(hold) Actions"
 hold a 2000ms nowait
 wait 900ms
 expect modules.wheel.open=true modules.wheel.kind=item modules.wheel.name="Combat Armor"

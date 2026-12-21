@@ -2343,6 +2343,34 @@ bool wheel_target(Ctx &ctx, WheelTarget *out) {
     return true;
 }
 
+std::string badge_label(Ctx &ctx, const std::string &action) {
+    State *st = state(ctx);
+    if (!st || st->mode != Mode::Graph || st->stack.empty() || !st->live_ok ||
+        !st->stack.back().screen)
+        return std::string();
+    Rt rt(ctx, *st);
+    const Frame &f = rt.top();
+    if (f.node < 0)
+        return std::string();
+    const Node &n = rt.node(f.node);
+    if (action == "hold")
+        return n.hold_wheel.on ? n.hold_wheel.label : std::string();
+    const Activation *a = action == "nav.activate"    ? &n.activate
+                          : action == "nav.secondary" ? &n.secondary
+                          : action == "nav.tertiary"  ? &n.tertiary
+                                                      : nullptr;
+    if (!a)
+        return std::string();
+    /* an if: the branch the rule picks for the focused target now; nested ifs too */
+    while (a->kind == ActKind::If && a->seq.size() == 2) {
+        const Activation &b = a->seq[rt.eval_rule(a->rule, rt.rule_arg(a->rule, rt.cur())) ? 0 : 1];
+        if (b.label.empty() && b.kind != ActKind::If)
+            return a->label;
+        a = &b;
+    }
+    return a->label;
+}
+
 bool run_wheel_verb(Ctx &ctx, uint32_t token, const std::string &verb) {
     State *st = state(ctx);
     if (!st || !st->wheel.set || st->wheel.token != token || verb.empty())

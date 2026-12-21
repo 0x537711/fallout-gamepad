@@ -1662,11 +1662,12 @@ void Compiler::parse_node(const cJSON *v, Node &n, int self) {
     if (const cJSON *hw = member(v, "hold_wheel", false)) {
         Scope sh(*this, "hold_wheel");
         if (expect_object(hw)) {
-            static const char *const wkeys[] = {"wheel", "name_query", "verbs", nullptr};
+            static const char *const wkeys[] = {"wheel", "name_query", "label", "verbs", nullptr};
             check_keys(hw, wkeys);
             n.hold_wheel.on = true;
             get_string(hw, "wheel", true, &n.hold_wheel.wheel);
             get_string(hw, "name_query", false, &n.hold_wheel.name_query);
+            get_string(hw, "label", false, &n.hold_wheel.label);
             const cJSON *vs = member(hw, "verbs", true);
             if (vs) {
                 Scope sv(*this, "verbs");

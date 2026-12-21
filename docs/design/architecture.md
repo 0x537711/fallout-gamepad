@@ -947,7 +947,7 @@ The library always emits it with a 32×16 logical box centred on the tile centre
 - Fallback ladder (F01): the A badge at the focused control's or cell's top-left corner; no text line.
 - Toasts scale with the screen height: max(1, (h + 180) / 360), so 2× at 720, +1 with `overlay.large_badges`.
 - Tunables: `overlay.glyph_style`, `overlay.badges`, `overlay.large_badges` (was `large_hints`), `overlay.badge_color`, `overlay.badge_focus_color`, `overlay.badge_rim_color`, `overlay.toast_text_color`, `overlay.toast_back_color` (were `hint_text_color` / `hint_back_color`). Removed with the bar: `overlay.hint_verbosity`, `overlay.hint_margin_rail`, `overlay.hint_collapse_ms`, `overlay.coach_ms`; `data/hints/`, `data/strings/` and their schemas; the `hints.peek` action (View is unbound in menus).
-- Screen graphs: `hints` is accepted and ignored (retired; do not add), `hint_corner` is gone. Activation `label` keys are inert.
+- Screen graphs: `hints` is accepted and ignored (retired; do not add), `hint_corner` is gone. Activation `label`s (plain words) are drawn beside the focused node's badges (`overlay.badge_labels`, overlay/hud.h; owner request 2026-12-21).
 - Validator: `glyph_unbound`, `glyph_art` (G02); `shortcut_badge` (static) and `badge_overlap` (snapshot, at the largest face/shoulder glyph) (G02c). `hint_unbound`, `action_unhinted`, `hint_label` and `hint_overflow` are retired: kept in the enum for stable numbering, never emitted.
 - Pixel goldens: `tests/test_hud.cc` renders FakeHost draw lists through the SDL2 software renderer (built-in font, our own art) into `tests/golden/hud_*.png`.
 - Not yet: RT's live item name (no host query yet).

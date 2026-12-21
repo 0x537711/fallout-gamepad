@@ -12,6 +12,7 @@
 #include "doctest.h"
 
 #include "bind_rig.h"
+#include "cJSON.h"
 #include "fake_host/snapshot.h"
 #include "focus/runtime.h"
 #include "overlay/hud.h"
@@ -521,4 +522,43 @@ TEST_CASE("Item wheel on a slot: Take off drags its item to the list") {
     const std::string i1 = at(kItem1X, kItem1Y);
     const std::string drop = at(kDropX, kDropY);
     CHECK(join(e.edges()) == join({"L+" + i1, "M " + drop, "L-" + drop}));
+}
+
+namespace {
+std::string hud_labels(V01Rig &e) {
+    char *json = nullptr;
+    REQUIRE(fgp_debug_state_json(e.r.ctx, &json) == FGP_OK);
+    cJSON *doc = cJSON_Parse(json);
+    fgp_free(json);
+    REQUIRE(doc);
+    const cJSON *h =
+        cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(doc, "modules"), "hud");
+    const cJSON *l = h ? cJSON_GetObjectItemCaseSensitive(h, "focus_labels") : nullptr;
+    std::string out = l && cJSON_IsString(l) ? l->valuestring : "<none>";
+    cJSON_Delete(doc);
+    return out;
+}
+} // namespace
+
+TEST_CASE("Inventory badges carry their words: armour, other items and slots") {
+    V01Rig e;
+    weapon_and_armour(e);
+    e.r.fh.int_queries_arg[{"inv.pid", 2601}] = 8;
+    e.take_over();
+    REQUIRE(e.focused() == "items"); /* row 0: a weapon */
+    e.run(100);
+    CHECK(hud_labels(e) == "a Look, x Item 1, y Item 2, a(hold) Actions");
+    e.press(FGP_BTN_DPAD_DOWN); /* row 1: armour */
+    e.run(100);
+    CHECK(hud_labels(e) == "a Wear, x Wear, y Item 2, a(hold) Actions");
+    e.press(FGP_BTN_DPAD_RIGHT);
+    e.press(FGP_BTN_DPAD_RIGHT);
+    REQUIRE(e.focused() == "item1");
+    e.run(100);
+    CHECK(hud_labels(e) == "a Look, x Take off, y Look, a(hold) Actions");
+
+    /* the words can be turned off: the plain badges come back */
+    REQUIRE(fgp_tunable_set(e.r.ctx, "overlay.badge_labels", 0) == FGP_OK);
+    e.run(100);
+    CHECK(hud_labels(e).empty());
 }
