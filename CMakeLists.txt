@@ -65,12 +65,18 @@ if(FGP_EMBED_DATA)
 endif()
 fgp_embed_data(FGP_CORE_SOURCES BASE "${CMAKE_CURRENT_SOURCE_DIR}/data" FILES ${FGP_EMBED_FILES})
 
+# The overlay's crisp text font (src/overlay/ttf.cc): vendored Go fonts (third_party/gofont,
+# BSD-3-Clause), embedded always (they are code assets, not data/ defaults).
+fgp_embed_files(FGP_CORE_SOURCES DIR "${CMAKE_CURRENT_BINARY_DIR}/embed_fonts" FILES
+  "${CMAKE_CURRENT_SOURCE_DIR}/third_party/gofont/Go-Regular.ttf"
+  "${CMAKE_CURRENT_SOURCE_DIR}/third_party/gofont/Go-Mono.ttf")
+
 # ---- fallout_gamepad::core (static, no SDL; built without exceptions or RTTI) ----
 add_library(fgp_core STATIC ${FGP_CORE_SOURCES})
 add_library(fallout_gamepad::core ALIAS fgp_core)
 target_include_directories(fgp_core
   PUBLIC  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/third_party/stb)
 target_link_libraries(fgp_core PRIVATE fgp_cjson)
 target_compile_features(fgp_core PUBLIC cxx_std_17)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")

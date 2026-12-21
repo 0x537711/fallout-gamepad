@@ -4,7 +4,8 @@
 
 /* Item description box (overlay/describe.h) on the shipped inventory graph and its live
  * snapshot (snapshots/fo2/inventory-1.json: window 390,121 499x377 on 1280x720, interface bar
- * at y 620). The fake host's text raster is 6 px per byte, 10 px high. */
+ * at y 620). The fake host's text raster is 6 px per byte, 10 px high. The first tests pin the
+ * game-font style (logical px); the crisp-style tests set the output size themselves. */
 
 #include "doctest.h"
 
@@ -12,6 +13,7 @@
 #include "cJSON.h"
 #include "fake_host/snapshot.h"
 #include "focus/runtime.h"
+#include "overlay/ttf.h"
 
 #include <string>
 
@@ -22,13 +24,26 @@ namespace {
 
 struct DescRig {
     Rig r;
-    explicit DescRig(const char *snapshot = "inventory-1.json") {
+    /* game: pin the game-font style (the default is the crisp sans) */
+    explicit DescRig(const char *snapshot = "inventory-1.json", bool game = true) {
         std::string err;
         REQUIRE_MESSAGE(
             fgp_test::load_snapshot_file(
                 r.fh, std::string(FGP_FIXTURE_DIR) + "/../../snapshots/fo2/" + snapshot, &err),
             err);
+        if (game)
+            REQUIRE(fgp_tunable_set(r.ctx, "overlay.describe_font", 2) == FGP_OK);
         r.tick();
+        r.tick();
+    }
+    /* the window the game is drawn into: logical 1280x720 scaled by `scale`, centred */
+    void output(int w, int h, float scale) {
+        const int vw = static_cast<int>(1280 * scale + 0.5f),
+                  vh = static_cast<int>(720 * scale + 0.5f);
+        r.fh.state.output_w = w;
+        r.fh.state.output_h = h;
+        r.fh.state.output_scale = scale;
+        r.fh.state.output_viewport = {(w - vw) / 2, (h - vh) / 2, vw, vh};
         r.tick();
     }
     void pad_mode() { r.click(FGP_BTN_GUIDE); }
@@ -45,8 +60,9 @@ struct DescRig {
     struct Out {
         bool shown = false;
         std::string text, placement;
-        int arg = -1, x = 0, y = 0, w = 0, h = 0, lines = 0;
+        int arg = -1, x = 0, y = 0, w = 0, h = 0, lines = 0, text_px = 0, line_px = 0;
         bool cut = false;
+        std::string style, space;
     };
     Out out() {
         Out o;
@@ -63,6 +79,10 @@ struct DescRig {
         o.arg = cJSON_GetObjectItem(d, "arg")->valueint;
         o.lines = cJSON_GetObjectItem(d, "lines")->valueint;
         o.cut = cJSON_IsTrue(cJSON_GetObjectItem(d, "cut"));
+        o.style = cJSON_GetObjectItem(d, "style")->valuestring;
+        o.space = cJSON_GetObjectItem(d, "space")->valuestring;
+        o.text_px = cJSON_GetObjectItem(d, "text_px")->valueint;
+        o.line_px = cJSON_GetObjectItem(d, "line_px")->valueint;
         const cJSON *b = cJSON_GetObjectItem(d, "box");
         o.x = cJSON_GetObjectItem(b, "x")->valueint;
         o.y = cJSON_GetObjectItem(b, "y")->valueint;
@@ -81,6 +101,16 @@ struct DescRig {
                 return true;
         }
         return false;
+    }
+    /* image commands of this module (its ids), in draw order */
+    std::vector<fgp_draw_cmd> text_images() {
+        std::vector<fgp_draw_cmd> v;
+        const fgp_draw_list *dl = fgp_get_draw_list(r.ctx);
+        for (int i = 0; i < dl->cmd_count; ++i)
+            if ((dl->cmds[i].op == FGP_DRAW_IMAGE || dl->cmds[i].op == FGP_DRAW_GLYPH) &&
+                dl->cmds[i].image_id >= 0x1DE500 && dl->cmds[i].image_id < 0x1DE500 + 64)
+                v.push_back(dl->cmds[i]);
+        return v;
     }
     void move_window(int x) {
         for (auto &w : r.fh.windows)
@@ -104,6 +134,8 @@ TEST_CASE("describe: the focused list item's text in a box left of the inventory
     CHECK(o.arg == 1000); /* the slot's element code, not its item_key identity */
     CHECK(o.text == "Knife\nA sharp knife.\nIt weighs 1 pound.");
     CHECK(o.placement == "left");
+    CHECK(o.style == "game");
+    CHECK(o.space == "logical");
     CHECK(o.w == 180);
     CHECK(o.x == 390 - 6 - 180);
     CHECK(o.y == 121);
@@ -207,4 +239,119 @@ TEST_CASE("describe: the item picker (use item on) shows the box left of its win
     CHECK(o.placement == "left");
     CHECK(o.x == 494 - 6 - 180);
     CHECK(o.y == 122);
+}
+
+TEST_CASE("describe: crisp text by default, in output px at the window's resolution") {
+    namespace ttf = fgp::overlay::ttf;
+    REQUIRE(ttf::available(ttf::kSans));
+    REQUIRE(ttf::available(ttf::kMono));
+    DescRig d("inventory-1.json", false);
+    d.answer(1000, "Knife\nA sharp knife.\nIt weighs 1 pound.");
+    d.pad_mode();
+    /* 1280x720 logical in a 1920x1080 window */
+    d.output(1920, 1080, 1.5f);
+    DescRig::Out o = d.out();
+    REQUIRE(o.shown);
+    CHECK(o.style == "sans");
+    CHECK(o.space == "output");
+    CHECK(o.text_px == 22);          /* overlay.describe_text_px at 1080 lines */
+    CHECK(o.line_px == 29);          /* 22 x 1.3 */
+    const int pad = 13;              /* 0.6 em */
+    CHECK(o.w == 20 * 22 + 2 * pad); /* overlay.describe_width_em */
+    CHECK(o.x == 585 - 9 - o.w);     /* window left 390 x 1.5, gap 6 x 1.5 */
+    CHECK(o.y == 182);               /* window top 121 x 1.5, rounded */
+    CHECK(o.lines == 3);
+    /* 3 lines, the separator (8 + 1 + 8) and the padding */
+    CHECK(o.h == 3 * 29 + 17 + 2 * pad);
+    CHECK(d.has_fill(o.x, o.y, o.w, o.h));
+    std::vector<fgp_draw_cmd> im = d.text_images();
+    REQUIRE(im.size() == 3);
+    const ttf::Metrics m = ttf::metrics(ttf::kSans, 22.0f);
+    for (const fgp_draw_cmd &c : im) {
+        CHECK(c.space == FGP_SPACE_OUTPUT);
+        CHECK(c.rect.w == c.src.w); /* drawn 1:1, never scaled */
+        CHECK(c.rect.h == c.src.h);
+        CHECK(c.src.h == m.ascent + m.descent);
+        CHECK(c.rect.x == o.x + pad - 1);
+    }
+    CHECK(im[0].src.w == ttf::measure(ttf::kSans, 22.0f, "Knife") + 2);
+
+    /* the same window at 720 lines: the text follows the window height */
+    d.output(1280, 720, 1.0f);
+    o = d.out();
+    CHECK(o.text_px == 15); /* 22 x 720 / 1080 = 14.7 */
+    CHECK(o.x == 390 - 6 - o.w);
+    CHECK(o.y == 121);
+    /* letterboxed: logical px map through the viewport */
+    d.output(1920, 1200, 1.5f);
+    o = d.out();
+    CHECK(o.y == 60 + 182);
+    CHECK(o.text_px == 24); /* 22 x 1200 / 1080 = 24.4 */
+}
+
+TEST_CASE("describe: crisp text size, width and face are tunables; game keeps the old box") {
+    DescRig d("inventory-1.json", false);
+    d.answer(1000, "Knife\nA sharp knife.");
+    d.pad_mode();
+    d.output(1920, 1080, 1.5f);
+    REQUIRE(fgp_tunable_set(d.r.ctx, "overlay.describe_text_px", 30) == FGP_OK);
+    REQUIRE(fgp_tunable_set(d.r.ctx, "overlay.describe_width_em", 12) == FGP_OK);
+    d.r.tick();
+    DescRig::Out o = d.out();
+    CHECK(o.text_px == 30);
+    CHECK(o.w == 12 * 30 + 2 * 18);
+    REQUIRE(fgp_tunable_set(d.r.ctx, "overlay.describe_font", 1) == FGP_OK);
+    d.r.tick();
+    CHECK(d.out().style == "mono");
+    /* mono: every glyph has the same advance */
+    namespace ttf = fgp::overlay::ttf;
+    CHECK(ttf::measure(ttf::kMono, 30.0f, "iiii") == ttf::measure(ttf::kMono, 30.0f, "WWWW"));
+    REQUIRE(fgp_tunable_set(d.r.ctx, "overlay.describe_font", 2) == FGP_OK);
+    d.r.tick();
+    o = d.out();
+    CHECK(o.style == "game");
+    CHECK(o.space == "logical");
+    CHECK(o.w == 180);
+    CHECK(o.x == 390 - 6 - 180);
+    CHECK(o.h == 20 + 7 + 10);
+}
+
+TEST_CASE("describe: crisp text wraps to the em width and stays above the interface bar") {
+    DescRig d("inventory-1.json", false);
+    std::string body;
+    for (int i = 0; i < 60; ++i)
+        body += "\nline " + std::to_string(i) + " of a long description";
+    d.answer(1000, "Title" + body);
+    d.pad_mode();
+    d.output(1280, 720, 1.0f);
+    DescRig::Out o = d.out();
+    REQUIRE(o.shown);
+    CHECK(o.y + o.h <= 620 - 2);
+    CHECK(o.y >= 2);
+    CHECK(o.cut);
+    namespace ttf = fgp::overlay::ttf;
+    const int inner = o.w - 2 * 9; /* pad 0.6 x 15 */
+    for (const fgp_draw_cmd &c : d.text_images())
+        CHECK(c.src.w - 2 <= inner);
+}
+
+TEST_CASE("ttf: Windows-1252 bytes map to their glyphs; unknown and control bytes do not break") {
+    namespace ttf = fgp::overlay::ttf;
+    /* 0x85 is the ellipsis, 0xE9 e-acute: real glyphs, not the '?' fallback width */
+    CHECK(ttf::measure(ttf::kSans, 20.0f, "\x85") > 0);
+    CHECK(ttf::measure(ttf::kSans, 20.0f, "\xE9") == ttf::measure(ttf::kSans, 20.0f, "e"));
+    CHECK(ttf::measure(ttf::kSans, 20.0f,
+                       "a\x01"
+                       "b") == ttf::measure(ttf::kSans, 20.0f, "ab"));
+    std::vector<uint8_t> px;
+    int w = 0, h = 0;
+    CHECK_FALSE(ttf::render(ttf::kSans, 20.0f, "", 0xFFFFFFFFu, &px, &w, &h));
+    REQUIRE(ttf::render(ttf::kSans, 20.0f, "Hi", 0x112233FFu, &px, &w, &h));
+    REQUIRE(px.size() == static_cast<size_t>(w * h * 4));
+    int opaque = 0;
+    for (size_t i = 0; i < px.size(); i += 4) {
+        CHECK(px[i] == 0x11);
+        opaque += px[i + 3] == 255;
+    }
+    CHECK(opaque > 0);
 }

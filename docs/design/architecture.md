@@ -102,7 +102,7 @@ Clean-room rule: this library is original work. Engine source is read only to fi
 | Topic | Decision |
 |---|---|
 | Language | **C++17 implementation behind a C99 public header**. No STL, exceptions or RTTI cross the boundary. |
-| Core deps | **None.** No SDL in the core. Optional `fallout_gamepad_sdl2` provides the device backend and the overlay renderer. cJSON (MIT) is vendored. |
+| Core deps | **None.** No SDL in the core. Optional `fallout_gamepad_sdl2` provides the device backend and the overlay renderer. cJSON (MIT) is vendored; so are stb_truetype (MIT / public domain) and the Go fonts (BSD-3-Clause) for the overlay's crisp text (`overlay/ttf.h`). |
 | Engine coupling | One host vtable (`fgp_host`). All engine knowledge lives in the **adapter** inside the engine fork. |
 | Engine footprint | About **60 changed lines in 12 existing files**, plus a ~25-line window visitor and a ~20-line world-map accessor block. |
 | Pointer | **No gamepad pointer, and nothing that behaves like one.** The library *places* the engine cursor only to activate UI elements and to show the native hex/AP cursor on the combat destination hex. A real mouse, trackpad and touch keep working, with arbitration on each event. |
@@ -169,7 +169,7 @@ Later (not a module, not a task): an opt-in hold-to-point cursor for raw-mouse m
 
 - **MPL-2.0 file-level copyleft.** SUL forks link it and must publish *our* files' source, which the pinned tag satisfies. Without the "Incompatible" notice, MPL §3.3 lets GPL engines combine with it.
 - **Adapter files** we create in the fork are MPL-2.0, so other forks can reuse them. Edits inside SUL files remain SUL.
-- **Third party:** cJSON (MIT), doctest (MIT, tests), and the engine's lodepng (adapter only).
+- **Third party:** cJSON (MIT), stb_truetype (MIT / public domain) with the Go fonts (BSD-3-Clause) for crisp overlay text, doctest (MIT, tests), and the engine's lodepng (adapter only).
 
 ---
 
@@ -950,7 +950,7 @@ The library always emits it with a 32×16 logical box centred on the tile centre
 - Pixel goldens: `tests/test_hud.cc` renders FakeHost draw lists through the SDL2 software renderer (built-in font, our own art) into `tests/golden/hud_*.png`.
 - Not yet: RT's live item name (no host query yet).
 
-**Item description box (owner request 2026-12-21)** (module `describe`, `src/overlay/describe.{h,cc}`, just before `hud`; `describe.h` is the authority). While the pad browses a screen, a focused node with `describe` (screen graphs: the inventory's list, Armor, Item 1, Item 2; the item picker's list) gets a word-wrapped text box beside the screen's window, left by default: host `query_text(describe, <element code or row>)`, lines separated by `\n`, the first a title above a separator. The fallout2-ce adapter answers `inv.describe` with what the engine's inventory examine gives its stats panel (name, description and extra lines, weight), built without drawing and without running scripts. Placement, width, gap and colours are the `describe` tunable group (`overlay.describe*`); with no room on either side (640×480) it overlaps the window on the preferred side. State JSON `modules.describe` (shown, text, arg, placement, box, lines, cut). Harness: `harness-scripts/fo2/describe.fgps` + `tools/describe-compare.py` (box text = the engine's own examine, item by item).
+**Item description box (owner request 2026-12-21)** (module `describe`, `src/overlay/describe.{h,cc}`, just before `hud`; `describe.h` is the authority). While the pad browses a screen, a focused node with `describe` (screen graphs: the inventory's list, Armor, Item 1, Item 2; the item picker's list) gets a word-wrapped text box beside the screen's window, left by default: host `query_text(describe, <element code or row>)`, lines separated by `\n`, the first a title above a separator. The fallout2-ce adapter answers `inv.describe` with what the engine's inventory examine gives its stats panel (name, description and extra lines, weight), built without drawing and without running scripts. The text is the overlay's own font by default (`overlay.describe_font` sans / mono: the embedded Go fonts rasterised by stb_truetype, `overlay/ttf.h`, at the window's real resolution and drawn 1:1 in output px; size `overlay.describe_text_px` at a 1080-line window, scaled with the window height); `game` keeps the original game-font box scaled with the game. Placement, width, gap, size and colours are the `describe` tunable group (`overlay.describe*`); with no room on either side (640×480) it overlaps the window on the preferred side. State JSON `modules.describe` (shown, text, arg, placement, box, lines, cut, style, space, text_px, line_px). Harness: `harness-scripts/fo2/describe.fgps` + `tools/describe-compare.py` (box text = the engine's own examine, item by item).
 
 ### 3.17 Config, telemetry
 

@@ -9,6 +9,7 @@
 #include "focus/runtime.h"
 #include "focus/ui.h"
 #include "overlay/drawlist.h"
+#include "overlay/ttf.h"
 #include "pointer/arbiter.h"
 #include "tuning/tunables.h"
 
@@ -26,15 +27,25 @@ namespace fgp {
 namespace overlay {
 namespace {
 
-/* Layout in logical px, not feel values. */
+/* Layout, not feel values. Game style: logical px. */
 constexpr int kImageBase = 0x1DE500; /* this module's overlay image ids */
 constexpr int kMaxLines = 64;        /* image ids reserved; more lines are dropped */
 constexpr int kPad = 5;              /* text inset from the box edge */
 constexpr int kTitleGap = 3;         /* space above and below the separator */
 constexpr int kMinW = 100;           /* narrowest box before it changes side or overlaps */
-constexpr int kScreenMargin = 2;     /* kept free at the screen edges */
+constexpr int kScreenMargin = 2;     /* kept free at the screen edges (logical px) */
 constexpr int kTextCap = 4096;       /* query_text buffer */
 constexpr const char *kEllipsis = "...";
+/* Crisp styles: output px, in ems of the text size. */
+constexpr float kRefOutputH = 1080.0f; /* overlay.describe_text_px is the size at this height */
+constexpr int kMinEm = 8;              /* smallest text size, px */
+constexpr float kPadEm = 0.6f;         /* text inset */
+constexpr float kTitleGapEm = 0.35f;   /* space above and below the separator */
+constexpr float kMinWEm = 10.0f;       /* narrowest inner width before changing side */
+constexpr float kSepEm = 1.0f / 16.0f; /* separator thickness */
+
+enum Style { kStyleSans = 0, kStyleMono = 1, kStyleGame = 2 };
+const char *const kStyleNames[3] = {"sans", "mono", "game"};
 
 struct Line {
     std::string text;
@@ -42,17 +53,36 @@ struct Line {
     int w = -1, h = 0; /* drawn size; w < 0: not prepared yet */
 };
 
+/* Where and how big things are drawn this tick: game style in logical px, crisp styles in
+ * output px (1:1 with the window's pixels). */
+struct Space {
+    int space = FGP_SPACE_LOGICAL;
+    float k = 1.0f;     /* space px per logical px */
+    int ox = 0, oy = 0; /* where logical (0, 0) is */
+    int em = 0;         /* crisp text size (0: game style) */
+    int pad = kPad, title_gap = kTitleGap, sep = 1, rim = 1, margin = kScreenMargin;
+    int line_h = 0; /* crisp line pitch (game style: each line's raster height) */
+    int min_w = kMinW;
+    int lx(int x) const { return ox + static_cast<int>(std::lround(x * k)); }
+    int ly(int y) const { return oy + static_cast<int>(std::lround(y * k)); }
+    int len(int v) const { return static_cast<int>(std::lround(v * k)); }
+};
+
 struct State {
     uint32_t tun_gen = 0;
     bool enabled = true;
     int width = 0, gap = 0, side = 0; /* side 0 left, 1 right */
-    uint32_t text_rgba = 0, back_rgba = 0, rim_rgba = 0;
+    int style = kStyleSans, text_px = 0, width_em = 0;
+    float line_spacing = 1.0f;
+    uint32_t text_rgba = 0, title_rgba = 0, back_rgba = 0, rim_rgba = 0;
     bool pad_seen = false;
 
     /* the last answer and its wrapping */
     std::string text;
-    int wrapped_w = -1, wrapped_bottom = -1;
-    uint32_t wrapped_palette = 0, wrapped_rgba = 0;
+    Space sp; /* the space the lines were wrapped for */
+    int cur_style = kStyleGame;
+    int wrapped_w = -1, wrapped_bottom = -1, wrapped_em = -1, wrapped_style = -1;
+    uint32_t wrapped_palette = 0, wrapped_rgba = 0, wrapped_title_rgba = 0;
     std::vector<Line> lines;
     bool cut = false;                  /* lines were dropped to fit */
     std::map<std::string, int> widths; /* measured while wrapping, per answer */
@@ -73,9 +103,53 @@ void read_tunables(Ctx &ctx, State &s) {
     s.width = static_cast<int>(tunables::get(ctx, "overlay.describe_width_px", 0));
     s.gap = static_cast<int>(tunables::get(ctx, "overlay.describe_gap_px", 0));
     s.side = static_cast<int>(tunables::get(ctx, "overlay.describe_side", 0));
+    s.style = static_cast<int>(tunables::get(ctx, "overlay.describe_font", kStyleSans));
+    if (s.style < kStyleSans || s.style > kStyleGame)
+        s.style = kStyleSans;
+    s.text_px = static_cast<int>(tunables::get(ctx, "overlay.describe_text_px", 0));
+    s.width_em = static_cast<int>(tunables::get(ctx, "overlay.describe_width_em", 0));
+    s.line_spacing = static_cast<float>(tunables::get(ctx, "overlay.describe_line_spacing", 1));
     s.text_rgba = col(ctx, "overlay.describe_text_color", 0x3CF800FFu);
+    s.title_rgba = col(ctx, "overlay.describe_title_color", 0x3CF800FFu);
     s.back_rgba = col(ctx, "overlay.describe_back_color", 0x000000D0u);
     s.rim_rgba = col(ctx, "overlay.describe_rim_color", 0x3CF80060u);
+}
+
+bool crisp(const State &s) {
+    return s.cur_style != kStyleGame;
+}
+
+ttf::Face face(const State &s) {
+    return s.cur_style == kStyleMono ? ttf::kMono : ttf::kSans;
+}
+
+/* This tick's style (crisp falls back to the game font when the font cannot be parsed) and the
+ * space it draws in. */
+Space make_space(Ctx &ctx, State &s) {
+    Space sp;
+    s.cur_style = s.style;
+    if (s.cur_style != kStyleGame && !ttf::available(face(s)))
+        s.cur_style = kStyleGame;
+    if (!crisp(s))
+        return sp;
+    const fgp_host_state &hs = ctx.host_state;
+    sp.space = FGP_SPACE_OUTPUT;
+    sp.k = hs.output_scale > 0.0f ? hs.output_scale : 1.0f;
+    if (hs.output_viewport.w > 0 && hs.output_viewport.h > 0) {
+        sp.ox = hs.output_viewport.x;
+        sp.oy = hs.output_viewport.y;
+    }
+    const float out_h = hs.output_h > 0 ? static_cast<float>(hs.output_h) : hs.screen_h * sp.k;
+    sp.em = std::max(kMinEm, static_cast<int>(std::lround(s.text_px * out_h / kRefOutputH)));
+    const float em = static_cast<float>(sp.em);
+    sp.pad = static_cast<int>(std::lround(em * kPadEm));
+    sp.title_gap = static_cast<int>(std::lround(em * kTitleGapEm));
+    sp.sep = std::max(1, static_cast<int>(std::lround(em * kSepEm)));
+    sp.rim = std::max(1, static_cast<int>(std::lround(sp.k)));
+    sp.margin = sp.len(kScreenMargin);
+    sp.line_h = std::max(1, static_cast<int>(std::lround(em * s.line_spacing)));
+    sp.min_w = static_cast<int>(std::lround(em * kMinWEm)) + 2 * sp.pad;
+    return sp;
 }
 
 uint32_t fade(uint32_t rgba, float a) {
@@ -97,7 +171,9 @@ int measure(Ctx &ctx, State &s, const std::string &t) {
     if (it != s.widths.end())
         return it->second;
     int w = static_cast<int>(t.size()) * kFontCellW;
-    if (host_font(ctx)) {
+    if (crisp(s)) {
+        w = ttf::measure(face(s), static_cast<float>(s.sp.em), t);
+    } else if (host_font(ctx)) {
         void *px = nullptr;
         int32_t pw = 0, ph = 0;
         if (ctx.host.rasterize_text(ctx.host.user, t.c_str(), 0, s.text_rgba, &px, &pw, &ph) && px)
@@ -168,6 +244,9 @@ void rewrap(Ctx &ctx, State &s, int inner_w) {
     s.wrapped_w = inner_w;
     s.wrapped_palette = ctx.host_state.palette_generation;
     s.wrapped_rgba = s.text_rgba;
+    s.wrapped_title_rgba = s.title_rgba;
+    s.wrapped_em = s.sp.em;
+    s.wrapped_style = s.cur_style;
 }
 
 /* Raster (or built-in font size) of line i, once per wrapping; registers its image. */
@@ -176,13 +255,27 @@ void prepare_line(Ctx &ctx, State &s, DrawList &dl, size_t i) {
     if (l.w >= 0)
         return;
     const std::string &t = l.text;
+    const uint32_t rgba = l.title ? s.title_rgba : s.text_rgba;
     int w = static_cast<int>(t.size()) * kFontCellW;
     int h = kFontCellH;
+    if (crisp(s)) {
+        std::vector<uint8_t> px;
+        int pw = 0, ph = 0;
+        if (ttf::render(face(s), static_cast<float>(s.sp.em), t, rgba, &px, &pw, &ph)) {
+            dl.set_image(kImageBase + static_cast<int>(i), pw, ph, px.data());
+            w = pw;
+        } else {
+            w = 0;
+        }
+        l.w = w;
+        l.h = s.sp.line_h;
+        return;
+    }
     if (host_font(ctx) && !t.empty()) {
         void *px = nullptr;
         int32_t pw = 0, ph = 0;
-        if (ctx.host.rasterize_text(ctx.host.user, t.c_str(), 0, s.text_rgba, &px, &pw, &ph) &&
-            px && pw > 0 && ph > 0) {
+        if (ctx.host.rasterize_text(ctx.host.user, t.c_str(), 0, rgba, &px, &pw, &ph) && px &&
+            pw > 0 && ph > 0) {
             dl.set_image(kImageBase + static_cast<int>(i), pw, ph, px);
             w = pw;
             h = ph;
@@ -277,34 +370,41 @@ void d_tick(Ctx &ctx, void *p, uint64_t now) {
         s.wrapped_w = -1;
     }
 
-    /* placement beside the window */
+    /* placement beside the window, in this style's space */
+    const Space sp = make_space(ctx, s);
+    s.sp = sp;
     const fgp_ui_window &win = lv.ui->windows[static_cast<size_t>(lv.window)].win;
-    const int sw = ctx.host_state.screen_w, sh = ctx.host_state.screen_h;
-    const int room[2] = {win.rect.x - s.gap - kScreenMargin,
-                         sw - (win.rect.x + win.rect.w) - s.gap - kScreenMargin};
+    const int sl = sp.lx(0), sr = sp.lx(ctx.host_state.screen_w);
+    const int st = sp.ly(0), sb = sp.ly(ctx.host_state.screen_h);
+    const int wl = sp.lx(win.rect.x), wr = sp.lx(win.rect.x + win.rect.w), wt = sp.ly(win.rect.y);
+    const int gap = sp.len(s.gap);
+    const int room[2] = {wl - sl - gap - sp.margin, sr - wr - gap - sp.margin};
+    const int want_w = crisp(s) ? s.width_em * sp.em + 2 * sp.pad : s.width;
     int side = s.side == 1 ? 1 : 0;
     bool over = false;
-    if (room[side] < kMinW) {
-        if (room[1 - side] >= kMinW) {
+    if (room[side] < sp.min_w) {
+        if (room[1 - side] >= sp.min_w) {
             side = 1 - side;
         } else {
             over = true; /* the preferred side, overlapping the window */
         }
     }
     const int box_w =
-        over ? std::min(kMinW, sw - 2 * kScreenMargin) : std::min(s.width, room[side]);
-    int box_x = side == 0 ? win.rect.x - s.gap - box_w : win.rect.x + win.rect.w + s.gap;
-    box_x = std::max(kScreenMargin, std::min(box_x, sw - kScreenMargin - box_w));
-    const int inner_w = std::max(1, box_w - 2 * kPad);
+        over ? std::min(sp.min_w, sr - sl - 2 * sp.margin) : std::min(want_w, room[side]);
+    int box_x = side == 0 ? wl - gap - box_w : wr + gap;
+    box_x = std::max(sl + sp.margin, std::min(box_x, sr - sp.margin - box_w));
+    const int inner_w = std::max(1, box_w - 2 * sp.pad);
 
     /* bottom: the interface bar when it is below the window's top, else the screen */
-    int bottom = sh - kScreenMargin;
+    int bottom = sb - sp.margin;
     if (const focus::UiWindow *bar = find_tag(*lv.ui, "ifacebar"))
         if (bar->win.rect.y > win.rect.y)
-            bottom = std::min(bottom, bar->win.rect.y - kScreenMargin);
+            bottom = std::min(bottom, sp.ly(bar->win.rect.y) - sp.margin);
 
     if (s.wrapped_w != inner_w || s.wrapped_bottom != bottom ||
-        s.wrapped_palette != ctx.host_state.palette_generation || s.wrapped_rgba != s.text_rgba) {
+        s.wrapped_palette != ctx.host_state.palette_generation || s.wrapped_rgba != s.text_rgba ||
+        s.wrapped_title_rgba != s.title_rgba || s.wrapped_em != sp.em ||
+        s.wrapped_style != s.cur_style) {
         rewrap(ctx, s, inner_w);
         s.wrapped_bottom = bottom;
         if (s.lines.size() > static_cast<size_t>(kMaxLines))
@@ -314,7 +414,7 @@ void d_tick(Ctx &ctx, void *p, uint64_t now) {
     DrawList &dl = ov->list;
     for (size_t i = 0; i < s.lines.size(); ++i)
         prepare_line(ctx, s, dl, i);
-    auto height = [&s]() {
+    auto height = [&s, &sp]() {
         bool title = false, body = false;
         int h = 0;
         for (const Line &l : s.lines) {
@@ -322,12 +422,12 @@ void d_tick(Ctx &ctx, void *p, uint64_t now) {
             title = title || l.title;
             body = body || !l.title;
         }
-        return h + (title && body ? 2 * kTitleGap + 1 : 0) + 2 * kPad;
+        return h + (title && body ? 2 * sp.title_gap + sp.sep : 0) + 2 * sp.pad;
     };
     int box_h = height();
-    int box_y = win.rect.y;
+    int box_y = wt;
     if (box_y + box_h > bottom)
-        box_y = std::max(kScreenMargin, bottom - box_h);
+        box_y = std::max(st + sp.margin, bottom - box_h);
     /* drop lines that still do not fit; the last kept one ends in "..." (until the next wrap) */
     if (box_y + box_h > bottom && s.lines.size() > 1) {
         while (s.lines.size() > 1 && box_y + box_h > bottom) {
@@ -343,27 +443,36 @@ void d_tick(Ctx &ctx, void *p, uint64_t now) {
     }
 
     const fgp_rect box{box_x, box_y, box_w, box_h};
-    dl.rect_fill(FGP_SPACE_LOGICAL, box, fade(s.back_rgba, alpha));
-    dl.rect_outline(FGP_SPACE_LOGICAL, box, fade(s.rim_rgba, alpha), 1);
-    int y = box_y + kPad;
-    const int x = box_x + kPad;
+    dl.rect_fill(sp.space, box, fade(s.back_rgba, alpha));
+    dl.rect_outline(sp.space, box, fade(s.rim_rgba, alpha), sp.rim);
+    int y = box_y + sp.pad;
+    const int x = box_x + sp.pad;
     for (size_t i = 0; i < s.lines.size(); ++i) {
         const Line &l = s.lines[i];
         if (i > 0 && s.lines[i - 1].title && !l.title) {
-            y += kTitleGap;
-            dl.line(FGP_SPACE_LOGICAL, x, y, x + inner_w - 1, y, fade(s.text_rgba, alpha), 1);
-            y += 1 + kTitleGap;
+            y += sp.title_gap;
+            dl.rect_fill(sp.space, fgp_rect{x, y, inner_w, sp.sep}, fade(s.title_rgba, alpha));
+            y += sp.sep + sp.title_gap;
         }
-        if (host_font(ctx) && dl.has_image(kImageBase + static_cast<int>(i))) {
-            const fgp_rect src{0, 0, l.w, l.h};
-            const fgp_rect dst{x, y, l.w, l.h};
+        const int id = kImageBase + static_cast<int>(i);
+        const bool raster = crisp(s) ? l.w > 0 : host_font(ctx);
+        if (raster && dl.has_image(id)) {
+            /* crisp lines: the raster (ascent + descent high, pen at x 1) centred in the line
+             * pitch, drawn 1:1 */
+            fgp_rect src{0, 0, l.w, l.h};
+            fgp_rect dst{x, y, l.w, l.h};
+            if (crisp(s)) {
+                const ttf::Metrics m = ttf::metrics(face(s), static_cast<float>(sp.em));
+                src.h = m.ascent + m.descent;
+                dst = fgp_rect{x - 1, y + (l.h - src.h) / 2, l.w, src.h};
+            }
             if (alpha >= 1.0f)
-                dl.image(FGP_SPACE_LOGICAL, kImageBase + static_cast<int>(i), src, dst);
+                dl.image(sp.space, id, src, dst);
             else
-                dl.glyph(FGP_SPACE_LOGICAL, kImageBase + static_cast<int>(i), src, dst,
-                         fade(0xFFFFFFFFu, alpha));
-        } else {
-            dl.text(FGP_SPACE_LOGICAL, x, y, l.text.c_str(), fade(s.text_rgba, alpha), 1);
+                dl.glyph(sp.space, id, src, dst, fade(0xFFFFFFFFu, alpha));
+        } else if (!crisp(s)) {
+            dl.text(sp.space, x, y, l.text.c_str(),
+                    fade(l.title ? s.title_rgba : s.text_rgba, alpha), 1);
         }
         y += l.h;
     }
@@ -394,6 +503,10 @@ void d_dump(Ctx &, void *p, cJSON *obj) {
     cJSON_AddNumberToObject(b, "h", s.box.h);
     cJSON_AddNumberToObject(obj, "lines", s.shown ? static_cast<double>(s.lines.size()) : 0.0);
     cJSON_AddBoolToObject(obj, "cut", s.shown && s.cut);
+    cJSON_AddStringToObject(obj, "style", kStyleNames[s.cur_style]);
+    cJSON_AddStringToObject(obj, "space", s.sp.space == FGP_SPACE_OUTPUT ? "output" : "logical");
+    cJSON_AddNumberToObject(obj, "text_px", s.sp.em);
+    cJSON_AddNumberToObject(obj, "line_px", s.sp.line_h);
 }
 
 void d_shutdown(Ctx &, void *p) {
