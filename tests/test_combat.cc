@@ -10,6 +10,8 @@
 
 #include "doctest.h"
 
+#include "cJSON.h"
+
 #include "bind_rig.h"
 #include "core/ctx_internal.h"
 #include "fake_host/hex_world.h"
@@ -21,6 +23,7 @@
 #include "world/focus.h"
 
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -508,4 +511,45 @@ TEST_CASE("combat: in exploration without an attack ready RT is the item button 
     r.rt(64);
     CHECK(r.cmds(FGP_CMD_HOST_ACTION).size() == 2);
     CHECK(r.cmds(FGP_CMD_ATTACK).empty());
+}
+
+TEST_CASE("world focus: combat demote keeps hostiles first and Ground last") {
+    for (int mode : {0, 1, 2}) { /* cycle.empty_loot off, demote, skip */
+        CAPTURE(mode);
+        CombatRig r;
+        r.add(obj(5, FGP_OBJ_CONTAINER, FGP_OF_HAS_DEFAULT_ACTION, 1, "Empty box"), -1, -1);
+        r.add(obj(6, FGP_OBJ_CONTAINER, FGP_OF_HAS_DEFAULT_ACTION | FGP_OF_HAS_LOOT, 5, "Chest"),
+              -1, -1);
+        r.w.int_queries["combat.tile_attack_legal"] = 1;
+        r.set("cycle.empty_loot", mode);
+        r.start_turn();
+        r.pad.axes[FGP_AXIS_LX] = 1; /* a destination: Ground joins the targets */
+        r.run(48);
+        r.pad.axes[FGP_AXIS_LX] = 0;
+        r.run(48);
+        REQUIRE(fgp::world::dest::info(*r.ctx).shown);
+        r.tap(FGP_BTN_DPAD_RIGHT);
+        char *j = nullptr;
+        REQUIRE(fgp_debug_state_json(r.ctx, &j) == FGP_OK);
+        cJSON *root = cJSON_Parse(j);
+        fgp_free(j);
+        REQUIRE(root);
+        const cJSON *ord = cJSON_GetObjectItem(
+            cJSON_GetObjectItem(
+                cJSON_GetObjectItem(cJSON_GetObjectItem(root, "modules"), "world_focus"), "step"),
+            "order");
+        REQUIRE(cJSON_IsArray(ord));
+        std::vector<fgp_handle> got;
+        const cJSON *e = nullptr;
+        cJSON_ArrayForEach(e, ord)
+            got.push_back(fgp_handle(std::strtoull(e->valuestring, nullptr, 16)));
+        cJSON_Delete(root);
+        /* hostiles (hidden rat 2, rat 1), the villager, the objects by distance, Ground */
+        const std::vector<fgp_handle> want[] = {
+            {2, 1, 3, 5, 4, 6, cb::kGroundHandle}, /* off: the empty box is the nearest object */
+            {2, 1, 3, 4, 6, 5, cb::kGroundHandle}, /* demote: last of the objects, before Ground */
+            {2, 1, 3, 4, 6, cb::kGroundHandle},    /* skip */
+        };
+        CHECK(got == want[mode]);
+    }
 }

@@ -159,6 +159,9 @@ fgp_host FakeHost::host() {
                 match = true;
             if ((filter & FGP_Q_LOOT) && (x.flags & FGP_OF_HAS_LOOT))
                 match = true;
+            /* as the fallout2-ce adapter: a container, empty or not, is also usable */
+            if ((filter & (FGP_Q_LOOT | FGP_Q_USABLE)) && x.kind == FGP_OBJ_CONTAINER)
+                match = true;
             if ((filter & FGP_Q_DOORS) && x.kind == FGP_OBJ_DOOR)
                 match = true;
             const bool scripted_only =

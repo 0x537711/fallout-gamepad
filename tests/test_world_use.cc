@@ -13,10 +13,12 @@
 #include "input/bindings.h"
 #include "overlay/hud.h"
 #include "world/candidates.h"
+#include "world/cycle.h"
 #include "world/focus.h"
 #include "world/geometry.h"
 #include "world/use.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -304,6 +306,35 @@ TEST_CASE("targeting.use: Lockpick keeps a focused door and A clicks the door") 
     REQUIRE(c.size() == 1);
     CHECK(c[0].type == FGP_CMD_USE_SKILL_ON);
     CHECK(c[0].target == 1);
+}
+
+TEST_CASE("world focus: cycle.empty_loot is ignored in targeting.use") {
+    URig r("lockpick");
+    r.add(thing(9, 300, 70, 2, "Empty box", FGP_OBJ_CONTAINER));      /* no FGP_OF_HAS_LOOT */
+    REQUIRE(fgp_tunable_set(r.ctx, "cycle.empty_loot", 2) == FGP_OK); /* skip */
+    r.tick();
+    r.tick();
+    /* exploration: skip leaves the box out of stepping */
+    {
+        const std::vector<fgp_handle> st = wf::step_set(*r.ctx, fgp::world::cyc::Filter::All);
+        CHECK(std::find(st.begin(), st.end(), fgp_handle(9)) == st.end());
+        CHECK(std::find(st.begin(), st.end(), fgp_handle(2)) != st.end());
+    }
+    r.use_cursor(true);
+    r.tick();
+    r.tick();
+    REQUIRE(r.top() == "targeting.use");
+    /* use set: the locker, the door and the empty box, all in the round */
+    const std::vector<fgp_handle> st = wf::step_set(*r.ctx, fgp::world::cyc::Filter::All);
+    CHECK(std::find(st.begin(), st.end(), fgp_handle(9)) != st.end());
+    std::vector<std::string> seen;
+    for (int i = 0; i < 3; ++i) {
+        r.press(FGP_BTN_DPAD_RIGHT);
+        seen.push_back(r.focus_name());
+    }
+    CHECK(std::find(seen.begin(), seen.end(), "Empty box") != seen.end());
+    CHECK(std::find(seen.begin(), seen.end(), "Locker") != seen.end());
+    CHECK(std::find(seen.begin(), seen.end(), "Door") != seen.end());
 }
 
 TEST_CASE("targeting.use: an item may go on scripted scenery, reached by browsing") {

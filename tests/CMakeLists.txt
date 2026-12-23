@@ -174,6 +174,13 @@ endif()
 if(TARGET choose-audit)
   add_test(NAME choose-audit COMMAND choose-audit ${PROJECT_SOURCE_DIR}/scenes
            ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/scenes)
+  # T2.3: the same gates with empty containers / corpses demoted or left out of stepping;
+  # pointing must still reach every candidate.
+  foreach(mode demote skip)
+    add_test(NAME choose-audit-empty-loot-${mode} COMMAND choose-audit --set
+             cycle.empty_loot=${mode} ${PROJECT_SOURCE_DIR}/scenes
+             ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/scenes)
+  endforeach()
   if(Python3_Interpreter_FOUND)
     add_test(NAME committed-scene-schemas COMMAND ${Python3_EXECUTABLE}
              ${PROJECT_SOURCE_DIR}/tools/check-data-schemas.py ${PROJECT_SOURCE_DIR}/data

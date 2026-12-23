@@ -1,0 +1,219 @@
+{
+ "format": "fgp-scene",
+ "version": 1,
+ "profile": "fo2",
+ "tick": 0,
+ "on_map": true,
+ "map_generation": 1,
+ "screen": {
+  "w": 640,
+  "h": 480
+ },
+ "player": {
+  "tile": 5000,
+  "x": 320,
+  "y": 200,
+  "flags": 0
+ },
+ "camera_center_tile": 5000,
+ "in_combat": false,
+ "candidates": [
+  {
+   "handle": "0x5",
+   "kind": "item",
+   "name": "ground-item",
+   "hot": {
+    "x": 285,
+    "y": 194
+   },
+   "rect": {
+    "x": 277,
+    "y": 174,
+    "w": 16,
+    "h": 24
+   },
+   "tile": 1005,
+   "hex_distance": 2,
+   "flags": [
+    "has_default_action",
+    "on_screen"
+   ],
+   "sets": [
+    "interactable",
+    "targets"
+   ]
+  },
+  {
+   "handle": "0x1",
+   "kind": "container",
+   "name": "empty-chest-a",
+   "hot": {
+    "x": 347,
+    "y": 153
+   },
+   "rect": {
+    "x": 339,
+    "y": 133,
+    "w": 16,
+    "h": 24
+   },
+   "tile": 1001,
+   "hex_distance": 3,
+   "flags": [
+    "has_default_action",
+    "on_screen"
+   ],
+   "sets": [
+    "interactable",
+    "targets"
+   ]
+  },
+  {
+   "handle": "0x4",
+   "kind": "critter",
+   "name": "corpse",
+   "hot": {
+    "x": 285,
+    "y": 241
+   },
+   "rect": {
+    "x": 277,
+    "y": 221,
+    "w": 16,
+    "h": 24
+   },
+   "tile": 1004,
+   "hex_distance": 3,
+   "flags": [
+    "dead",
+    "has_loot",
+    "has_default_action",
+    "on_screen"
+   ],
+   "sets": [
+    "interactable"
+   ]
+  },
+  {
+   "handle": "0x2",
+   "kind": "container",
+   "name": "full-chest",
+   "hot": {
+    "x": 391,
+    "y": 213
+   },
+   "rect": {
+    "x": 383,
+    "y": 193,
+    "w": 16,
+    "h": 24
+   },
+   "tile": 1002,
+   "hex_distance": 4,
+   "flags": [
+    "has_loot",
+    "has_default_action",
+    "on_screen"
+   ],
+   "sets": [
+    "interactable",
+    "targets"
+   ]
+  },
+  {
+   "handle": "0x3",
+   "kind": "container",
+   "name": "empty-chest-b",
+   "hot": {
+    "x": 336,
+    "y": 289
+   },
+   "rect": {
+    "x": 328,
+    "y": 269,
+    "w": 16,
+    "h": 24
+   },
+   "tile": 1003,
+   "hex_distance": 5,
+   "flags": [
+    "locked",
+    "has_default_action",
+    "on_screen"
+   ],
+   "sets": [
+    "interactable",
+    "targets"
+   ]
+  },
+  {
+   "handle": "0x6",
+   "kind": "critter",
+   "name": "villager",
+   "hot": {
+    "x": 266,
+    "y": 106
+   },
+   "rect": {
+    "x": 258,
+    "y": 86,
+    "w": 16,
+    "h": 24
+   },
+   "tile": 1006,
+   "hex_distance": 6,
+   "flags": [
+    "can_talk",
+    "neutral",
+    "has_default_action",
+    "on_screen"
+   ],
+   "sets": [
+    "interactable",
+    "targets"
+   ]
+  },
+  {
+   "handle": "0x7",
+   "kind": "door",
+   "name": "door",
+   "hot": {
+    "x": 320,
+    "y": 74
+   },
+   "rect": {
+    "x": 312,
+    "y": 54,
+    "w": 16,
+    "h": 24
+   },
+   "tile": 1007,
+   "hex_distance": 7,
+   "flags": [
+    "has_default_action",
+    "on_screen"
+   ],
+   "sets": [
+    "interactable",
+    "targets"
+   ]
+  }
+ ],
+ "interactable_order": [
+  "0x5",
+  "0x1",
+  "0x4",
+  "0x2",
+  "0x3",
+  "0x6",
+  "0x7"
+ ],
+ "targets_order": [
+  "0x6",
+  "0x5",
+  "0x1",
+  "0x2",
+  "0x3",
+  "0x7"
+ ]
+}

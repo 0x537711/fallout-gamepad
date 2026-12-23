@@ -137,3 +137,4 @@ src/world/combat.cc  100  a hit chance is a percentage (0..100); other values ar
 src/world/candidates.cc  4  buffer size of the FGP_Q_SELF enumeration (the player alone; not a timing)
 src/world/select.cc  3  numerator of the adapter's hot point row (3/5 down the sprite; engine geometry, not feel)
 src/world/select.cc  5  denominator of the adapter's hot point row (3/5 down the sprite; engine geometry, not feel)
+src/world/cycle.cc  2  cycle.empty_loot demote: group g maps to 2g or 2g+1 (two sub-groups, full then empty; not a feel value)

@@ -140,6 +140,44 @@ TEST_CASE("candidates: sets and the target order") {
     CHECK(w::target_group(all[5]) == -1);
 }
 
+TEST_CASE("candidates: is_empty_loot and is_lootable") {
+    constexpr uint32_t kLoot = FGP_OF_HAS_LOOT;
+    const fgp_object full = obj(1, FGP_OBJ_CONTAINER, kAct | kLoot, 2, "Chest");
+    const fgp_object empty = obj(2, FGP_OBJ_CONTAINER, kAct, 2, "Empty chest");
+    const fgp_object corpse = obj(3, FGP_OBJ_CRITTER, FGP_OF_DEAD | kLoot | kAct, 3, "Corpse");
+    const fgp_object bare = obj(4, FGP_OBJ_CRITTER, FGP_OF_DEAD, 3, "Bare corpse");
+    const fgp_object alive = obj(5, FGP_OBJ_CRITTER, kAct | kLoot | FGP_OF_CAN_TALK, 2, "Trader");
+    const fgp_object item = obj(6, FGP_OBJ_ITEM, kAct, 1, "Rock");
+    const fgp_object door = obj(7, FGP_OBJ_DOOR, kAct, 4, "Door");
+    const fgp_object locked_full =
+        obj(8, FGP_OBJ_CONTAINER, kAct | kLoot | FGP_OF_LOCKED, 5, "Locked chest");
+    const fgp_object locked_empty = obj(9, FGP_OBJ_CONTAINER, kAct | FGP_OF_LOCKED, 5, "Locked");
+
+    CHECK_FALSE(w::is_empty_loot(full));
+    CHECK(w::is_lootable(full));
+    CHECK(w::is_empty_loot(empty));
+    CHECK_FALSE(w::is_lootable(empty));
+    CHECK_FALSE(w::is_empty_loot(corpse));
+    CHECK(w::is_lootable(corpse));
+    CHECK(w::is_empty_loot(bare));
+    CHECK_FALSE(w::is_lootable(bare));
+    /* a living critter is neither, whatever it carries */
+    CHECK_FALSE(w::is_empty_loot(alive));
+    CHECK_FALSE(w::is_lootable(alive));
+    CHECK_FALSE(w::is_empty_loot(item));
+    CHECK(w::is_lootable(item));
+    CHECK_FALSE(w::is_empty_loot(door));
+    CHECK_FALSE(w::is_lootable(door));
+    /* locked makes no difference to either */
+    CHECK_FALSE(w::is_empty_loot(locked_full));
+    CHECK(w::is_lootable(locked_full));
+    CHECK(w::is_empty_loot(locked_empty));
+    CHECK_FALSE(w::is_lootable(locked_empty));
+    /* lootable needs a default action: a full container without one is not */
+    CHECK_FALSE(w::is_lootable(obj(10, FGP_OBJ_CONTAINER, kLoot, 2, "Shut")));
+    CHECK_FALSE(w::is_lootable(obj(11, FGP_OBJ_ITEM, 0, 2, "Look only")));
+}
+
 TEST_CASE("candidates: enumeration budget, revalidation, vanishing things") {
     Rig r;
     r.add(obj(1, FGP_OBJ_CRITTER, kAct | FGP_OF_NEUTRAL, 3, "Villager"));

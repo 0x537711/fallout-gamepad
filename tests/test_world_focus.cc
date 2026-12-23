@@ -496,6 +496,65 @@ TEST_CASE("cycle: start, wrap, frozen order, newcomers append, vanished drop out
     CHECK(s.frozen_order() == std::vector<fgp_handle>{4, 3, 1});
 }
 
+TEST_CASE("cycle: step_filter off, demote and skip; groups kept") {
+    constexpr uint32_t kLoot = FGP_OF_HAS_LOOT;
+    const std::vector<fgp_object> base = {
+        thing(1, 0, 50, 1, "empty a", FGP_OBJ_CONTAINER),
+        thing(2, 40, 60, 2, "full", FGP_OBJ_CONTAINER, kAct | kLoot),
+        thing(3, 80, 70, 3, "rock"),
+        thing(4, 120, 80, 4, "empty b", FGP_OBJ_CONTAINER, kAct | FGP_OF_LOCKED),
+        thing(5, 160, 90, 5, "door", FGP_OBJ_DOOR),
+    };
+    auto handles = [](const std::vector<fgp_object> &v) {
+        std::vector<fgp_handle> h;
+        for (const fgp_object &o : v)
+            h.push_back(o.handle);
+        return h;
+    };
+    using H = std::vector<fgp_handle>;
+    /* exploration: no groups */
+    {
+        std::vector<fgp_object> set = base;
+        std::vector<int> g;
+        cyc::step_filter(&set, &g, cyc::EmptyLoot::Off, cyc::Filter::All);
+        CHECK(handles(set) == handles(base)); /* identity */
+        CHECK(g.empty());
+        cyc::step_filter(&set, &g, cyc::EmptyLoot::Skip, cyc::Filter::All);
+        CHECK(handles(set) == H{2, 3, 5});
+        CHECK(g.empty());
+        set = base;
+        cyc::step_filter(&set, &g, cyc::EmptyLoot::Demote, cyc::Filter::All);
+        CHECK(handles(set) == handles(base));
+        CHECK(g == std::vector<int>{1, 0, 0, 1, 0});
+        CHECK(cyc::order(set, cyc::Order::Distance, kOx, kOy, g) == H{2, 3, 5, 1, 4});
+        set = base;
+        g.clear();
+        cyc::step_filter(&set, &g, cyc::EmptyLoot::Off, cyc::Filter::Loot);
+        CHECK(handles(set) == H{2, 3}); /* lootable only: the full container and the item */
+    }
+    /* combat: groups hostiles 0, others 1, objects 2, Ground 3 */
+    {
+        std::vector<fgp_object> set = base;
+        set.push_back(thing(6, 200, 100, 6, "gecko", FGP_OBJ_CRITTER, kAct | FGP_OF_HOSTILE));
+        set.push_back(thing(7, 240, 110, 1, "sulik", FGP_OBJ_CRITTER, kAct | FGP_OF_PARTY));
+        set.push_back(thing(8, 280, 30, 0, "ground", FGP_OBJ_ITEM, 0));
+        std::vector<int> g = {2, 2, 2, 2, 2, 0, 1, 3};
+        const std::vector<fgp_object> all = set;
+        cyc::step_filter(&set, &g, cyc::EmptyLoot::Off, cyc::Filter::All);
+        CHECK(handles(set) == handles(all));
+        CHECK(g == std::vector<int>{2, 2, 2, 2, 2, 0, 1, 3});
+        cyc::step_filter(&set, &g, cyc::EmptyLoot::Demote, cyc::Filter::All);
+        CHECK(g == std::vector<int>{5, 4, 4, 5, 4, 0, 2, 6});
+        CHECK(cyc::order(set, cyc::Order::Distance, kOx, kOy, g) == H{6, 7, 2, 3, 5, 1, 4, 8});
+        set = all;
+        g = {2, 2, 2, 2, 2, 0, 1, 3};
+        cyc::step_filter(&set, &g, cyc::EmptyLoot::Skip, cyc::Filter::All);
+        CHECK(handles(set) == H{2, 3, 5, 6, 7, 8});
+        CHECK(g == std::vector<int>{2, 2, 2, 0, 1, 3});
+        CHECK(cyc::order(set, cyc::Order::Distance, kOx, kOy, g) == H{6, 7, 2, 3, 5, 8});
+    }
+}
+
 /* ---------------------------------------------------------------- automatic focus (pure) */
 
 TEST_CASE("ambient: heading score, back angle, switch margin and time, standing still") {
@@ -905,6 +964,91 @@ TEST_CASE("world focus: combat steps target groups, hostiles first") {
     std::string s(json);
     fgp_free(json);
     CHECK(s.find("\"order\":[\"0x2\",\"0x3\",\"0x1\"]") != std::string::npos);
+}
+
+namespace {
+std::string state_json(WRig &r) {
+    char *json = nullptr;
+    REQUIRE(fgp_debug_state_json(r.ctx, &json) == FGP_OK);
+    std::string s(json);
+    fgp_free(json);
+    return s;
+}
+} // namespace
+
+TEST_CASE("world focus: cycle.empty_loot skip steps only the full container; pointing reaches "
+          "all") {
+    struct Mode {
+        const char *name;
+        double value;
+        std::vector<fgp_handle> round;
+        const char *label;
+    };
+    /* 1 empty (north, nearest), 2 full (east), 3 empty (south-south-west, farthest). The
+       automatic focus starts on 1; the rounds: off 1 2 3, demote 2 1 3, skip 2. */
+    const Mode modes[] = {{"off", 0, {2, 3, 1}, "\"pos\":1,\"count\":3"},
+                          {"demote", 1, {3, 2, 1}, "\"pos\":2,\"count\":3"},
+                          {"skip", 2, {2, 2, 2}, "\"pos\":1,\"count\":1"}};
+    for (const Mode &m : modes) {
+        CAPTURE(m.name);
+        WRig r;
+        r.add(thing(1, 0, 60, 2, "Empty box", FGP_OBJ_CONTAINER));
+        r.add(thing(2, 90, 90, 3, "Full chest", FGP_OBJ_CONTAINER, kAct | FGP_OF_HAS_LOOT));
+        r.add(thing(3, 200, 150, 5, "Empty crate", FGP_OBJ_CONTAINER));
+        REQUIRE(fgp_tunable_set(r.ctx, "cycle.empty_loot", m.value) == FGP_OK);
+        r.tick();
+        r.tick();
+        REQUIRE(r.info().handle == 1);
+        std::vector<fgp_handle> seen;
+        for (int i = 0; i < 3; ++i) {
+            r.click(FGP_BTN_DPAD_RIGHT);
+            seen.push_back(r.info().handle);
+            check_outline_is_target(r);
+        }
+        CHECK(seen == m.round);
+        const std::string js = state_json(r);
+        CHECK(js.find(m.label) != std::string::npos);
+        CHECK(js.find(std::string("\"empty_loot\":\"") + m.name + "\"") != std::string::npos);
+        CHECK(js.find("\"filter\":\"all\"") != std::string::npos);
+        /* the right stick reaches every container, the empty ones too */
+        for (const auto &t :
+             {std::make_pair(fgp_handle(1), 0.0), std::make_pair(fgp_handle(3), 200.0),
+              std::make_pair(fgp_handle(2), 90.0)}) {
+            CAPTURE(t.first);
+            r.point(t.second);
+            r.tick();
+            r.tick();
+            CHECK(r.info().browsing);
+            CHECK(r.info().shown == t.first);
+            r.stick_r(0, 0);
+            r.tick();
+            r.tick();
+            CHECK(r.info().handle == t.first);
+            CHECK(r.info().source == wf::Source::Browse);
+            check_outline_is_target(r);
+        }
+    }
+}
+
+TEST_CASE("world focus: cycle.empty_loot step_set and a filter change") {
+    WRig r;
+    r.add(thing(1, 0, 60, 2, "Empty box", FGP_OBJ_CONTAINER));
+    r.add(thing(2, 90, 90, 3, "Full chest", FGP_OBJ_CONTAINER, kAct | FGP_OF_HAS_LOOT));
+    r.add(thing(3, 200, 150, 5, "Door", FGP_OBJ_DOOR));
+    r.tick();
+    r.tick();
+    CHECK(wf::step_set(*r.ctx, cyc::Filter::All) == std::vector<fgp_handle>{1, 2, 3});
+    CHECK(wf::step_set(*r.ctx, cyc::Filter::Loot) == std::vector<fgp_handle>{2});
+    r.click(FGP_BTN_DPAD_RIGHT);
+    REQUIRE(r.info().handle == 2);
+    /* skip while the order is frozen: the empty box drops out of it, nothing reshuffles */
+    REQUIRE(fgp_tunable_set(r.ctx, "cycle.empty_loot", 2) == FGP_OK);
+    CHECK(wf::step_set(*r.ctx, cyc::Filter::All) == std::vector<fgp_handle>{2, 3});
+    r.click(FGP_BTN_DPAD_RIGHT);
+    CHECK(r.info().handle == 3);
+    r.click(FGP_BTN_DPAD_RIGHT);
+    CHECK(r.info().handle == 2); /* wrapped past the dropped box */
+    CHECK(state_json(r).find("\"order\":[\"0x2\",\"0x3\"]") != std::string::npos);
 }
 
 TEST_CASE("stick clicks: R3 is ignored while LB or LT hold the right stick or a wheel is open") {

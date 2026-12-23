@@ -25,7 +25,55 @@ Params params(Ctx &ctx) {
                                              : Order::Distance;
     p.freeze_ms = tunables::get(ctx, "cycle.freeze_ms", 0);
     p.freeze_hexes = tunables::get(ctx, "cycle.freeze_hexes", 0);
+    const int e = static_cast<int>(tunables::get(ctx, "cycle.empty_loot", 0));
+    p.empty_loot = e == int(EmptyLoot::Demote) ? EmptyLoot::Demote
+                   : e == int(EmptyLoot::Skip) ? EmptyLoot::Skip
+                                               : EmptyLoot::Off;
     return p;
+}
+
+const char *empty_loot_name(EmptyLoot e) {
+    switch (e) {
+    case EmptyLoot::Demote:
+        return "demote";
+    case EmptyLoot::Skip:
+        return "skip";
+    case EmptyLoot::Off:
+        break;
+    }
+    return "off";
+}
+
+const char *filter_name(Filter f) {
+    return f == Filter::Loot ? "loot" : "all";
+}
+
+void step_filter(std::vector<fgp_object> *set, std::vector<int> *groups, EmptyLoot e, Filter f) {
+    if (e == EmptyLoot::Off && f == Filter::All)
+        return;
+    const bool had_groups = !groups->empty();
+    std::vector<fgp_object> keep;
+    std::vector<int> kg;
+    keep.reserve(set->size());
+    kg.reserve(set->size());
+    for (size_t i = 0; i < set->size(); ++i) {
+        const fgp_object &o = (*set)[i];
+        int g = i < groups->size() ? (*groups)[i] : 0;
+        if (f == Filter::Loot && !is_lootable(o))
+            continue;
+        const bool empty = is_empty_loot(o);
+        if (e == EmptyLoot::Skip && empty)
+            continue;
+        if (e == EmptyLoot::Demote)
+            g = 2 * g + (empty ? 1 : 0);
+        keep.push_back(o);
+        kg.push_back(g);
+    }
+    set->swap(keep);
+    if (had_groups || e == EmptyLoot::Demote)
+        groups->swap(kg);
+    else
+        groups->clear();
 }
 
 std::vector<int> target_groups(const std::vector<fgp_object> &set) {

@@ -275,6 +275,22 @@ int target_group(const fgp_object &o) {
     return (o.flags & FGP_OF_HAS_DEFAULT_ACTION) ? 2 : -1;
 }
 
+namespace {
+bool loot_kind(const fgp_object &o) {
+    return o.kind == FGP_OBJ_CONTAINER || (o.kind == FGP_OBJ_CRITTER && (o.flags & FGP_OF_DEAD));
+}
+} // namespace
+
+bool is_empty_loot(const fgp_object &o) {
+    return loot_kind(o) && !(o.flags & FGP_OF_HAS_LOOT);
+}
+
+bool is_lootable(const fgp_object &o) {
+    if (!(o.flags & FGP_OF_HAS_DEFAULT_ACTION))
+        return false;
+    return o.kind == FGP_OBJ_ITEM || (loot_kind(o) && (o.flags & FGP_OF_HAS_LOOT));
+}
+
 bool in_set(const fgp_object &o, Set s) {
     switch (s) {
     case Set::All:

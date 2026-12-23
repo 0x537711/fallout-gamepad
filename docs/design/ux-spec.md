@@ -678,6 +678,7 @@ A thing chosen by stepping or by browsing is the **chosen focus**: the automatic
 | Repeat | Holding the direction repeats (§2.2, navigation repeat) |
 | Feedback | The normal highlight moves. While stepping, the name label also shows the place in the list ("3 / 7") |
 | What it never does | Act. Stepping only moves the focus (§1.1, rules 2 and 3) |
+| Empty containers | `cycle.empty_loot`: *off* (default) steps them as any other thing; *demote* puts empty containers (and corpses with nothing on them, should one ever be a candidate) last, in combat after the other objects and before Ground; *skip* leaves them out. Pointing with the right stick still reaches them in every mode, and the use-on set (§4.5) is never filtered. The setting tells a pad player whether a closed container is empty, which a mouse player does not learn before opening it (owner question) |
 
 **Browse (the right stick).** Since v4.3 (owner, 2026-12-21) a bare push of the right stick browses; no button is held. **No wheel, ring, markers or panel are drawn.** The thing that corresponds to the stick's direction is highlighted in the world with the normal focus highlight, and moving the stick moves the highlight from thing to thing. There is one browse mode (owner decision): v3's separate "near" (RB) and "screen" (LB) selections are merged into it.
 
@@ -737,6 +738,7 @@ A thing chosen by stepping or by browsing is the **chosen focus**: the automatic
 | `cycle.freeze_ms` | 2000 | 500–5000 | How long the order stays fixed after the last press |
 | `cycle.freeze_hexes` | 2 | 0–10 | Walking distance that releases the fixed order |
 | `cycle.count_label` | on | on / off | The "3 / 7" label while stepping |
+| `cycle.empty_loot` | off | off / demote / skip | Empty containers (and empty corpses) when stepping: as any other thing, last, or left out (pointing still reaches them) |
 | `select.radius_hexes` | 0 | 0–40 | Reach of browsing from the character; 0 = everything on screen |
 | `select.engage` | 0.50 | 0.3–0.9 | Stick deflection that highlights |
 | `select.release` | 0.35 | 0.1–`engage` | Deflection below which the stick counts as centred |

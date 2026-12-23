@@ -35,6 +35,7 @@
 #define FGP_WORLD_FOCUS_H
 
 #include "core/ctx_internal.h"
+#include "world/cycle.h"
 #include "world/select.h"
 
 #include <string>
@@ -60,6 +61,11 @@ Info info(Ctx &ctx);
 
 /** The thing an A press acts on, after the press guard. FGP_HANDLE_NONE: A does nothing. */
 fgp_handle press_target(Ctx &ctx);
+
+/** The handles the next D-pad step would cycle through with filter `f`: the current set
+ *  narrowed by cyc::step_filter() (cycle.empty_loot; not in targeting.use), in the set's order
+ *  (not the stepping order). The live audit's stepping gate; loot-only stepping (T3.3). */
+std::vector<fgp_handle> step_set(Ctx &ctx, cyc::Filter f);
 
 /** Another module chose a focus (e.g. a wheel picked its target). */
 void choose(Ctx &ctx, fgp_handle h, Source source);

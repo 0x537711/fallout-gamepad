@@ -10,6 +10,7 @@
 #include "overlay/hud.h"
 #include "tuning/tunables.h"
 #include "world/candidates.h"
+#include "world/cycle.h"
 #include "world/focus.h"
 #include "world/geometry.h"
 #include "world/select.h"
@@ -76,6 +77,10 @@ std::vector<fgp_handle> LiveAudit::set_now(Ctx &ctx) const {
     return out;
 }
 
+std::vector<fgp_handle> LiveAudit::step_set_now(Ctx &ctx) const {
+    return w::focus::step_set(ctx, w::cyc::Filter::All);
+}
+
 std::string LiveAudit::name(fgp_handle h) const {
     char buf[128];
     auto it = names_.find(h);
@@ -115,7 +120,8 @@ void LiveAudit::plan(Ctx &ctx) {
         for (const fgp_object &o :
              w::candidates(c, combat_ ? w::Set::Targets : w::Set::Interactable))
             names_[o.handle] = o.name;
-        want_ = set_now(c);
+        want_point_ = set_now(c);
+        want_step_ = step_set_now(c);
         auto_focus_ = w::focus::info(c).handle;
         return true;
     });
@@ -145,7 +151,7 @@ void LiveAudit::plan(Ctx &ctx) {
         push([this, dir](Ctx &c) {
             why_ = "choose_audit: stepping";
             if (counter_ == 0) {
-                round_set_ = set_now(c);
+                round_set_ = step_set_now(c);
                 seen_.clear();
                 mark_h_ = w::focus::info(c).handle;
                 for (fgp_handle h : round_set_)
@@ -176,7 +182,7 @@ void LiveAudit::plan(Ctx &ctx) {
                 return false;
             }
             /* evaluate the round */
-            const std::vector<fgp_handle> end = set_now(c);
+            const std::vector<fgp_handle> end = step_set_now(c);
             bool shrank = false;
             for (fgp_handle h : round_set_)
                 shrank |= std::find(end.begin(), end.end(), h) == end.end();
@@ -552,7 +558,7 @@ bool LiveAudit::tick(Ctx &ctx) {
 
 char *LiveAudit::report_json(Ctx &ctx) const {
     std::vector<double> steps;
-    for (fgp_handle h : want_) {
+    for (fgp_handle h : want_step_) {
         auto it = steps_to_.find(h);
         steps.push_back(it == steps_to_.end() ? -1 : it->second);
     }
@@ -566,12 +572,15 @@ char *LiveAudit::report_json(Ctx &ctx) const {
     cJSON_AddNumberToObject(r, "player_tile", ctx.host_state.player_tile);
     cJSON_AddBoolToObject(r, "pass", pass);
     cJSON_AddStringToObject(r, "set", combat_ ? "targets" : "interactable");
-    cJSON_AddNumberToObject(r, "candidates", double(want_.size()));
+    cJSON_AddNumberToObject(r, "candidates", double(want_point_.size()));
+    cJSON_AddNumberToObject(r, "stepping_candidates", double(want_step_.size()));
+    cJSON_AddStringToObject(r, "empty_loot",
+                            w::cyc::empty_loot_name(w::cyc::params(ctx).empty_loot));
     cJSON_AddStringToObject(r, "automatic_focus", name(auto_focus_).c_str());
     cJSON_AddNumberToObject(r, "still_s", double(still_us_) / 1e6);
     cJSON_AddNumberToObject(r, "duration_s", std::round(double(end_us_ - start_us_) / 1e5) / 10);
     cJSON *names = cJSON_AddArrayToObject(r, "names");
-    for (fgp_handle h : want_)
+    for (fgp_handle h : want_point_)
         cJSON_AddItemToArray(names, cJSON_CreateString(name(h).c_str()));
     cJSON *g = cJSON_AddObjectToObject(r, "gates");
     cJSON_AddItemToObject(g, "stepping", gate(fail_step_));
@@ -610,7 +619,7 @@ std::string LiveAudit::summary_line() const {
     std::snprintf(buf, sizeof buf,
                   "choose_audit: %zu candidates, %d page(s); stepping %s, pointing %s, highlight "
                   "%s, still %s, drawn %s",
-                  want_.size(), pages_, fail_step_.empty() ? "pass" : "FAIL",
+                  want_point_.size(), pages_, fail_step_.empty() ? "pass" : "FAIL",
                   fail_point_.empty() ? "pass" : "FAIL", fail_hl_.empty() ? "pass" : "FAIL",
                   fail_still_.empty() ? "pass" : "FAIL", fail_drawn_.empty() ? "pass" : "FAIL");
     return buf;

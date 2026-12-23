@@ -71,6 +71,7 @@ struct State {
     int step_pos = 0, step_count = 0;
     uint64_t step_label_until = 0;
     bool step_others = false; /* the last step crossed from the hostiles into the others */
+    cyc::Filter step_filter = cyc::Filter::All; /* the filter the frozen order was built with */
 
     /* last tick */
     std::vector<fgp_object> set;
@@ -251,14 +252,33 @@ std::vector<int> step_groups(Ctx &ctx, State &s) {
     return s.combat ? cyc::target_groups(s.set) : std::vector<int>();
 }
 
-void on_step(Ctx &ctx, State &s, int dir) {
+/* The set a step cycles through: s.set with its stepping groups, narrowed by step_filter()
+   (cycle.empty_loot and the filter) outside targeting.use, where an empty container is a valid
+   target for a skill or an item. s.set itself stays whole (lapse, draw, browse need all). */
+void stepping_set(Ctx &ctx, State &s, const cyc::Params &p, cyc::Filter f,
+                  std::vector<fgp_object> *set, std::vector<int> *groups) {
+    *set = s.set;
+    *groups = step_groups(ctx, s);
+    if (!s.use)
+        cyc::step_filter(set, groups, p.empty_loot, f);
+}
+
+void on_step(Ctx &ctx, State &s, int dir, cyc::Filter f) {
     const cyc::Params p = cyc::params(ctx);
+    if (f != s.step_filter) {
+        /* another filter: the frozen order was built from another set */
+        s.stepper.reset();
+        s.step_filter = f;
+    }
     const bool fresh = !s.stepper.frozen(ctx.now_us, s.walked, p);
     refresh_set(ctx, s, fresh);
     const fgp_object *before = find(s.set, s.handle);
     const int group_before = before ? target_group(*before) : -1;
-    const cyc::StepResult r = s.stepper.step(dir, s.handle, s.set, s.ox, s.oy, step_groups(ctx, s),
-                                             ctx.now_us, s.walked, p);
+    std::vector<fgp_object> set;
+    std::vector<int> groups;
+    stepping_set(ctx, s, p, f, &set, &groups);
+    const cyc::StepResult r =
+        s.stepper.step(dir, s.handle, set, s.ox, s.oy, groups, ctx.now_us, s.walked, p);
     ++s.steps;
     if (r.handle == FGP_HANDLE_NONE) {
         bump(ctx, s, "nothing");
@@ -384,9 +404,9 @@ void handle_actions(Ctx &ctx, State &s) {
             s.stick_browse = false;
             s.rs_wait_neutral = true;
         } else if (id == "target.next" && trig && !s.browser.active()) {
-            on_step(ctx, s, 1);
+            on_step(ctx, s, 1, cyc::Filter::All);
         } else if (id == "target.prev" && trig && !s.browser.active()) {
-            on_step(ctx, s, -1);
+            on_step(ctx, s, -1, cyc::Filter::All);
         } else if (id == "select.browse") {
             if (e.phase == bindings::Phase::Enter)
                 on_browse_enter(ctx, s);
@@ -646,6 +666,8 @@ void f_dump(Ctx &ctx, void *p, cJSON *obj) {
     cJSON *ord = cJSON_AddArrayToObject(step, "order");
     for (fgp_handle h : s.stepper.frozen_order())
         cJSON_AddItemToArray(ord, cJSON_CreateString(handle_text(h).c_str()));
+    cJSON_AddStringToObject(step, "filter", cyc::filter_name(s.step_filter));
+    cJSON_AddStringToObject(step, "empty_loot", cyc::empty_loot_name(cyc::params(ctx).empty_loot));
     cJSON *br = cJSON_AddObjectToObject(obj, "browse");
     cJSON_AddBoolToObject(br, "active", s.browser.active());
     cJSON_AddNumberToObject(br, "page", s.browser.page_index());
@@ -705,6 +727,20 @@ void resume_auto(Ctx &ctx) {
     s->ambient.clear();
     s->acquire = true;
     set_focus(ctx, *s, FGP_HANDLE_NONE, Source::None);
+}
+
+std::vector<fgp_handle> step_set(Ctx &ctx, cyc::Filter f) {
+    std::vector<fgp_handle> out;
+    State *s = st(ctx);
+    if (!s)
+        return out;
+    std::vector<fgp_object> set;
+    std::vector<int> groups;
+    stepping_set(ctx, *s, cyc::params(ctx), f, &set, &groups);
+    out.reserve(set.size());
+    for (const fgp_object &o : set)
+        out.push_back(o.handle);
+    return out;
 }
 
 Info info(Ctx &ctx) {

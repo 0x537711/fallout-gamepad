@@ -12,8 +12,9 @@
  *              held still on the first slot's direction for kBrowseStillUs: the highlight
  *              never changes
  *   stepping   from the automatic focus, D-pad right n times and (after B and the freeze time)
- *              D-pad left n times, n = the set size at the start of the round: every candidate
- *              present for the whole round is visited exactly once (when the set lost a member
+ *              D-pad left n times, n = the stepping set's size at the start of the round
+ *              (focus::step_set, cycle.empty_loot applied): every member present for the whole
+ *              round is visited exactly once (when the set lost a member
  *              during the round, its frozen order is shorter and a repeat is not a failure)
  *   pointing   per browse page (the pages the module snapshotted when the push began browsing): the
  * right stick swept through 360 degrees in 1 degree steps, one step per poll, highlights every slot
@@ -62,7 +63,10 @@ private:
     using Step = std::function<bool(Ctx &)>;
     void plan(Ctx &ctx);
     void check_tick(Ctx &ctx);
+    /** The candidates (pointing, highlight, report names). */
     std::vector<fgp_handle> set_now(Ctx &ctx) const;
+    /** The stepping set: focus::step_set (cycle.empty_loot applied). */
+    std::vector<fgp_handle> step_set_now(Ctx &ctx) const;
     std::string name(fgp_handle h) const;
     static void add(std::vector<std::string> &v, const std::string &m);
 
@@ -84,7 +88,8 @@ private:
 
     /* scene */
     bool combat_ = false;
-    std::vector<fgp_handle> want_;
+    std::vector<fgp_handle> want_point_; /* the candidates at the start */
+    std::vector<fgp_handle> want_step_;  /* the stepping set at the start */
     std::map<fgp_handle, std::string> names_;
     fgp_handle auto_focus_ = FGP_HANDLE_NONE;
 

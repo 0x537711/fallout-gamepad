@@ -16,7 +16,8 @@
  *
  * Gates (any failure: exit 1):
  *   stepping   from the automatic focus, D-pad right and D-pad left each visit every candidate
- *              of the set exactly once per round (interactable; targets in combat scenes)
+ *              of the stepping set (cycle.empty_loot applied) exactly once per round
+ *              (interactable; targets in combat scenes)
  *   pointing   on every browse page, the right stick swept through 360 degrees in 1 degree
  *              steps at full deflection highlights every candidate in scope; and for every
  *              candidate, pointing the bare right stick at its direction and letting it
@@ -41,6 +42,7 @@
 #include "overlay/hud.h"
 #include "tuning/tunables.h"
 #include "world/candidates.h"
+#include "world/cycle.h"
 #include "world/focus.h"
 #include "world/geometry.h"
 #include "world/select.h"
@@ -352,12 +354,24 @@ struct Audit {
     }
 };
 
-std::vector<fgp_handle> expected_set(Audit &a) {
+/* The sets the gates expect: `point` every candidate (pointing), `step` the stepping set
+   (cycle.empty_loot applied with the same cyc::step_filter the module uses). */
+struct Expected {
+    std::vector<fgp_handle> point, step;
+};
+
+Expected expected_set(Audit &a) {
     std::vector<fgp_object> all = w::build_all(a.sc.objs.data(), int(a.sc.objs.size()));
-    std::vector<fgp_handle> out;
-    for (const fgp_object &o : w::select(all, a.sc.combat ? w::Set::Targets : w::Set::Interactable))
-        out.push_back(o.handle);
-    return out;
+    std::vector<fgp_object> set =
+        w::select(all, a.sc.combat ? w::Set::Targets : w::Set::Interactable);
+    Expected e;
+    for (const fgp_object &o : set)
+        e.point.push_back(o.handle);
+    std::vector<int> groups = a.sc.combat ? w::cyc::target_groups(set) : std::vector<int>();
+    w::cyc::step_filter(&set, &groups, w::cyc::params(*a.ctx).empty_loot, w::cyc::Filter::All);
+    for (const fgp_object &o : set)
+        e.step.push_back(o.handle);
+    return e;
 }
 
 bool apply_overrides(fgp_ctx *ctx, const std::string &preset, const std::vector<Override> &ovs,
@@ -587,17 +601,18 @@ int audit_one(const std::string &path, const std::string &preset, const std::vec
         return 2;
     }
     a.run(10);
-    const std::vector<fgp_handle> want = expected_set(a);
+    const Expected ex = expected_set(a);
+    const std::vector<fgp_handle> &want = ex.point;
     const fgp_handle auto_focus = w::focus::info(*a.ctx).handle;
 
     audit_still(a);
-    audit_stepping(a, want);
+    audit_stepping(a, ex.step);
     audit_pointing(a, want);
     if (!want.empty() && !a.browsing_seen)
         Audit::add(a.fail_drawn, "browsing never started");
 
     std::vector<double> steps;
-    for (fgp_handle hd : want) {
+    for (fgp_handle hd : ex.step) {
         auto it = a.steps_to.find(hd);
         steps.push_back(it == a.steps_to.end() ? -1 : it->second);
     }
@@ -610,6 +625,9 @@ int audit_one(const std::string &path, const std::string &preset, const std::vec
     cJSON_AddBoolToObject(r, "pass", pass);
     cJSON_AddStringToObject(r, "set", a.sc.combat ? "targets" : "interactable");
     cJSON_AddNumberToObject(r, "candidates", double(want.size()));
+    cJSON_AddNumberToObject(r, "stepping_candidates", double(ex.step.size()));
+    cJSON_AddStringToObject(r, "empty_loot",
+                            w::cyc::empty_loot_name(w::cyc::params(*a.ctx).empty_loot));
     cJSON_AddStringToObject(r, "automatic_focus", a.name(auto_focus).c_str());
     cJSON *g = cJSON_AddObjectToObject(r, "gates");
     cJSON_AddItemToObject(g, "stepping", gate(a.fail_step));
