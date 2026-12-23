@@ -28,6 +28,7 @@ inline uint64_t bit(int i) {
 }
 
 const uint64_t kLsDirBits = bit(kLsUp) | bit(kLsDown) | bit(kLsLeft) | bit(kLsRight);
+const uint64_t kRsDirBits = bit(kRsUp) | bit(kRsDown);
 
 const char *const kInputNames[kInputCount] = {
     "a",         "b",         "x",          "y",     "view",      "guide",
@@ -388,12 +389,19 @@ const std::vector<Event> &Engine::update(Ctx &ctx, const Frame &f, uint64_t now)
     in_update_ = true;
 
     /* the left stick counts again once it has been neutral */
-    if (ls_gate_ && f.lx == 0 && f.ly == 0)
+    if (ls_gate_ && f.connected && f.lx == 0 && f.ly == 0)
         ls_gate_ = false;
     Frame g = f;
     if (ls_gate_) {
         g.down &= ~kLsDirBits;
         g.lx = g.ly = 0;
+    }
+    /* the same for the right stick (its analogue value and the RS up/down) */
+    if (rs_gate_ && f.connected && f.rx == 0 && f.ry == 0)
+        rs_gate_ = false;
+    if (rs_gate_) {
+        g.down &= ~kRsDirBits;
+        g.rx = g.ry = 0;
     }
 
     /* recovery chord: neither button's own gesture while both are down */
@@ -449,6 +457,7 @@ void Engine::release_all(uint64_t now) {
         abort(i, now);
     held_mode_ = -1;
     ls_gate_ = true;
+    rs_gate_ = true;
 }
 
 void Engine::cancel(int input, uint64_t now) {
@@ -495,6 +504,7 @@ bool Engine::aim(int input, float *x, float *y) const {
 
 void Engine::dump(cJSON *obj) const {
     cJSON_AddBoolToObject(obj, "ls_live", !ls_gate_);
+    cJSON_AddBoolToObject(obj, "rs_live", !rs_gate_);
     cJSON_AddStringToObject(obj, "held_mode", held_mode_ >= 0 ? input_name(held_mode_) : "");
     cJSON_AddBoolToObject(obj, "chord_down", chord_on_);
     cJSON *held = cJSON_AddArrayToObject(obj, "held");
@@ -567,6 +577,7 @@ void g_tick(Ctx &ctx, void *st, uint64_t) {
     f.ly = in.ly;
     f.rx = in.rx;
     f.ry = in.ry;
+    f.connected = in.connected;
     State &s = *static_cast<State *>(st);
     if (s.filter)
         s.filter(ctx, f);

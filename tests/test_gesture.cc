@@ -450,6 +450,84 @@ TEST_CASE("gesture: left stick must return to neutral after a release-all") {
     CHECK(r.count(g::Ev::Press) == 1);
 }
 
+TEST_CASE("gesture: right stick must return to neutral after a release-all") {
+    Rig r;
+    r.spec(g::kRsUp, g::Kind::Press, 1);
+    r.f.rx = 0.8f;
+    r.at(0);
+    CHECK(r.e->rs_live());
+    r.e->release_all(0);
+    CHECK_FALSE(r.e->rs_live());
+    CHECK(r.e->ls_live() == false); /* release_all holds both sticks */
+    r.f.ry = -0.9f;                 /* an RS up push: still ignored */
+    r.press(g::kRsUp, 10);
+    r.run(10, 500);
+    CHECK(r.all.empty());
+    CHECK_FALSE(r.e->rs_live());
+    r.f.rx = r.f.ry = 0;
+    r.release(g::kRsUp, 501);
+    CHECK(r.e->rs_live());
+    r.f.ry = -0.9f;
+    r.press(g::kRsUp, 600);
+    CHECK(r.count(g::Ev::Press) == 1);
+}
+
+TEST_CASE("gesture: a gated right stick does not aim a held mode") {
+    Rig r;
+    g::Spec s;
+    s.tap = false;
+    s.aim = g::AimStick::Right;
+    r.spec(FGP_BTN_RSHOULDER, g::Kind::HeldMode, 20, s);
+    r.f.rx = 0.8f; /* RS held through the reset */
+    r.at(0);
+    r.e->release_all(0);
+    r.press(FGP_BTN_RSHOULDER, 10); /* a fresh press, RS still pushed */
+    r.run(10, 300);
+    CHECK_FALSE(r.e->aim(FGP_BTN_RSHOULDER, nullptr, nullptr));
+    r.release(FGP_BTN_RSHOULDER, 301);
+    REQUIRE(r.first(g::Ev::Exit));
+    CHECK_FALSE(r.first(g::Ev::Exit)->aimed);
+    /* centre, then push again under a new press: aimed */
+    r.f.rx = 0;
+    r.at(400);
+    CHECK(r.e->rs_live());
+    r.all.clear();
+    r.press(FGP_BTN_RSHOULDER, 500);
+    r.f.rx = 0.8f;
+    r.run(500, 700);
+    r.release(FGP_BTN_RSHOULDER, 701);
+    REQUIRE(r.first(g::Ev::Exit));
+    CHECK(r.first(g::Ev::Exit)->aimed);
+}
+
+TEST_CASE("gesture: a trigger held through a release-all stays silent until released") {
+    Rig r;
+    g::Spec cam;
+    cam.threshold = "camera.tap_ms";
+    r.spec(g::kLT, g::Kind::HeldMode, 8, cam);
+    r.spec(g::kRT, g::Kind::TapHold, 9);
+    r.press(g::kLT, 0);
+    r.press(g::kRT, 0);
+    REQUIRE(r.count(g::Ev::Enter) == 1);
+    r.all.clear();
+    fgp::reset_all(*r.ctx, fgp::ResetReason::FocusLost);
+    /* bindings may have re-set the specs on reset: put ours back */
+    r.spec(g::kLT, g::Kind::HeldMode, 8, cam);
+    r.spec(g::kRT, g::Kind::TapHold, 9);
+    r.run(0, 1500); /* past every hold threshold */
+    CHECK(r.e->suppressed(g::kLT));
+    CHECK(r.e->suppressed(g::kRT));
+    CHECK(r.count(g::Ev::Enter) == 0);
+    CHECK(r.count(g::Ev::Tap) == 0);
+    CHECK(r.count(g::Ev::Hold) == 0);
+    r.release(g::kLT, 1501);
+    r.release(g::kRT, 1501);
+    CHECK(r.count(g::Ev::Exit) == 0);
+    CHECK(r.count(g::Ev::Tap) == 0);
+    r.press(g::kLT, 1600);
+    CHECK(r.count(g::Ev::Enter) == 1);
+}
+
 TEST_CASE("gesture: the binding latched at press owns the release") {
     Rig r;
     r.spec(FGP_BTN_SOUTH, g::Kind::TapHold, 1);
@@ -778,6 +856,13 @@ TEST_CASE("gesture: state dump") {
     cJSON *a = cJSON_GetArrayItem(held, 0);
     CHECK(std::string(cJSON_GetObjectItem(a, "input")->valuestring) == "a");
     CHECK(std::string(cJSON_GetObjectItem(a, "kind")->valuestring) == "tap_hold");
+    CHECK(cJSON_IsTrue(cJSON_GetObjectItem(o, "rs_live")));
+    cJSON_Delete(o);
+    r.e->release_all(200);
+    o = cJSON_CreateObject();
+    r.e->dump(o);
+    CHECK(cJSON_IsFalse(cJSON_GetObjectItem(o, "ls_live")));
+    CHECK(cJSON_IsFalse(cJSON_GetObjectItem(o, "rs_live")));
     cJSON_Delete(o);
 }
 

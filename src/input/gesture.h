@@ -27,8 +27,9 @@
  *     if set_spec changes it meanwhile.
  *   - Suppression: release_all() (context/screen/modal change, focus loss, disconnect, ...) and
  *     cancel() report Cancel for an input in an open/active/confirming state and then ignore
- *     every held input until it is released. release_all() also holds the left stick until it
- *     returns to neutral (ls_live()).
+ *     every held input until it is released. release_all() also holds both sticks until each
+ *     returns to neutral (ls_live(), rs_live()). Triggers and the RS up/down need no extra gate:
+ *     as held inputs they are suppressed until released.
  *   - Recovery chord: View (FGP_BTN_BACK) + Menu (FGP_BTN_START) both down. From that moment
  *     neither button reports anything until it is released (a pending gesture of either is
  *     cancelled, an active one reports Cancel); held for hold.recovery_chord_ms, one Chord event.
@@ -127,6 +128,9 @@ struct Event {
 struct Frame {
     uint64_t down = 0; /* bit i = Input i down */
     float lx = 0, ly = 0, rx = 0, ry = 0;
+    /* a pad is connected; a frame without one reads 0 but is not a neutral stick (the gates
+       stay shut across a disconnect until the reconnected pad reads neutral) */
+    bool connected = true;
 };
 
 class Engine {
@@ -161,6 +165,8 @@ public:
     float progress(int input) const;
     /** The left stick counts (false after release_all until it has been neutral). */
     bool ls_live() const { return !ls_gate_; }
+    /** The right stick counts (false after release_all until it has been neutral). */
+    bool rs_live() const { return !rs_gate_; }
     /** Hold the left stick until it has been neutral, without releasing anything else (a wheel
      *  steered by the left stick has closed: walking must not resume under a deflected stick). */
     void gate_ls() { ls_gate_ = true; }
@@ -217,6 +223,7 @@ private:
     int t_adj_delay_ = -1, t_adj_rate_ = -1;
     int t_aim_engage_ = -1, t_aim_latch_ = -1;
     bool ls_gate_ = false;
+    bool rs_gate_ = false;
     int held_mode_ = -1;
     bool chord_on_ = false, chord_fired_ = false;
     uint64_t chord_t_ = 0;

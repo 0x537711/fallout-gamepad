@@ -9,6 +9,7 @@
 
 #include "bind_rig.h"
 #include "core/ctx_internal.h"
+#include "core/state_json.h"
 #include "input/bindings.h"
 #include "input/gesture.h"
 #include "overlay/hud.h"
@@ -18,6 +19,8 @@
 #include "world/focus.h"
 #include "world/geometry.h"
 #include "world/select.h"
+
+#include "cJSON.h"
 
 #include <algorithm>
 #include <cmath>
@@ -754,6 +757,155 @@ TEST_CASE("world focus: browse on a bare right-stick push - live highlight, cent
     r.run(50);
     CHECK(!r.info().browsing);
     CHECK(r.info().handle == 3);
+}
+
+namespace {
+
+/* counts.browses and gestures.rs_live from the state JSON (what the harness `expect` reads) */
+struct GateView {
+    double browses = -1;
+    bool rs_live = true;
+};
+GateView gate_view(WRig &r) {
+    GateView v;
+    cJSON *root = fgp::state_json_tree(*r.ctx);
+    REQUIRE(root);
+    cJSON *mods = cJSON_GetObjectItem(root, "modules");
+    cJSON *counts = cJSON_GetObjectItem(cJSON_GetObjectItem(mods, "world_focus"), "counts");
+    v.browses = cJSON_GetNumberValue(cJSON_GetObjectItem(counts, "browses"));
+    v.rs_live = cJSON_IsTrue(cJSON_GetObjectItem(cJSON_GetObjectItem(mods, "gestures"), "rs_live"));
+    cJSON_Delete(root);
+    return v;
+}
+
+int focus_events(WRig &r) {
+    int n = 0;
+    for (const std::string &e : r.events)
+        n += e.find("\"event\":\"world_focus\"") != std::string::npos;
+    return n;
+}
+
+/* A thing focused, the scene ready. */
+void setup_gate_scene(WRig &r) {
+    r.add(thing(1, 0, 60, 2, "North pot"));
+    r.add(thing(2, 90, 90, 3, "East villager", FGP_OBJ_CRITTER));
+    r.tick();
+    r.tick();
+    REQUIRE(r.info().handle == 1);
+    REQUIRE(r.top() == "world.walk");
+}
+
+/* Nothing browses while RS is held: no browse, focus kept, no focus event, count unchanged. */
+void check_gated(WRig &r, double browses, int events) {
+    CHECK(!r.info().browsing);
+    CHECK(r.info().handle == 1);
+    CHECK(focus_events(r) == events);
+    const GateView v = gate_view(r);
+    CHECK(v.browses == browses);
+    CHECK_FALSE(v.rs_live);
+}
+
+/* RS still pushed east, back in the world: centring and pushing again browses once. */
+void check_recentre_browses(WRig &r, double browses) {
+    r.stick_r(0, 0);
+    r.tick();
+    CHECK(gate_view(r).rs_live);
+    r.point(90);
+    r.tick();
+    r.tick();
+    CHECK(r.info().browsing);
+    CHECK(gate_view(r).browses == browses + 1);
+}
+
+/* An inventory screen opens and closes with RS held east throughout. */
+void screen_round_trip(WRig &r, double browses, int events) {
+    r.fh.screen_tag = "inventory";
+    r.tick();
+    r.tick();
+    CHECK(r.top() == "inventory");
+    r.fh.screen_tag.clear();
+    r.tick();
+    REQUIRE(r.top() == "world.walk");
+    for (int i = 0; i < 20; ++i) {
+        r.tick();
+        check_gated(r, browses, events);
+    }
+}
+
+} // namespace
+
+TEST_CASE("world focus: RS held through focus loss and a screen close browses nothing until it "
+          "has centred") {
+    WRig r;
+    setup_gate_scene(r);
+    SUBCASE("a browse running at the focus loss") {
+        const double b0 = gate_view(r).browses;
+        r.point(90, 0.8f);
+        r.tick();
+        r.tick();
+        REQUIRE(r.info().browsing);
+        const double b1 = gate_view(r).browses;
+        CHECK(b1 == b0 + 1);
+        const int ev = focus_events(r);
+        fgp_notify(r.ctx, FGP_N_FOCUS_LOST, 0, nullptr);
+        r.tick();
+        check_gated(r, b1, ev);
+        screen_round_trip(r, b1, ev);
+        check_recentre_browses(r, b1);
+    }
+    SUBCASE("RS pushed only after the screen opened") {
+        const double b0 = gate_view(r).browses;
+        const int ev = focus_events(r);
+        r.fh.screen_tag = "inventory";
+        r.tick();
+        r.tick();
+        REQUIRE(r.top() == "inventory");
+        r.tick(); /* the context change's gate opens on this neutral frame */
+        r.point(90, 0.8f);
+        r.tick();
+        r.tick();
+        r.fh.screen_tag.clear();
+        r.tick();
+        REQUIRE(r.top() == "world.walk");
+        for (int i = 0; i < 20; ++i) {
+            r.tick();
+            check_gated(r, b0, ev);
+        }
+        check_recentre_browses(r, b0);
+    }
+    SUBCASE("a disconnect and a reconnect with RS held") {
+        const double b0 = gate_view(r).browses;
+        const int ev = focus_events(r);
+        r.point(90, 0.8f);
+        r.pad.connected = 0;
+        r.tick();
+        r.pad.connected = 1;
+        for (int i = 0; i < 20; ++i) {
+            r.tick();
+            check_gated(r, b0, ev);
+        }
+        check_recentre_browses(r, b0);
+    }
+    SUBCASE("the recovery chord with RS held") {
+        /* RS pushed first (a browse runs), then the chord resets everything */
+        r.point(90, 0.8f);
+        r.tick();
+        r.tick();
+        REQUIRE(r.info().browsing);
+        const double b0 = gate_view(r).browses;
+        const int ev = focus_events(r);
+        r.down(FGP_BTN_BACK);
+        r.down(FGP_BTN_START);
+        r.run(1200); /* past hold.recovery_chord_ms */
+        r.up(FGP_BTN_BACK);
+        r.up(FGP_BTN_START);
+        r.tick();
+        for (int i = 0; i < 20; ++i) {
+            r.tick();
+            check_gated(r, b0, ev);
+        }
+        check_recentre_browses(r, b0);
+    }
 }
 
 TEST_CASE("world focus: browse measures from the character, also with the camera panned away") {

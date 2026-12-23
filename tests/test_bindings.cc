@@ -566,6 +566,68 @@ TEST_CASE("bindings: southpaw preset swaps sticks, bumpers and triggers") {
     CHECK(bd::stick(*r.ctx, bd::Role::Scroll, &x, &y));
 }
 
+TEST_CASE("bindings: stick() reads zero on a gated right stick, also with swapped sticks") {
+    float x = 0, y = 0;
+    SUBCASE("default preset") {
+        Rig r;
+        r.fh.state.player_tile = 120;
+        r.tick();
+        r.pad.axes[FGP_AXIS_RX] = 0.8f;
+        r.tick();
+        CHECK(bd::stick(*r.ctx, bd::Role::Select, &x, &y));
+        CHECK(x > 0.5f);
+        fgp_notify(r.ctx, FGP_N_FOCUS_LOST, 0, nullptr);
+        for (int i = 0; i < 5; ++i) {
+            r.tick();
+            CHECK(bd::stick(*r.ctx, bd::Role::Select, &x, &y));
+            CHECK(x == 0);
+            CHECK(y == 0);
+        }
+        CHECK_FALSE(g::engine(*r.ctx)->rs_live());
+        r.pad.axes[FGP_AXIS_RX] = 0;
+        r.tick();
+        CHECK(g::engine(*r.ctx)->rs_live());
+        r.pad.axes[FGP_AXIS_RX] = 0.8f;
+        r.tick();
+        CHECK(bd::stick(*r.ctx, bd::Role::Select, &x, &y));
+        CHECK(x > 0.5f);
+    }
+    SUBCASE("southpaw: the physical left stick is the gated logical right") {
+        Rig r({R"({"bindings":{"preset":"southpaw"}})"});
+        r.fh.state.player_tile = 120;
+        r.tick();
+        r.pad.axes[FGP_AXIS_LX] = 0.8f; /* logical right: browse */
+        r.pad.axes[FGP_AXIS_RX] = 0.8f; /* logical left: walk */
+        r.tick();
+        fgp_notify(r.ctx, FGP_N_FOCUS_LOST, 0, nullptr);
+        r.tick();
+        r.tick();
+        CHECK(bd::stick(*r.ctx, bd::Role::Select, &x, &y));
+        CHECK(x == 0);
+        CHECK(bd::stick(*r.ctx, bd::Role::Walk, &x, &y));
+        CHECK(x == 0);
+        /* the physical left centres: the logical right counts, the logical left still waits */
+        r.pad.axes[FGP_AXIS_LX] = 0;
+        r.tick();
+        CHECK(g::engine(*r.ctx)->rs_live());
+        CHECK_FALSE(g::engine(*r.ctx)->ls_live());
+        r.pad.axes[FGP_AXIS_LX] = 0.8f;
+        r.tick();
+        CHECK(bd::stick(*r.ctx, bd::Role::Select, &x, &y));
+        CHECK(x > 0.5f);
+        CHECK(bd::stick(*r.ctx, bd::Role::Walk, &x, &y));
+        CHECK(x == 0);
+        /* the physical right centres: walking counts again */
+        r.pad.axes[FGP_AXIS_RX] = 0;
+        r.tick();
+        CHECK(g::engine(*r.ctx)->ls_live());
+        r.pad.axes[FGP_AXIS_RX] = 0.8f;
+        r.tick();
+        CHECK(bd::stick(*r.ctx, bd::Role::Walk, &x, &y));
+        CHECK(x > 0.5f);
+    }
+}
+
 TEST_CASE("bindings: x-wheel preset (standing decision 3)") {
     Rig r({R"({"bindings":{"preset":"x-wheel"}})"});
     r.fh.state.player_tile = 120;

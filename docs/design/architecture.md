@@ -353,7 +353,7 @@ All hold thresholds scale by `hold.scale` (0.5–2.0). Toggle alternatives (whee
 - The binding chosen at press time owns the release.
 - On any context, screen-stack or modal change, held buttons are suppressed until released, synthetic outputs are released, and timers are cancelled.
 - Release-all also runs on focus loss, disconnect, text input, map change, and script start/end.
-- In addition, the left stick must return to neutral before it counts in a new context (UX "Interrupts").
+- In addition, both sticks must return to neutral before they count in a new context (UX "Interrupts"; `gesture::Engine::ls_live` / `rs_live`, state JSON `gestures.ls_live` / `gestures.rs_live`). Neutral is 0 after the stick's radial deadzone, read from a connected pad (a disconnect's empty frames do not open the gate). Held triggers, and the RS up/down, need no extra gate: as held inputs they are suppressed until released.
 
 **Action vocabulary.** The UX action ids are used verbatim:
 - `world.move`, `dest.move`, `camera.look`, `camera.center`

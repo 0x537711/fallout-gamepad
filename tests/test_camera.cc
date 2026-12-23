@@ -258,6 +258,36 @@ TEST_CASE("camera: LT pans, parks on release, and the next step returns the came
     CHECK(r.scroll_cmds - before >= 5);
 }
 
+TEST_CASE("camera: LT held through a screen close does not pan or push world.look until pressed "
+          "again") {
+    CamRig r;
+    r.fh.screen_tag = "inventory";
+    r.step();
+    r.step();
+    REQUIRE(r.top() == "inventory");
+    r.lt(true); /* pressed on the screen, held while it closes */
+    r.steps(100);
+    r.fh.screen_tag.clear();
+    r.step();
+    REQUIRE(r.top() == "world.walk");
+    r.take_actions();
+    r.pad.axes[FGP_AXIS_LX] = 1.0f;
+    r.steps(600);
+    CHECK(r.top() == "world.walk");
+    CHECK(r.mode() == cam::Mode::Follow);
+    CHECK(r.scroll_cmds == 0);
+    CHECK(!bindtest::contains(r.take_actions(), "camera.look/enter"));
+    r.pad.axes[FGP_AXIS_LX] = 0;
+    r.lt(false);
+    r.steps(100);
+    CHECK(r.top() == "world.walk");
+    CHECK(r.center_cmds == 0); /* the release of a suppressed LT is not a tap */
+    r.lt(true);
+    r.step();
+    CHECK(r.top() == "world.look");
+    CHECK(r.mode() == cam::Mode::Look);
+}
+
 TEST_CASE("camera: released while walking returns at once; return_mode tap_only waits") {
     CamRig r;
     r.lt(true);

@@ -1,0 +1,28 @@
+# fgps v1
+# T1.4 live check on the Arroyo village fixture save (harness-scripts/saves.md):
+#   tools/fo-dev-run -g fallout2 -L fo2/arroyo-village -l 21 \
+#       -x harness-scripts/fo2/t14-rs-neutral.fgps -o /tmp/t14 -- --dev-load-game=21
+# The right stick pushed on the inventory and held while it closes browses nothing: the
+# release-all of the context change holds it until it has been neutral (gestures.rs_live).
+# A fresh push after it centred browses as usual.
+profile fo2
+timeout 120s
+wait_until host.player_tile>=0 context=world.walk 120s
+wait 2s
+press dpad_up                      # pad mode (the engine cursor hides)
+press view                         # inventory
+wait_until context=inventory 10s
+stick right 0.8 0.0 3000ms nowait
+wait 500ms
+hold b 60ms nowait                 # close the inventory with RS still pushed east (`press` would
+                                   # wait for the scheduled stick leg, script.h)
+wait_until context=world.walk 5s
+wait 500ms
+expect gestures.rs_live=false world_focus.browse.active=false world_focus.counts.browses=0
+dump t14-gated
+wait 2500ms                        # the scheduled stick leg ends: neutral
+expect gestures.rs_live=true
+stick right 0.0 -1.0 400ms
+wait 3 polls
+expect world_focus.counts.browses=1
+exit

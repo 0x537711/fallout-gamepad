@@ -1441,6 +1441,8 @@ bool stick(Ctx &ctx, Role role, float *x, float *y) {
             gesture::Engine *eng = gesture::engine(ctx);
             if (s == Stick::Left && eng && !eng->ls_live())
                 ox = oy = 0; /* held until neutral (release-all, a closed wheel) */
+            if (s == Stick::Right && eng && !eng->rs_live())
+                ox = oy = 0; /* held until neutral (release-all) */
             found = true;
             break;
         }

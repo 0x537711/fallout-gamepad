@@ -133,7 +133,7 @@ The one thing walk cannot do is stop on one exact hex; it stops within a hex of 
 | Walk and run | Deflection below 0.75 walks; at or above 0.75 runs (release at 0.65). Sneaking never runs unless the game allows it. Option: *Always run*, or the game's Running preference (`walk.run_source` = `game_pref`: with Preferences → Running on, the pad always runs, as a plain mouse click does; default `deflection`). |
 | Camera | The camera follows the player inside a central dead box (about 100×75 px at 640×480). Native scroll limits are respected. Hold LT suspends following (§4.3, camera rules). |
 | Exit grids | Walking onto an exit grid leaves the map, as a click would. Exit grids are also focusable ("A Leave to Wasteland"). No exit-grid guard (owner decision, 2026-12-19): walking into an exit leaves, as with the mouse. The session report counts map changes during stick-walk, so it can be revisited if accidental exits happen in play. |
-| Interrupts | Any screen, dialogue or combat start stops walking. The stick must return to neutral before it counts in the new context. |
+| Interrupts | Any screen, dialogue or combat start stops walking. The sticks must return to neutral before they count in the new context (both sticks: a right stick held through a screen never starts a browse). Held triggers count again only once released. |
 | Combat | Never. The stick chooses a destination hex. |
 
 **Who decided whether stick-walk ships (done: accepted 2026-12-19).** The owner, after playing it on a real pad. Agents do not judge how it feels and do not issue a verdict; they build it, check the mechanical properties below through the harness, and hand the numbers over.
@@ -1322,7 +1322,7 @@ Short text over the world view for state changes the original shows poorly or no
 | Steam Deck | Detected by the Deck's own controller identity, or by the `SteamDeck=1` environment variable when Steam Input hides the hardware (to be verified on a Deck) |
 | Several pads | Single-player: all pads feed one input state; glyphs follow the last used |
 | Disconnect | Every held input is released, wheels and holds cancel, a toast says "Controller disconnected". The game is not paused (Options is one press away once a pad returns) |
-| Focus loss | Same release. Pad input is ignored while the window is unfocused |
+| Focus loss | Same release; the sticks must return to neutral before they count again (after a disconnect too, once the pad is back). Pad input is ignored while the window is unfocused |
 | Unrecognised pad | A joystick SDL has no mapping for does nothing, so it is announced instead: a toast "Controller not recognised: add it to gamecontrollerdb.txt", once per pad per session, at the first menu or world screen (not during movies), plus a log line with its name, VID:PID and GUID. `gamecontrollerdb.txt` is read at start-up from the game folder, then the user dir (`FGP_USER_DIR`), whose lines win. Wheels, flight sticks and similar devices are only logged |
 
 ### 6.5 Steam Input on a desktop
