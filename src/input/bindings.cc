@@ -966,11 +966,13 @@ void key_up_all(Ctx &ctx, State &st) {
     st.keys_down.clear();
 }
 
-/* A wheel closed: the left stick (which may have been steering it) counts again only after it has
- * been neutral, so walking never resumes under a deflected stick. */
+/* A wheel closed: the stick that may have been steering it counts again only after it has been
+ * neutral, so walking never resumes, and no browse starts, under a deflected stick. */
 void gate_ls_after_wheel(Ctx &ctx) {
-    if (gesture::Engine *eng = gesture::engine(ctx))
+    if (gesture::Engine *eng = gesture::engine(ctx)) {
         eng->gate_ls();
+        eng->gate_rs();
+    }
 }
 
 /* Overlays pushed/popped by a named action. */
@@ -1442,7 +1444,7 @@ bool stick(Ctx &ctx, Role role, float *x, float *y) {
             if (s == Stick::Left && eng && !eng->ls_live())
                 ox = oy = 0; /* held until neutral (release-all, a closed wheel) */
             if (s == Stick::Right && eng && !eng->rs_live())
-                ox = oy = 0; /* held until neutral (release-all) */
+                ox = oy = 0; /* held until neutral (release-all, a closed wheel) */
             found = true;
             break;
         }

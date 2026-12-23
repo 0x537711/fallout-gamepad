@@ -170,6 +170,9 @@ public:
     /** Hold the left stick until it has been neutral, without releasing anything else (a wheel
      *  steered by the left stick has closed: walking must not resume under a deflected stick). */
     void gate_ls() { ls_gate_ = true; }
+    /** The same for the right stick (hold RB's action wheel, steered by it, has closed: a stick
+     *  still pointing at the picked wedge must not start a browse). */
+    void gate_rs() { rs_gate_ = true; }
     /** The held-mode input owning the right stick, or -1. */
     int held_mode() const { return held_mode_; }
     /** Current aim of `input` (latched included). */

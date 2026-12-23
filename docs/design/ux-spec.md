@@ -312,7 +312,7 @@ This is a real wheel menu, drawn on screen: the original game's action menu (the
 | Pick | Releasing the button that opened the wheel picks the highlighted wedge. The highlight latches for 120 ms after the stick drops, so letting go of stick and button together still picks |
 | Cancel | Releasing with the stick centred closes the wheel and does nothing. B also closes it at any time. A closed wheel never falls through to a world action |
 | Walking (hold A) | While hold A has the wheel, the left stick steers the wheel and **does not walk**. If the character was walking when the hold threshold is reached, it stops at the next hex, as when the stick is let go. After the wheel closes, the left stick counts again only once it has returned to neutral, so a stick still pushed towards a wedge never starts a walk |
-| Walking (hold RB) | The left stick does not walk while the wheel is open either; the same neutral rule applies after it closes |
+| Walking (hold RB) | The left stick does not walk while the wheel is open either; the same neutral rule applies after it closes, to both sticks: a right stick still pointing at the picked wedge starts no browse until it has centred |
 | Combat | The same on the player's turn: hold A or RB opens the wheel on the focused target (never on the destination hex; tap A with a destination shown still walks there). Not during someone else's turn |
 | Targeting (`targeting.*`) | No wheel: A confirms the target there |
 | Toggle option | *Wheel: hold \| toggle*. In toggle mode a hold only opens the wheel; it stays open, and A picks and B closes |

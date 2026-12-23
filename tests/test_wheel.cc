@@ -231,6 +231,35 @@ TEST_CASE(
     CHECK(r.fh.performs.back().cmd.arg == kVerbLook);
 }
 
+TEST_CASE("wheel: hold RB, pick with the right stick still pushed: no browse until it centres") {
+    WheelRig r;
+    r.focus_door();
+    r.down(FGP_BTN_RSHOULDER);
+    r.run(400);
+    r.stick(false, -1.0f, 0);
+    r.run(50);
+    CHECK(wh::view(*r.ctx).highlight == kLeft);
+    r.up(FGP_BTN_RSHOULDER); /* the stick stays pushed past the pick */
+    r.tick();
+    CHECK(!wh::is_open(*r.ctx));
+    r.safe();
+    REQUIRE(r.performs_of(FGP_CMD_RADIAL_PICK) == 1);
+    float x = 0, y = 0;
+    for (int i = 0; i < 20; ++i) {
+        r.tick();
+        CHECK(!wf::info(*r.ctx).browsing);
+        CHECK(bd::stick(*r.ctx, bd::Role::Select, &x, &y));
+        CHECK(x == 0.0f);
+    }
+    /* centred, then pushed again: the stick browses as usual */
+    r.stick(false, 0, 0);
+    r.tick();
+    r.stick(false, 0.7f, -0.7f); /* up-right, at the door */
+    r.tick();
+    r.tick();
+    CHECK(wf::info(*r.ctx).browsing);
+}
+
 TEST_CASE("wheel: a centred release closes with nothing done") {
     WheelRig r;
     r.focus_door();
