@@ -160,6 +160,52 @@ TEST_CASE("context: a base change emits a context event and runs release-all") {
     cJSON_Delete(o);
 }
 
+namespace {
+double entered_count(Rig &r, const char *id) {
+    char *json = nullptr;
+    REQUIRE(fgp_debug_state_json(r.ctx, &json) == FGP_OK);
+    cJSON *o = cJSON_Parse(json);
+    fgp_free(json);
+    REQUIRE(o);
+    const cJSON *e = cJSON_GetObjectItem(
+        cJSON_GetObjectItem(cJSON_GetObjectItem(o, "modules"), "context"), "entered");
+    REQUIRE(cJSON_IsObject(e));
+    const cJSON *n = cJSON_GetObjectItemCaseSensitive(e, id);
+    const double v = cJSON_IsNumber(n) ? n->valuedouble : 0;
+    cJSON_Delete(o);
+    return v;
+}
+} // namespace
+
+TEST_CASE("context: entered counts every base context entry (T1.5)") {
+    Rig r;
+    r.fh.state.player_tile = 120;
+    r.fh.state.cursor_mode = FGP_CURSOR_MOVE;
+    const uint64_t turn = r.cond("combat") | r.cond("player_turn");
+    const uint64_t wait = r.cond("combat");
+    /* the first resolution counts once */
+    r.fh.state.conditions = turn;
+    r.tick();
+    r.tick();
+    CHECK(entered_count(r, "combat.turn") == 1);
+    CHECK(entered_count(r, "combat.wait") == 0);
+    /* three enemy turns and three player turns */
+    for (int i = 0; i < 3; ++i) {
+        r.fh.state.conditions = wait;
+        r.tick();
+        r.tick();
+        r.fh.state.conditions = turn;
+        r.tick();
+    }
+    CHECK(entered_count(r, "combat.wait") == 3);
+    CHECK(entered_count(r, "combat.turn") == 4);
+    /* combat ends: the world context is counted too */
+    r.fh.state.conditions = 0;
+    r.tick();
+    CHECK(entered_count(r, "world.walk") == 1);
+    CHECK(entered_count(r, "combat.turn") == 4);
+}
+
 TEST_CASE("context: unregistered conditions warn and never match") {
     Rig r({}, false);
     r.fh.state.player_tile = 120;

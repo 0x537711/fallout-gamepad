@@ -262,7 +262,12 @@ then F6 into slot **2** on the next turn. Move `SLOT02` to `saves/fo2/temple-fig
   (26908, Yes, aimed). They start a fight: scratch game dir only.
 - `{fo2,fo1in2}/x01-end-combat.fgps`: `fo2/arroyo-temple`, `fo1in2/vault13` (slot 1): hold Y enters
   combat, hold Y ends it.
-- All four write `data/maps/*.SAV`: run them in a scratch game dir. The engine seeds its random
+- `{fo2,fo1in2}/soak-enemy-turns.fgps` (T1.5): `fo2/temple-fight`, `fo1in2/scene-fight` (slot 1),
+  `-t 660`. Six enemy rounds; far tiles for the zero-AP rounds: fo2 30105 then 24905, fo1in2 19900
+  then 18702 (`query_path` from where the player stands, both longer than the AP). In
+  `scene-fight` the rats let combat end at the start (`combat.can_end=true`), so an idle hold Y
+  would end the fight: the script punches a rat once in round 1 first.
+- All five write `data/maps/*.SAV`: run them in a scratch game dir. The engine seeds its random
   numbers with the milliseconds since start, so under the harness the rolls repeat from run to run;
   the fo2 script attacks over four turns so that one punch hits.
 

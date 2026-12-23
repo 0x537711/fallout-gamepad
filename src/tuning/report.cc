@@ -49,6 +49,9 @@ struct State {
     uint64_t mode_us = 0;
     std::string stamp_override;
     int written = 0;
+    /* Debug only (T1.5): every release_all event, also before the first value set. */
+    uint32_t release_all = 0;
+    std::map<std::string, uint32_t> release_all_by_reason;
 };
 
 State *st_of(Ctx &ctx);
@@ -262,6 +265,10 @@ void rp_dump(Ctx &ctx, void *p, cJSON *obj) {
     State &st = *static_cast<State *>(p);
     cJSON_AddNumberToObject(obj, "value_sets", static_cast<double>(st.sets.size()));
     cJSON_AddNumberToObject(obj, "written", st.written);
+    cJSON_AddNumberToObject(obj, "release_all", double(st.release_all));
+    cJSON *by = cJSON_AddObjectToObject(obj, "release_all_by_reason");
+    for (const auto &r : st.release_all_by_reason)
+        cJSON_AddNumberToObject(by, r.first.c_str(), double(r.second));
     (void)ctx;
 }
 
@@ -303,12 +310,23 @@ State *st_of(Ctx &ctx) {
 } // namespace
 
 void on_event(Ctx &ctx, const char *event_json) {
-    if (!cur(ctx) || !event_json)
+    if (!event_json)
         return;
     cJSON *o = cJSON_Parse(event_json);
     if (!o)
         return;
     const std::string ev = str(o, "event");
+    /* Debug count for the state dump (T1.5), before the value-set check so events from before
+     * the first value set are not lost. */
+    State *st = st_of(ctx);
+    if (st && ev == "release_all") {
+        ++st->release_all;
+        ++st->release_all_by_reason[str(o, "reason")];
+    }
+    if (!cur(ctx)) {
+        cJSON_Delete(o);
+        return;
+    }
     if (ev == "focus") {
         bump(ctx, "focus", "moves", 1);
     } else if (ev == "nav.bump") {

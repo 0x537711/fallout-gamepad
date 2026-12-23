@@ -119,3 +119,51 @@ TEST_CASE("report: a host that cannot create reports/ gets the flat fallback nam
     CHECK(path == "fallout-gamepad-report-20261219-130000.json");
     CHECK(r.fh.files.count("fallout-gamepad-report-20261219-130000.md") == 1);
 }
+
+TEST_CASE("report: the state dump counts release_all events by reason (T1.5)") {
+    Rig r;
+    auto dump = [&r]() {
+        char *json = nullptr;
+        REQUIRE(fgp_debug_state_json(r.ctx, &json) == FGP_OK);
+        cJSON *o = cJSON_Parse(json);
+        fgp_free(json);
+        REQUIRE(o);
+        return o;
+    };
+    auto rp_num = [](cJSON *o, const char *k) {
+        const cJSON *v = cJSON_GetObjectItemCaseSensitive(
+            cJSON_GetObjectItem(cJSON_GetObjectItem(o, "modules"), "report"), k);
+        return cJSON_IsNumber(v) ? v->valuedouble : -1;
+    };
+    /* before the first tick there is no value set: the event is still counted */
+    CHECK(report::value_sets(*r.ctx) == 0);
+    fgp::emit_event(*r.ctx, "{\"event\":\"release_all\",\"reason\":\"disconnect\"}");
+    {
+        cJSON *o = dump();
+        CHECK(rp_num(o, "release_all") == 1);
+        cJSON_Delete(o);
+    }
+    r.tick();
+    REQUIRE(report::value_sets(*r.ctx) == 1);
+    fgp::emit_event(*r.ctx, "{\"event\":\"release_all\",\"reason\":\"recovery_chord\"}");
+    fgp::emit_event(*r.ctx, "{\"event\":\"focus\",\"screen\":\"s\",\"node\":\"n\"}");
+    cJSON *o = dump();
+    CHECK(rp_num(o, "release_all") == 2);
+    const cJSON *by = cJSON_GetObjectItemCaseSensitive(
+        cJSON_GetObjectItem(cJSON_GetObjectItem(o, "modules"), "report"), "release_all_by_reason");
+    REQUIRE(cJSON_IsObject(by));
+    CHECK(cJSON_GetObjectItemCaseSensitive(by, "disconnect")->valuedouble == 1);
+    CHECK(cJSON_GetObjectItemCaseSensitive(by, "recovery_chord")->valuedouble == 1);
+    cJSON_Delete(o);
+
+    /* the per-value-set soft_locks group is unchanged: only the event inside the set counts */
+    cJSON *rep = parse(report::json_text(*r.ctx, "test"));
+    const cJSON *s0 = cJSON_GetArrayItem(cJSON_GetObjectItemCaseSensitive(rep, "value_sets"), 0);
+    const cJSON *sl = cJSON_GetObjectItemCaseSensitive(
+        cJSON_GetObjectItemCaseSensitive(s0, "measurements"), "soft_locks");
+    REQUIRE(sl);
+    CHECK(cJSON_GetObjectItemCaseSensitive(sl, "release_all.recovery_chord")->valuedouble == 1);
+    CHECK(cJSON_GetObjectItemCaseSensitive(sl, "recovery_chord")->valuedouble == 1);
+    CHECK_FALSE(cJSON_GetObjectItemCaseSensitive(sl, "release_all.disconnect"));
+    cJSON_Delete(rep);
+}

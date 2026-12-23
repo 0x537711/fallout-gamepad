@@ -59,6 +59,9 @@ struct State {
     uint64_t changed_tick = ~uint64_t(0);
     uint32_t cfg_gen = 0;
     bool loaded = false;
+    /* Debug only (T1.5): base-context entries seen by c_tick, by id. Keyed by id so a data
+     * reload, which rebuilds defs, keeps the counts. */
+    std::map<std::string, uint32_t> entered;
 };
 
 const std::vector<int> kNoInts;
@@ -517,6 +520,8 @@ void c_tick(Ctx &ctx, void *p, uint64_t now_us) {
         st.changed_tick = ctx.tick_count;
         st.overlays.clear();
         rebuild_chain(st);
+        if (b >= 0) /* the first resolution counts too */
+            ++st.entered[st.defs[size_t(b)].id];
         logf(ctx, FGP_LOG_DEBUG, "contexts: %s -> %s",
              old >= 0 ? st.defs[size_t(old)].id.c_str() : "(none)",
              b >= 0 ? st.defs[size_t(b)].id.c_str() : "(none)");
@@ -550,6 +555,10 @@ void c_dump(Ctx &, void *p, cJSON *obj) {
         cJSON_AddNumberToObject(vars, v.first.c_str(), v.second);
     cJSON_AddNumberToObject(obj, "since_us", double(st.base_since));
     cJSON_AddNumberToObject(obj, "issues", double(st.issues.size()));
+    cJSON *entered = cJSON_AddObjectToObject(obj, "entered");
+    for (const auto &e : st.entered)
+        if (e.second)
+            cJSON_AddNumberToObject(entered, e.first.c_str(), double(e.second));
 }
 
 void c_shutdown(Ctx &, void *p) {

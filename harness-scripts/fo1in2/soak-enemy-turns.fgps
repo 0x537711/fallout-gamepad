@@ -1,0 +1,155 @@
+# fgps v1
+# T1.5: enemy-turn soak on the fixture save fo1in2/scene-fight (the Vault 13 cave, in combat on the player's turn, 6 AP, a Cave Rat beside the player and
+# more farther off;
+# harness-scripts/saves.md). Writes data/maps/*.SAV: run it in a scratch game dir.
+#   fo-dev-run -g <scratch dir> -L fo1in2/scene-fight -l 1 -t 660 -x <this> -o <dir>
+# Mechanics only. Six enemy rounds while the pad plays its turns in several ways:
+#   round 1      one RT punch (so the rats keep the fight on), then hold Y
+#   round 2      idle, then hold Y (combat.end -> host end_turn)
+#   round 3      a destination shown (left stick), left on screen while hold Y ends the turn
+#   round 4      move_to 19900 (farther than 6 AP reach): the engine spends every AP and ends
+#                the turn itself (combat.cc ap <= 0 rule); no host action sets AP
+#   round 5      move_to 18702, back the other way: zero AP again
+#   round 6      the pad's own combat walk (destination 2 hexes, A), then hold Y
+# At every turn start: still in combat on the player's turn, alive, no held input, no release_all
+# event (modules.report.release_all), no disconnect, and a D-pad step answers.
+# Observations, not pass conditions (copy them from soak-end.state.json and soak-rN.state.json):
+#   context.entered.combat.wait / combat.turn (the library only ticks in the player's input loop,
+#   so the source predicts no combat.wait entry during an enemy turn); dest.shown and
+#   dest.measure.clears.turn_end at the round-3 turn start; camera.counters.centers; world_focus
+#   at each turn start. A failed engine.player.hp>0 means the fixture is exhausted, not a pad defect.
+profile fo1in2
+timeout 600s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+# slot 1, whatever data/savegame/slotdat.ini remembers: page 1, first slot
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 60s
+wait 2s
+wait_until context=combat.turn 60s
+wait 1s
+expect engine.combat.rounds=0 engine.player.ap=6 combat.active=true
+dump soak-r0
+
+# ---- round 1: one punch, then hold Y. At the fixture start the rats would let combat end
+#      (combat.can_end=true: combatGamepadCanEnd, _combatai_want_to_stop), so an idle hold Y
+#      is the pad's end_combat and the engine ends the fight. Hit a rat first; the rounds
+#      after this are idle as in fo2 ----
+trigger rt 1 100ms
+wait_until engine.combat.attacks=1 5s
+wait 2500ms
+expect engine.combat.can_end=false
+hold y 700ms
+wait_until engine.combat.rounds=1 context=combat.turn 120s
+wait 1s
+expect conditions=combat,player_turn engine.combat.in_combat=true combat.counts.end_combats=0
+expect engine.player.hp>0 gestures.held[0]=none report.release_all=0 device.disconnects=0
+press dpad_right
+wait 200ms
+expect world_focus.source=step
+dump soak-r1
+
+# ---- round 2: idle, then hold Y ----
+wait 2s
+expect engine.combat.can_end=false
+hold y 700ms
+wait_until engine.combat.rounds=2 context=combat.turn 120s
+wait 1s
+expect conditions=combat,player_turn engine.combat.in_combat=true combat.counts.end_combats=0
+expect engine.player.hp>0 gestures.held[0]=none report.release_all=0 device.disconnects=0
+press dpad_right
+wait 200ms
+expect world_focus.source=step
+dump soak-r2
+
+# ---- round 3: a destination left on screen across the enemy turn ----
+stick left 0 1 60ms
+wait 300ms
+expect dest.shown=true
+dump soak-r3-dest
+expect engine.combat.can_end=false
+hold y 700ms
+wait_until engine.combat.rounds=3 context=combat.turn 120s
+wait 1s
+expect conditions=combat,player_turn engine.combat.in_combat=true combat.counts.end_combats=0
+expect engine.player.hp>0 gestures.held[0]=none report.release_all=0 device.disconnects=0
+press dpad_right
+wait 200ms
+expect world_focus.source=step
+dump soak-r3
+# observed, not asserted: dest.shown and dest.measure.clears.turn_end are in soak-r3
+press b
+wait 300ms
+expect dest.shown=false
+
+# ---- round 4: move_to beyond the AP reach; the engine ends the turn at 0 AP ----
+query_path 19900
+wait 200ms
+expect harness.path.reachable=true harness.path.length>6
+move_to 19900
+wait_until engine.combat.rounds=4 context=combat.turn 120s
+wait 1s
+expect conditions=combat,player_turn engine.combat.in_combat=true combat.counts.end_combats=0
+expect engine.player.hp>0 gestures.held[0]=none report.release_all=0 device.disconnects=0
+press dpad_right
+wait 200ms
+expect world_focus.source=step
+dump soak-r4
+
+# ---- round 5: move_to the other way, zero AP again ----
+query_path 18702
+wait 200ms
+expect harness.path.reachable=true harness.path.length>6
+move_to 18702
+wait_until engine.combat.rounds=5 context=combat.turn 120s
+wait 1s
+expect conditions=combat,player_turn engine.combat.in_combat=true combat.counts.end_combats=0
+expect engine.player.hp>0 gestures.held[0]=none report.release_all=0 device.disconnects=0
+press dpad_right
+wait 200ms
+expect world_focus.source=step
+dump soak-r5
+
+# ---- round 6: the pad's combat walk (2 hexes, AP left over), then hold Y ----
+stick left 0 1 60ms
+wait 300ms
+stick left 0 1 60ms
+wait 300ms
+expect dest.shown=true dest.ap_cost<6
+dump soak-r6-dest
+press a
+wait 500ms
+wait_until host.player_moving=false dest.shown=false 10s
+wait 500ms
+expect engine.player.ap<6 engine.player.ap>0
+expect engine.combat.can_end=false
+hold y 700ms
+wait_until engine.combat.rounds=6 context=combat.turn 120s
+wait 1s
+expect conditions=combat,player_turn engine.combat.in_combat=true combat.counts.end_combats=0
+expect engine.player.hp>0 gestures.held[0]=none report.release_all=0 device.disconnects=0
+press dpad_right
+wait 200ms
+expect world_focus.source=step
+dump soak-r6
+
+# ---- end ----
+expect engine.combat.rounds>=6 report.release_all=0 device.disconnects=0
+dump soak-end
+report soak
+exit
