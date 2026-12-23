@@ -1,0 +1,92 @@
+# fgps v1
+# T3.2: melee approach on the fixture save fo1in2/scene-fight (Vault 13 cave, in combat on the
+# player's turn with 6 AP, unarmed; a Cave Rat beside the player, more farther off;
+# harness-scripts/saves.md). It writes data/maps/*.SAV: run it in a scratch game dir.
+#   fo-dev-run -g <scratch dir> -b <engine dev/gamepad-approach> -L fo1in2/scene-fight -l 1 \
+#     -x <this> -o <dir>
+# Mechanics only (no feel verdicts):
+# 1. The adjacent rat: the wheel's Approach wedge is dimmed with its reason; nothing moves.
+# 2. The next rat: the panel reads the reach (13 hexes, 13 AP > 6 AP: a partial approach).
+# 3. Mouse parity: the engine's own hex cursor (pointer placement, hex_probe) on the landing hex
+#    shows the AP a click there costs (6).
+# 4. The Approach wedge walks 6 hexes (all the AP), running (running=1 in this game's config), and
+#    stops on the landing hex; nothing attacks; the engine ends the turn at 0 AP.
+# 5. Next turn a rat is beside the player: RT punches (attacks=1, 6 -> 3 AP).
+# The "no AP and no free move" case cannot be reached live: the engine ends the turn at 0 AP.
+profile fo1in2
+timeout 280s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 60s
+wait 2s
+wait_until context=combat.turn 60s
+wait 1s
+expect host.player_tile=18688 engine.player.ap=6 engine.combat.rounds=0 "world_focus.name=Cave Rat"
+expect combat.reach.steps=-1 "combat.panel=87%  3 AP"
+
+# ---- 1. the adjacent rat: Approach dimmed, with the data's reason ----
+hold a 1600ms nowait
+wait 500ms
+stick left 0.7 0.7 1200ms nowait
+wait 400ms
+expect wheel.highlight=3 wheel.slots[3].enabled=false wheel.slots[3].label=Approach
+expect "wheel.slots[3].reason=Only in combat, to a critter you are not next to"
+dump t32-adjacent-wheel
+wait 1500ms
+expect wheel.last.result=dimmed wheel.last.label=Approach engine.combat.approach.count=0
+expect host.player_tile=18688 engine.player.ap=6
+
+# ---- 2. the next rat: the reach line ----
+press dpad_right
+wait 500ms
+expect world_focus.step.pos=2 combat.reach.steps=13 combat.reach.ap=13 combat.reach.landing_steps=6
+expect combat.reach.melee=true "combat.panel=Reach 13 + attack 3 = 16 AP  10 AP short"
+dump t32-reach
+
+# ---- 3. mouse parity: the hex cursor on the landing hex (19294) shows what a click costs ----
+hex_probe cursor=19294
+wait_until engine.hex_cursor.preview_tile=19294 3s
+expect engine.hex_cursor.preview=6
+hex_probe off
+wait 300ms
+
+# ---- 4. the wedge: a partial approach (all 6 AP), running (this game dir's fallout2.cfg has
+#      running=1, so a click runs too), then the engine ends the turn ----
+hold_with a wait 500ms then stick left 0.7 0.7 300ms
+wait_until engine.combat.approach.count=1 3s
+expect wheel.last.label=Approach wheel.last.result=picked
+expect engine.combat.approach.tile=19502 engine.combat.approach.from=18688
+expect engine.combat.approach.steps=6 engine.combat.approach.ap_predicted=6
+expect engine.combat.approach.ap_before=6 engine.combat.approach.run=1 engine.combat.approach.result=0
+wait_until host.player_moving=false 15s
+expect host.player_tile=19294 engine.combat.attacks=0
+dump t32-partial
+# 0 AP: the turn ends. Here combat ends too (no rat sees the player) and the rats start a new
+# one: the round counter restarts, so wait for our turn with full AP
+wait 3s
+wait_until engine.combat.in_combat=true context=combat.turn 60s
+wait 1s
+expect engine.player.ap=6 host.player_tile=19294 engine.combat.attacks=0 engine.combat.approach.count=1
+dump t32-turn2
+# a rat came up beside the player: RT punches it (the approach never did)
+trigger rt 1 100ms
+wait_until engine.combat.attacks=1 5s
+wait_until engine.player.ap=3 10s
+dump t32-turn2-attack
+exit

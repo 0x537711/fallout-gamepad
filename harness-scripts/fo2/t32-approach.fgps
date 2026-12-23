@@ -1,0 +1,130 @@
+# fgps v1
+# T3.2: melee approach on the fixture save fo2/temple-fight (Temple of Trials foyer, in combat on
+# the player's turn with 9 AP, unarmed; a Giant Ant beside the player, another 11 hexes away;
+# harness-scripts/saves.md). It writes data/maps/*.SAV: run it in a scratch game dir.
+#   fo-dev-run -g <scratch dir> -b <engine dev/gamepad-approach> -L fo2/temple-fight -l 1 \
+#     -x <this> -o <dir>
+# Mechanics only (no feel verdicts):
+# 1. The adjacent ant: the wheel's Approach wedge is dimmed with its reason; nothing moves.
+# 2. The far ant: the panel reads the reach (11 hexes, 11 AP > 9 AP: a partial approach).
+# 3. Mouse parity: the engine's own hex cursor (pointer placement, hex_probe) on the landing hex
+#    of the move shows the AP a click there costs (9).
+# 4. The Approach wedge walks 9 hexes (all the AP), walking (Running is off in the fixture), and
+#    stops on the landing hex; nothing attacks; the engine ends the turn at 0 AP.
+# 5. Next turn: the other ant is 7 hexes away (7 AP): the hex cursor on the hex before it shows 7;
+#    the wedge walks there and spends 7 AP (9 -> 2); still no attack (2 AP < 3 for a punch:
+#    "1 AP short"); the wedge on the now adjacent ant is dimmed; RT gets the engine's own refusal
+#    ("You need 3 action points."); next turn RT punches (attacks=1, 9 -> 6 AP).
+# The "no AP and no free move" case cannot be reached live: the engine ends the turn at 0 AP
+# (the FakeHost tests and approachOffered cover it). No fixture has Bonus Move (free move).
+profile fo2
+timeout 280s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+# slot 1, whatever slot data/savegame/slotdat.ini remembers: page 1, first slot
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait_until context=combat.turn 60s
+wait 1s
+expect host.player_tile=27705 engine.player.ap=9 engine.combat.rounds=0 "world_focus.name=Giant Ant"
+expect combat.reach.steps=-1 "combat.panel=50%  3 AP"
+
+# ---- 1. the adjacent ant: Approach dimmed, with the data's reason ----
+hold a 1600ms nowait
+wait 500ms
+stick left 0.7 0.7 1200ms nowait
+wait 400ms
+expect wheel.highlight=3 wheel.slots[3].enabled=false wheel.slots[3].label=Approach
+expect "wheel.slots[3].reason=Only in combat, to a critter you are not next to"
+dump t32-adjacent-wheel
+wait 1500ms
+expect wheel.last.result=dimmed wheel.last.label=Approach engine.combat.approach.count=0
+expect host.player_tile=27705 engine.player.ap=9
+
+# ---- 2. the far ant: the reach line ----
+press dpad_right
+wait 500ms
+expect world_focus.step.pos=2 combat.reach.steps=11 combat.reach.ap=11 combat.reach.landing_steps=9
+expect combat.reach.melee=true "combat.panel=Reach 11 + attack 3 = 14 AP  5 AP short"
+dump t32-reach
+
+# ---- 3. mouse parity: the hex cursor on the landing hex (26107) shows what a click costs ----
+hex_probe cursor=26107
+wait_until engine.hex_cursor.preview_tile=26107 3s
+expect engine.hex_cursor.preview=9
+hex_probe off
+wait 300ms
+
+# ---- 4. the wedge: a partial approach (all 9 AP), walking, then the engine ends the turn ----
+hold_with a wait 500ms then stick left 0.7 0.7 300ms
+wait_until engine.combat.approach.count=1 3s
+expect wheel.last.label=Approach wheel.last.result=picked combat.counts.approaches=0
+expect engine.combat.approach.tile=25507 engine.combat.approach.from=27705
+expect engine.combat.approach.steps=9 engine.combat.approach.ap_predicted=9
+expect engine.combat.approach.ap_before=9 engine.combat.approach.run=0 engine.combat.approach.result=0
+wait_until host.player_moving=false 15s
+expect host.player_tile=26107 engine.combat.attacks=0
+dump t32-partial
+# 0 AP: the engine ends the turn; the ants move
+wait_until engine.combat.rounds=1 context=combat.turn 60s
+wait 1s
+expect engine.player.ap=9 engine.combat.attacks=0 host.player_tile=26107
+
+# ---- 5. next turn: the other ant, 7 hexes ----
+press dpad_right
+wait 500ms
+expect combat.reach.steps=7 combat.reach.ap=7 combat.reach.landing_steps=7 combat.reach.melee=true
+expect "combat.panel=Reach 7 + attack 3 = 10 AP  1 AP short"
+dump t32-turn2-reach
+# mouse parity: the hex before the ant on the engine's path (27305; the ant is on 27505)
+hex_probe cursor=27305
+wait_until engine.hex_cursor.preview_tile=27305 3s
+expect engine.hex_cursor.preview=7
+hex_probe off
+wait 300ms
+hold_with a wait 500ms then stick left 0.7 0.7 300ms
+wait_until engine.combat.approach.count=2 3s
+expect engine.combat.approach.tile=27505 engine.combat.approach.from=26107
+expect engine.combat.approach.steps=7 engine.combat.approach.ap_predicted=7 engine.combat.approach.ap_before=9
+expect engine.combat.approach.run=0 engine.combat.approach.result=0
+wait_until host.player_moving=false 15s
+wait 500ms
+expect host.player_tile=27305 engine.player.ap=2 engine.combat.attacks=0 engine.combat.cmd.count=0
+dump t32-turn2-approached
+# now adjacent: the wedge is dimmed again and a pick moves nothing
+hold_with a wait 500ms then stick left 0.7 0.7 300ms
+wait 500ms
+expect wheel.last.result=dimmed engine.combat.approach.count=2 host.player_tile=27305 engine.player.ap=2
+# RT: the player's own attack command reaches the engine (2 AP < 3: the engine's own refusal)
+trigger rt 1 100ms
+wait_until engine.combat.cmd.count=1 5s
+wait 1500ms
+expect engine.combat.cmd.result=1 engine.combat.attacks=0 engine.player.ap=2
+expect "engine.messages.last=You need 3 action points."
+dump t32-turn2-rt
+# end the turn; on the next one RT punches the ant the approach walked up to
+hold y 700ms
+wait_until engine.combat.rounds=2 context=combat.turn 60s
+wait 1s
+expect engine.player.ap=9 host.player_tile=27305
+trigger rt 1 100ms
+wait_until engine.combat.attacks=1 5s
+wait_until engine.player.ap=6 10s
+expect engine.combat.approach.count=2
+dump t32-turn3-attack
+exit

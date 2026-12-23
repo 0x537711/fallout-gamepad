@@ -272,7 +272,12 @@ then F6 into slot **2** on the next turn. Move `SLOT02` to `saves/fo2/temple-fig
   then 18702 (`query_path` from where the player stands, both longer than the AP). In
   `scene-fight` the rats let combat end at the start (`combat.can_end=true`), so an idle hold Y
   would end the fight: the script punches a rat once in round 1 first.
-- All five write `data/maps/*.SAV`: run them in a scratch game dir. The engine seeds its random
+- `{fo2,fo1in2}/t32-approach.fgps` (T3.2, engine branch `dev/gamepad-approach`): `fo2/temple-fight`,
+  `fo1in2/scene-fight` (slot 1). The far ant in `temple-fight` is 11 hexes away (25507; a partial
+  approach of 9 to 26107); next turn the other ant is 7 hexes away (27505, landing 27305). The
+  second rat in `scene-fight` is 13 hexes away (19502; 6 hexes to 19294). The fo2 dev dir has
+  `running=0`, the fo1in2 one `running=1`, so the approach walks in one and runs in the other.
+- All seven write `data/maps/*.SAV`: run them in a scratch game dir. The engine seeds its random
   numbers with the milliseconds since start, so under the harness the rolls repeat from run to run;
   the fo2 script attacks over four turns so that one punch hits.
 
