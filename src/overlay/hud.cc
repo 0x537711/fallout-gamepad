@@ -95,6 +95,7 @@ struct State {
     std::string toast;
     uint64_t toast_until = 0;
     uint32_t disconnects = 0;
+    uint32_t unmapped = 0;
     /* last tick, for the state JSON and the audit */
     std::string world_badge;
     std::string focus_labels; /* the focused node's labelled badges, "a Wear, x Wear, ..." */
@@ -103,6 +104,17 @@ struct State {
 };
 
 State *st_of(Ctx &ctx);
+
+const char *const kUnmappedToast = "Controller not recognised: add it to gamecontrollerdb.txt";
+
+/* The context chain contains `ui` or `world` (not movie, slides, credits, death or none). */
+bool in_ui_or_world(Ctx &ctx) {
+    const int ui = context::find(ctx, "ui"), world = context::find(ctx, "world");
+    for (int i : context::chain(ctx))
+        if ((ui >= 0 && i == ui) || (world >= 0 && i == world))
+            return true;
+    return false;
+}
 
 uint32_t col(Ctx &ctx, const char *key, uint32_t fallback) {
     return static_cast<uint32_t>(tunables::get(ctx, key, fallback));
@@ -866,6 +878,14 @@ void h_tick(Ctx &ctx, void *p, uint64_t now) {
         if (dc > s.disconnects)
             toast(ctx, "Controller disconnected");
         s.disconnects = dc;
+    }
+    /* an unmapped pad: shown once a ui or world context is up (a pad found at init waits for
+       the main menu, after the intro movies), never while the overlay is suppressed */
+    const uint32_t uc = device::unmapped_count(ctx);
+    if (uc != s.unmapped && !ctx.host_state.overlay_suppressed && in_ui_or_world(ctx)) {
+        if (uc > s.unmapped)
+            toast(ctx, kUnmappedToast);
+        s.unmapped = uc;
     }
 
     s.world_badge.clear();

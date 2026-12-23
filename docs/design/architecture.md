@@ -301,6 +301,21 @@ tools/fgp-validate.cc, tools/fo-dev-run (extended), tools/build_glyphs.py, tools
 - Maps paddles via a per-VID/PID table; they are unbound by default.
 - Sets `SDL_HINT_GAMECONTROLLER_USE_BUTTON_LABELS=0` for positional buttons.
 - **Never** sets `SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS`.
+- **Mapping files.** At init, after the subsystem is up and before the first device scan, it feeds
+  `gamecontrollerdb.txt` to `SDL_GameControllerAddMapping` line by line: first from the game dir
+  (the working directory; skipped when `user_dir` is `"."`, the same file), then from the user dir
+  (`config::read_user_file`), so the user's line for a GUID wins. Lines whose `platform:` field
+  names another OS are skipped; lines without one are used (`sdl2::add_mapping_text`). Each file
+  found logs `added / updated / rejected` counts (WARN when any is rejected). Read once: edits
+  need a restart. SDL's own `SDL_GAMECONTROLLERCONFIG` / `SDL_GAMECONTROLLERCONFIG_FILE` still
+  apply first. No database is bundled.
+- **Unmapped joysticks.** A joystick SDL still can't map (init scan and `SDL_JOYDEVICEADDED`,
+  which is not consumed) logs a WARN with its name, VID:PID and GUID, and calls
+  `device::note_unmapped`: one `{"event":"device.unmapped",...}` per GUID per session. Wheels,
+  flight sticks, throttles, guitars, drum kits and dance pads are only logged, as is everything
+  under `FGP_IF_DISABLE_REAL_DEVICES` (harness runs). The hud toasts "Controller not recognised:
+  add it to gamecontrollerdb.txt" when the count rises, once a `ui` or `world` context is up and
+  the overlay is not suppressed (a pad found at init is announced at the main menu).
 
 **Devices and processing:**
 - All pads feed one input state (single player). The glyph family follows the last pad used.

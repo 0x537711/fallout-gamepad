@@ -7,6 +7,7 @@
 
 #include "fallout_gamepad/fallout_gamepad.h"
 
+#include <cstddef>
 #include <cstdint>
 
 namespace fgp {
@@ -46,6 +47,19 @@ struct PaddleMap {
     fgp_button b[4];
 };
 PaddleMap paddle_map(uint16_t vid, uint16_t pid);
+
+/** The SDL controller-mapping file read from the game dir and the user dir at init. */
+constexpr char kMappingFile[] = "gamecontrollerdb.txt";
+
+struct DbCounts {
+    int added = 0, updated = 0, other_platform = 0, rejected = 0;
+};
+
+/** Feed gamecontrollerdb.txt text to SDL line by line. Blank and '#' lines are skipped; '\r' is
+ *  stripped; a line with "platform:X," is used only when X equals SDL_GetPlatform()
+ *  (case-insensitive); a line without a platform field is used as is (SDL's own file loader
+ *  drops those silently). SDL_GameControllerAddMapping: 1 added, 0 updated, -1 rejected. */
+DbCounts add_mapping_text(const char *text, size_t len);
 
 } // namespace sdl2
 } // namespace fgp

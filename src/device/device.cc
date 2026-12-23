@@ -14,6 +14,8 @@
 #include <cmath>
 #include <cstring>
 #include <new>
+#include <string>
+#include <vector>
 
 namespace fgp {
 namespace device {
@@ -38,6 +40,8 @@ struct DeviceState {
     uint32_t pressed = 0, released = 0;
     uint32_t prev_buttons = 0;
     uint32_t disconnects = 0;
+    std::vector<std::string> unmapped_guids;
+    uint32_t unmapped = 0;
     bool family_set = false;
     ScriptState script;
 };
@@ -214,6 +218,7 @@ void device_dump(Ctx &, void *p, cJSON *obj) {
     cJSON_AddBoolToObject(obj, "lt_down", s.in.lt_down);
     cJSON_AddBoolToObject(obj, "rt_down", s.in.rt_down);
     cJSON_AddNumberToObject(obj, "disconnects", s.disconnects);
+    cJSON_AddNumberToObject(obj, "unmapped", s.unmapped);
     cJSON_AddBoolToObject(obj, "script_active", s.script.active);
     cJSON_AddNumberToObject(obj, "script_pending", s.script.count);
 }
@@ -284,6 +289,37 @@ uint32_t buttons_released(Ctx &ctx) {
 uint32_t disconnect_count(Ctx &ctx) {
     const DeviceState *s = state(ctx);
     return s ? s->disconnects : 0;
+}
+
+bool note_unmapped(Ctx &ctx, const char *guid, const char *name, uint16_t vid, uint16_t pid) {
+    DeviceState *s = state(ctx);
+    if (!s || !guid)
+        return false;
+    for (const std::string &g : s->unmapped_guids)
+        if (g == guid)
+            return false;
+    s->unmapped_guids.emplace_back(guid);
+    ++s->unmapped;
+    cJSON *o = cJSON_CreateObject();
+    if (!o)
+        return true;
+    cJSON_AddStringToObject(o, "event", "device.unmapped");
+    cJSON_AddStringToObject(o, "guid", guid);
+    cJSON_AddStringToObject(o, "name", name ? name : "");
+    cJSON_AddNumberToObject(o, "vendor_id", vid);
+    cJSON_AddNumberToObject(o, "product_id", pid);
+    char *j = cJSON_PrintUnformatted(o);
+    cJSON_Delete(o);
+    if (j) {
+        emit_event(ctx, j);
+        cJSON_free(j);
+    }
+    return true;
+}
+
+uint32_t unmapped_count(Ctx &ctx) {
+    const DeviceState *s = state(ctx);
+    return s ? s->unmapped : 0;
 }
 
 ScriptState *script_state(Ctx &ctx) {

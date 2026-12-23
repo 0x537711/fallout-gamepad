@@ -1309,7 +1309,7 @@ There is no peek, no first-run coach, no verbosity setting and no margin rail. V
 
 ### 6.3 Toasts
 
-Short text over the world view for state changes the original shows poorly or not at all: fire mode ("BURST"), active hand item, "Quick saved", "Sneaking", "Nothing nearby", AP shortfalls. One line, 1.5 s, never over the interface bar. No toast ever needs a button press.
+Short text over the world view for state changes the original shows poorly or not at all: fire mode ("BURST"), active hand item, "Quick saved", "Sneaking", "Nothing nearby", AP shortfalls, "Controller disconnected", "Controller not recognised: add it to gamecontrollerdb.txt" (§6.4). One line, 1.5 s, never over the interface bar. No toast ever needs a button press.
 
 ### 6.4 Device detection and glyph family
 
@@ -1323,6 +1323,7 @@ Short text over the world view for state changes the original shows poorly or no
 | Several pads | Single-player: all pads feed one input state; glyphs follow the last used |
 | Disconnect | Every held input is released, wheels and holds cancel, a toast says "Controller disconnected". The game is not paused (Options is one press away once a pad returns) |
 | Focus loss | Same release. Pad input is ignored while the window is unfocused |
+| Unrecognised pad | A joystick SDL has no mapping for does nothing, so it is announced instead: a toast "Controller not recognised: add it to gamecontrollerdb.txt", once per pad per session, at the first menu or world screen (not during movies), plus a log line with its name, VID:PID and GUID. `gamecontrollerdb.txt` is read at start-up from the game folder, then the user dir (`FGP_USER_DIR`), whose lines win. Wheels, flight sticks and similar devices are only logged |
 
 ### 6.5 Steam Input on a desktop
 

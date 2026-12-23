@@ -259,6 +259,32 @@ TEST_CASE("disconnect emits release_all and runs the reset hooks") {
     CHECK(r.release_all_events() == 2);
 }
 
+TEST_CASE("device: note_unmapped is once per GUID and carries the pad's ids") {
+    Rig r;
+    r.poll();
+    CHECK(dev::unmapped_count(*r.ctx) == 0u);
+    CHECK(dev::note_unmapped(*r.ctx, "03000000aa", "Odd \"Pad\"", 0x1209, 0xF001));
+    CHECK(dev::unmapped_count(*r.ctx) == 1u);
+    CHECK_FALSE(dev::note_unmapped(*r.ctx, "03000000aa", "Odd \"Pad\"", 0x1209, 0xF001));
+    CHECK(dev::unmapped_count(*r.ctx) == 1u);
+    int n = 0;
+    for (const std::string &e : r.events) {
+        if (e.find("device.unmapped") == std::string::npos)
+            continue;
+        ++n;
+        CHECK(e == "{\"event\":\"device.unmapped\",\"guid\":\"03000000aa\",\"name\":\"Odd "
+                   "\\\"Pad\\\"\",\"vendor_id\":4617,\"product_id\":61441}");
+    }
+    CHECK(n == 1);
+    CHECK(dev::note_unmapped(*r.ctx, "03000000bb", nullptr, 0, 0));
+    CHECK(dev::unmapped_count(*r.ctx) == 2u);
+    CHECK_FALSE(dev::note_unmapped(*r.ctx, nullptr, "x", 0, 0));
+    char *json = nullptr;
+    REQUIRE(fgp_debug_state_json(r.ctx, &json) == FGP_OK);
+    CHECK(std::string(json).find("\"unmapped\":2") != std::string::npos);
+    fgp_free(json);
+}
+
 TEST_CASE("script device timelines produce the expected per-poll states") {
     Rig r;
     r.poll();

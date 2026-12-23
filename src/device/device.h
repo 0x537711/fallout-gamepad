@@ -76,6 +76,13 @@ uint32_t buttons_released(Ctx &ctx);
 /** Number of disconnect release-all events so far. */
 uint32_t disconnect_count(Ctx &ctx);
 
+/** A joystick the backend can't map. The first time per GUID in this context: emits
+ *  {"event":"device.unmapped","guid":…,"name":…,"vendor_id":…,"product_id":…}, counts it and
+ *  returns true; later calls with the same GUID do nothing and return false. */
+bool note_unmapped(Ctx &ctx, const char *guid, const char *name, uint16_t vid, uint16_t pid);
+/** Number of distinct unmapped joysticks reported so far (the hud toasts when it rises). */
+uint32_t unmapped_count(Ctx &ctx);
+
 /* ---- pure helpers (unit-tested directly) ---- */
 
 /** Radial deadzone: magnitude <= inner gives 0; inner..outer rescales to 0..1 along the same

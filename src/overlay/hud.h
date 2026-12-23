@@ -56,8 +56,11 @@
  * centred over the world view (never over the interface bar), or near the bottom of a UI
  * screen, at a size that follows the screen height (1x at 480, 2x at 720, 3x at 1080; +1 with
  * large badges). A newer toast replaces the shown one. A pad disconnect toasts "Controller
- * disconnected". Toasts show in every input mode; everything else follows the input mode: in
- * mouse mode it fades out over overlay.mouse_fade_ms, and nothing shows before the pad is used.
+ * disconnected". A joystick SDL can't map (device::unmapped_count rises) toasts "Controller not
+ * recognised: add it to gamecontrollerdb.txt" once a ui or world context is up and the overlay
+ * is not suppressed, so a pad found at init is announced at the main menu. Toasts show in every
+ * input mode; everything else follows the input mode: in mouse mode it fades out over
+ * overlay.mouse_fade_ms, and nothing shows before the pad is used.
  *
  * Text is the game's interface font (host rasterize_text, cached per text, colour and palette
  * generation), else the built-in 6x10 font.

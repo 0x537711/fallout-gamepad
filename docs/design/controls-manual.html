@@ -262,6 +262,17 @@ footer{margin-top:26px;color:var(--dim);font-size:12.5px;border-top:1px solid va
   <p class="cap">Schematic only: boxes stand in for the real interface art, and positions are approximate. Badges are 11×11 px (face buttons, D-pad) or 15×9 px (bumpers, triggers, View, Menu) on the game's 640×480 picture and are redrawn sharp at your screen's resolution. Badges for "press this to select" appear only on the highlighted thing, so lists are not wallpapered with them. In the world nothing else is drawn: no badges for the sticks, LT, the D-pad or hold A.</p>
 </section>
 
+<section class="card" aria-labelledby="h-unmapped">
+  <h2 id="h-unmapped">If your pad does nothing</h2>
+  <p>Most pads work out of the box. If the game shows <b>"Controller not recognised: add it to gamecontrollerdb.txt"</b>, SDL has no mapping for your pad. The log names it, with its GUID.</p>
+  <ul>
+    <li>Put a <code>gamecontrollerdb.txt</code> with a line for your pad (for example from the community SDL_GameControllerDB, or made with a mapping tool) in the <b>game folder</b>, or in the folder named by <code>FGP_USER_DIR</code> if you set it. If both have a line for the same pad, the one in <code>FGP_USER_DIR</code> wins.</li>
+    <li>A line's <code>platform:</code> field must match your system (<code>platform:Linux</code>, <code>platform:Windows</code>, <code>platform:Mac OS X</code>); a line without the field is used anywhere.</li>
+    <li><b>Restart the game</b> after editing: the file is read once, at start-up.</li>
+    <li>SDL's own <code>SDL_GAMECONTROLLERCONFIG</code> (mapping lines) and <code>SDL_GAMECONTROLLERCONFIG_FILE</code> (a file path) environment variables work too.</li>
+  </ul>
+</section>
+
 <section class="card" id="decisions" aria-labelledby="h-dec">
   <h2 id="h-dec">Questions and decisions</h2>
   <p class="sub">What you decided, what is left for batch 4 (marked in the tabs above where it shows up), what is yours after playing, and the defaults you can change once you have played.</p>

@@ -10,16 +10,20 @@
 
 #include "device/sdl2/backend.h"
 
+#include "config/config.h"
 #include "core/ctx_internal.h"
+#include "device/device.h"
 #include "device/sdl2/render_state.h"
 
 #include <SDL.h>
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <new>
+#include <string>
 
 namespace fgp {
 namespace sdl2 {
@@ -72,6 +76,87 @@ PaddleMap paddle_map(uint16_t vid, uint16_t pid) {
     return kDefault;
 }
 
+namespace {
+
+bool is_space(char c) {
+    return c == ' ' || c == '\t' || c == '\r' || c == '\n';
+}
+
+bool iequal(const std::string &a, const char *b) {
+    const size_t n = std::strlen(b);
+    if (a.size() != n)
+        return false;
+    for (size_t i = 0; i < n; ++i) {
+        const auto ca = static_cast<unsigned char>(a[i]);
+        const auto cb = static_cast<unsigned char>(b[i]);
+        if (std::tolower(ca) != std::tolower(cb))
+            return false;
+    }
+    return true;
+}
+
+/* The value of the line's "platform:" field; false when it has none. Field 0 is the GUID and
+   field 1 the name, so the search starts at field 2. */
+bool platform_field(const std::string &line, std::string *out) {
+    static const char kKey[] = "platform:";
+    const size_t key_len = sizeof kKey - 1;
+    int field = 0;
+    size_t start = 0;
+    while (start <= line.size()) {
+        size_t end = line.find(',', start);
+        if (end == std::string::npos)
+            end = line.size();
+        if (field >= 2 && line.compare(start, key_len, kKey) == 0) {
+            *out = line.substr(start + key_len, end - start - key_len);
+            return true;
+        }
+        ++field;
+        start = end + 1;
+    }
+    return false;
+}
+
+} // namespace
+
+DbCounts add_mapping_text(const char *text, size_t len) {
+    DbCounts c;
+    if (!text)
+        return c;
+    const char *platform = SDL_GetPlatform();
+    size_t pos = 0;
+    while (pos < len) {
+        size_t eol = pos;
+        while (eol < len && text[eol] != '\n')
+            ++eol;
+        size_t b = pos, e = eol;
+        pos = eol + 1;
+        while (b < e && is_space(text[b]))
+            ++b;
+        while (e > b && is_space(text[e - 1]))
+            --e;
+        if (b == e || text[b] == '#')
+            continue;
+        const std::string line(text + b, e - b);
+        std::string plat;
+        if (platform_field(line, &plat) && !iequal(plat, platform)) {
+            ++c.other_platform;
+            continue;
+        }
+        switch (SDL_GameControllerAddMapping(line.c_str())) {
+        case 1:
+            ++c.added;
+            break;
+        case 0:
+            ++c.updated;
+            break;
+        default:
+            ++c.rejected;
+            break;
+        }
+    }
+    return c;
+}
+
 } // namespace sdl2
 } // namespace fgp
 
@@ -107,6 +192,87 @@ bool is_open(const Backend &b, SDL_JoystickID id) {
         if (p.gc && p.id == id)
             return true;
     return false;
+}
+
+void log_counts(fgp_ctx *ctx, const char *where, const DbCounts &c) {
+    fgp::logf(*ctx, c.rejected > 0 ? FGP_LOG_WARN : FGP_LOG_INFO,
+              "sdl2: %s (%s): %d added, %d updated, %d rejected", kMappingFile, where, c.added,
+              c.updated, c.rejected);
+}
+
+/* The game dir is the working directory (the engine opens its data relative to it). */
+bool read_cwd_file(const char *name, std::string *out) {
+    SDL_RWops *rw = SDL_RWFromFile(name, "rb");
+    if (!rw)
+        return false;
+    out->clear();
+    char buf[4096];
+    size_t n;
+    while ((n = SDL_RWread(rw, buf, 1, sizeof buf)) > 0)
+        out->append(buf, n);
+    SDL_RWclose(rw);
+    return true;
+}
+
+/* Mappings from the game dir, then the user dir: SDL_GameControllerAddMapping replaces the
+   mapping of a GUID it already has, so the user's line wins. Read once, at init. */
+void load_mapping_files(fgp_ctx *ctx) {
+    std::string text;
+    if (ctx->user_dir == ".") {
+        /* the user dir is the game dir: one file */
+    } else if (read_cwd_file(kMappingFile, &text)) {
+        log_counts(ctx, "game dir", add_mapping_text(text.data(), text.size()));
+    } else {
+        fgp::logf(*ctx, FGP_LOG_DEBUG, "sdl2: no %s in the game dir", kMappingFile);
+    }
+    if (fgp::config::read_user_file(*ctx, kMappingFile, &text))
+        log_counts(ctx, "user dir", add_mapping_text(text.data(), text.size()));
+    else
+        fgp::logf(*ctx, FGP_LOG_DEBUG, "sdl2: no %s in the user dir", kMappingFile);
+}
+
+/* Not pads anyone plays this game with: logged, never toasted. */
+bool is_non_pad_type(SDL_JoystickType t) {
+    switch (t) {
+    case SDL_JOYSTICK_TYPE_WHEEL:
+    case SDL_JOYSTICK_TYPE_FLIGHT_STICK:
+    case SDL_JOYSTICK_TYPE_THROTTLE:
+    case SDL_JOYSTICK_TYPE_GUITAR:
+    case SDL_JOYSTICK_TYPE_DRUM_KIT:
+    case SDL_JOYSTICK_TYPE_DANCE_PAD:
+        return true;
+    default:
+        return false;
+    }
+}
+
+/* A joystick SDL cannot map as a game controller: log it, and report it to the device module
+   (once per GUID, which also absorbs the init scan plus the queued JOYDEVICEADDED). */
+void check_unmapped(fgp_ctx *ctx, int index) {
+    if (SDL_IsGameController(index))
+        return;
+    if (char *m = SDL_GameControllerMappingForDeviceIndex(index)) {
+        SDL_free(m);
+        return;
+    }
+    char guid[64];
+    SDL_JoystickGetGUIDString(SDL_JoystickGetDeviceGUID(index), guid, sizeof guid);
+    const char *name = SDL_JoystickNameForIndex(index);
+    if (!name)
+        name = "";
+    const uint16_t vid = SDL_JoystickGetDeviceVendor(index);
+    const uint16_t pid = SDL_JoystickGetDeviceProduct(index);
+    const bool user_is_game = ctx->user_dir.empty() || ctx->user_dir == ".";
+    fgp::logf(*ctx, FGP_LOG_WARN,
+              "sdl2: joystick \"%s\" (%04x:%04x, GUID %s) has no game-controller mapping; add a "
+              "line for it to %s in %s and restart",
+              name, vid, pid, guid, kMappingFile,
+              user_is_game ? "the game folder" : ctx->user_dir.c_str());
+    if (is_non_pad_type(SDL_JoystickGetDeviceType(index)))
+        return;
+    if (ctx->init_flags & FGP_IF_DISABLE_REAL_DEVICES)
+        return; /* harness runs: a real device on the dev machine must not change the HUD */
+    fgp::device::note_unmapped(*ctx, guid, name, vid, pid);
 }
 
 void open_index(Backend &b, int index) {
@@ -271,9 +437,12 @@ int fgp_sdl2_init(fgp_ctx *ctx) {
     b->steamdeck_env = deck && std::strcmp(deck, "1") == 0;
     ctx->sdl2_pads = b;
     ctx->sdl2_pads_free = free_backend;
+    load_mapping_files(ctx); /* before the scan, so pads present now get the new mappings */
     const int n = SDL_NumJoysticks();
-    for (int i = 0; i < n; ++i)
+    for (int i = 0; i < n; ++i) {
+        check_unmapped(ctx, i);
         open_index(*b, i);
+    }
     return FGP_OK;
 }
 
@@ -306,6 +475,10 @@ int fgp_sdl2_handle_event(fgp_ctx *ctx, const union SDL_Event *event) {
                 if (b->pads[i].gc && b->pads[i].id == event->cdevice.which)
                     close_pad(ctx, i);
         return 1;
+    case SDL_JOYDEVICEADDED: /* every joystick, mapped or not; not consumed */
+        if (b)
+            check_unmapped(ctx, event->jdevice.which);
+        break;
     case SDL_CONTROLLERDEVICEREMAPPED:
     case SDL_CONTROLLERBUTTONDOWN:
     case SDL_CONTROLLERBUTTONUP:

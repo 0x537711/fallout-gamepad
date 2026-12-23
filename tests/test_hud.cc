@@ -12,6 +12,7 @@
 #include "bind_rig.h"
 #include "cJSON.h"
 #include "config/embedded.h"
+#include "device/device.h"
 #include "fake_host/snapshot.h"
 #include "focus/runtime.h"
 #include "input/bindings.h"
@@ -460,6 +461,58 @@ TEST_CASE("hud: toasts show for overlay.toast_ms, one line, and emit the toast e
     r.tick();
     r.tick();
     CHECK(r.toasts() == 2);
+}
+
+namespace {
+std::string hud_toast_json(fgp_ctx *ctx) {
+    char *json = nullptr;
+    REQUIRE(fgp_debug_state_json(ctx, &json) == FGP_OK);
+    cJSON *doc = cJSON_Parse(json);
+    fgp_free(json);
+    REQUIRE(doc);
+    const cJSON *h =
+        cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(doc, "modules"), "hud");
+    const cJSON *t = h ? cJSON_GetObjectItemCaseSensitive(h, "toast") : nullptr;
+    std::string out = cJSON_IsString(t) ? t->valuestring : "";
+    cJSON_Delete(doc);
+    return out;
+}
+} // namespace
+
+TEST_CASE("hud: the unmapped-pad toast waits for a ui or world context without suppression") {
+    const std::string kText = "Controller not recognised: add it to gamecontrollerdb.txt";
+    HudRig r;
+    r.fh.state.overlay_suppressed = 1;
+    r.tick();
+    r.events.clear();
+    CHECK(fgp::device::note_unmapped(*r.ctx, "guid-a", "Odd Pad", 0x1209, 0xF001));
+    r.tick();
+    r.tick();
+    CHECK(r.toasts() == 0);
+
+    r.fh.state.overlay_suppressed = 0;
+    r.fh.screen_tag = "movie";
+    r.tick();
+    r.tick();
+    CHECK(r.top() == "movie");
+    CHECK(r.toasts() == 0);
+
+    r.mainmenu();
+    r.tick();
+    r.tick();
+    CHECK(r.top() == "mainmenu");
+    CHECK(r.toasts() == 1);
+    int with_text = 0;
+    for (const std::string &e : r.events)
+        with_text += e.find("\"event\":\"toast\"") != std::string::npos &&
+                     e.find(kText) != std::string::npos;
+    CHECK(with_text == 1);
+    CHECK(hud_toast_json(r.ctx) == kText);
+
+    CHECK_FALSE(fgp::device::note_unmapped(*r.ctx, "guid-a", "Odd Pad", 0x1209, 0xF001));
+    r.tick();
+    r.tick();
+    CHECK(r.toasts() == 1);
 }
 
 TEST_CASE("hud: state JSON section") {
