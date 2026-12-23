@@ -21,7 +21,9 @@
  *   pointing   on every browse page, the right stick swept through 360 degrees in 1 degree
  *              steps at full deflection highlights every candidate in scope; and for every
  *              candidate, pointing the bare right stick at its direction and letting it
- *              centre makes it the focus
+ *              centre makes it the focus; a candidate pointing cannot reach (behind a nearer
+ *              thing within select.tie_deg, or beyond select.radius_hexes) must be in the
+ *              stepping set
  *   highlight  on every tick outside browsing exactly the focus is outlined and it is what an
  *              A press acts on; while browsing at most one thing is outlined; B while pointing
  *              changes nothing
@@ -354,6 +356,18 @@ struct Audit {
     }
 };
 
+/* select.h "origin": the character, also off screen; the view centre only without one */
+void scene_origin(const Audit &a, double *ox, double *oy) {
+    *ox = a.sc.player_x;
+    *oy = a.sc.player_y;
+    if (a.sc.player_tile < 0) {
+        *ox = a.sc.w / 2.0;
+        *oy = a.sc.h / 2.0;
+    } else {
+        w::sel::sprite_origin(a.sc.player_rect, ox, oy);
+    }
+}
+
 /* The sets the gates expect: `point` every candidate (pointing), `step` the stepping set
    (cycle.empty_loot applied with the same cyc::step_filter the module uses). */
 struct Expected {
@@ -368,7 +382,10 @@ Expected expected_set(Audit &a) {
     for (const fgp_object &o : set)
         e.point.push_back(o.handle);
     std::vector<int> groups = a.sc.combat ? w::cyc::target_groups(set) : std::vector<int>();
-    w::cyc::step_filter(&set, &groups, w::cyc::params(*a.ctx).empty_loot, w::cyc::Filter::All);
+    double ox = 0, oy = 0;
+    scene_origin(a, &ox, &oy);
+    w::cyc::step_filter(&set, &groups, w::cyc::params(*a.ctx).empty_loot, w::cyc::Filter::All,
+                        w::sel::unpointable(set, ox, oy, w::sel::params(*a.ctx)));
     for (const fgp_object &o : set)
         e.step.push_back(o.handle);
     return e;
@@ -445,7 +462,8 @@ void audit_stepping(Audit &a, const std::vector<fgp_handle> &want) {
     }
 }
 
-void audit_pointing(Audit &a, const std::vector<fgp_handle> &want) {
+void audit_pointing(Audit &a, const std::vector<fgp_handle> &want,
+                    const std::vector<fgp_handle> &step) {
     const w::sel::Params p = w::sel::params(*a.ctx);
     a.settle();
     /* the pages as the module will build them (same code, same origin) */
@@ -455,12 +473,8 @@ void audit_pointing(Audit &a, const std::vector<fgp_handle> &want) {
         set = w::select(all, a.sc.combat ? w::Set::Targets : w::Set::Interactable);
     }
     const std::vector<fgp_object> scope = w::sel::scope(set, p.radius_hexes);
-    /* select.h "origin": the character, also off screen; the view centre only without one */
-    double ox = a.sc.player_x, oy = a.sc.player_y;
-    if (a.sc.player_tile < 0)
-        ox = a.sc.w / 2.0, oy = a.sc.h / 2.0;
-    else
-        w::sel::sprite_origin(a.sc.player_rect, &ox, &oy);
+    double ox = 0, oy = 0;
+    scene_origin(a, &ox, &oy);
     const std::vector<w::sel::Page> pages = w::sel::paginate(scope, ox, oy, p);
     a.pages = int(pages.size());
     a.beyond_first = pages.empty() ? 0 : int(scope.size() - pages[0].size());
@@ -520,6 +534,13 @@ void audit_pointing(Audit &a, const std::vector<fgp_handle> &want) {
             in_scope |= o.handle == h;
         if (in_scope && !reached.count(h) && !shadowed.count(h))
             Audit::add(a.fail_point, "sweep never highlights " + a.name(h));
+        /* a shadowed or out-of-scope thing is the D-pad's: it must then be in the stepping set
+           (cycle.empty_loot skip could leave it reachable by neither) */
+        if ((!in_scope || shadowed.count(h)) &&
+            std::find(step.begin(), step.end(), h) == step.end())
+            Audit::add(a.fail_point, a.name(h) +
+                                         " is reached neither by pointing (behind a nearer thing "
+                                         "or out of reach) nor by stepping");
     }
     /* engage / release: point at each candidate's direction, let the stick centre */
     for (size_t pi = 0; pi < pages.size(); ++pi)
@@ -607,7 +628,7 @@ int audit_one(const std::string &path, const std::string &preset, const std::vec
 
     audit_still(a);
     audit_stepping(a, ex.step);
-    audit_pointing(a, want);
+    audit_pointing(a, want, ex.step);
     if (!want.empty() && !a.browsing_seen)
         Audit::add(a.fail_drawn, "browsing never started");
 

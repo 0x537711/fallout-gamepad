@@ -232,6 +232,13 @@ void LiveAudit::plan(Ctx &ctx) {
                     add(fail_point_, "sweep never highlights " + name(h));
             }
         }
+        /* the D-pad's things (behind a nearer one) must be in the stepping set: cycle.empty_loot
+           skip could otherwise leave one reachable by neither */
+        for (fgp_handle h : shadowed_)
+            if (std::find(now.begin(), now.end(), h) != now.end() &&
+                std::find(want_step_.begin(), want_step_.end(), h) == want_step_.end())
+                add(fail_point_, name(h) + " lies behind a nearer thing and is not in the "
+                                           "stepping set: reached by neither");
         for (fgp_handle h : in_pages_) {
             if (shadowed_.count(h))
                 continue; /* pointing at its bearing highlights the nearer thing, by the rule */

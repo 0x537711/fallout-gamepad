@@ -98,6 +98,12 @@ std::vector<fgp_object> scope(const std::vector<fgp_object> &set, double radius_
 std::vector<Page> paginate(const std::vector<fgp_object> &scope, double ox, double oy,
                            const Params &p);
 
+/** The members of `set` that browsing cannot reach from the origin: beyond radius_hexes, or
+ *  behind a nearer thing within tie_deg (Slot::shadowed). Only D-pad stepping reaches them
+ *  (cycle.empty_loot skip keeps them, cyc::step_filter). The player is never pointable. */
+std::vector<fgp_handle> unpointable(const std::vector<fgp_object> &set, double ox, double oy,
+                                    const Params &p);
+
 /** Fill in the slices and shadows of one page. Slots must be sorted by distance. Directions
  *  are the true bearings; nothing is moved. */
 void assign(Page &page, double tie_deg);

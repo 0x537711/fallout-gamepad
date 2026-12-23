@@ -18,7 +18,8 @@
  *            reshuffles while stepping.
  *   wrap     past the end comes the start (a wrap is reported, the caller bumps).
  *   filter   step_filter() narrows the set first: cycle.empty_loot (empty containers and empty
- *            corpses as any other thing, last within their group, or left out) and a Filter
+ *            corpses as any other thing, last within their group, or left out unless browsing
+ *            cannot reach them) and a Filter
  *            (All, or Loot: only candidates::is_lootable()). The caller applies it outside
  *            targeting.use; pointing and the ambient focus always see the whole set.
  *
@@ -64,11 +65,15 @@ std::vector<fgp_handle> order(const std::vector<fgp_object> &set, Order o, doubl
 
 /** The stepping set, in place: `set` with its `groups` (one per entry; empty = all 0, and on
  *  return still empty when nothing changed them). Pure. Filter::Loot keeps only
- *  is_lootable(). Then EmptyLoot: Skip drops is_empty_loot(); Demote maps each group g to
- *  2g + (empty ? 1 : 0), so empties go last within their group (exploration: after
- *  everything; combat: after the other objects, before Ground); Off leaves it. The kept
- *  entries keep their relative order; `set` and `groups` stay index-aligned. */
-void step_filter(std::vector<fgp_object> *set, std::vector<int> *groups, EmptyLoot e, Filter f);
+ *  is_lootable(). Then EmptyLoot: Skip drops is_empty_loot(), except the handles in
+ *  `d_pad_only` (sel::unpointable: browsing cannot reach them, so skipping would leave them
+ *  reachable by nothing), which stay and go last within their group as under Demote; Demote
+ *  maps each group g to 2g + (empty ? 1 : 0), so empties go last within their group
+ *  (exploration: after everything; combat: after the other objects, before Ground); Off
+ *  leaves it. The kept entries keep their relative order; `set` and `groups` stay
+ *  index-aligned. */
+void step_filter(std::vector<fgp_object> *set, std::vector<int> *groups, EmptyLoot e, Filter f,
+                 const std::vector<fgp_handle> &d_pad_only = {});
 
 /** target_group per entry (combat and targeting.attack), as `order` with groups = true uses. */
 std::vector<int> target_groups(const std::vector<fgp_object> &set);

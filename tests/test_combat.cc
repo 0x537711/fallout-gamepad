@@ -517,7 +517,15 @@ TEST_CASE("world focus: combat demote keeps hostiles first and Ground last") {
     for (int mode : {0, 1, 2}) { /* cycle.empty_loot off, demote, skip */
         CAPTURE(mode);
         CombatRig r;
-        r.add(obj(5, FGP_OBJ_CONTAINER, FGP_OF_HAS_DEFAULT_ACTION, 1, "Empty box"), -1, -1);
+        /* the box straight above the character, clear of the row of the others, so browsing
+           reaches it and skip may drop it */
+        fgp_object box = obj(5, FGP_OBJ_CONTAINER, FGP_OF_HAS_DEFAULT_ACTION, 1, "Empty box");
+        int32_t px = 0, py = 0;
+        r.w.centre(r.w.tile(20, 20), &px, &py); /* the character stands there, still */
+        box.hot_x = px;
+        box.hot_y = py - 100;
+        box.sprite_rect = {box.hot_x - 10, box.hot_y - 30, 20, 40};
+        r.add(box, -1, -1);
         r.add(obj(6, FGP_OBJ_CONTAINER, FGP_OF_HAS_DEFAULT_ACTION | FGP_OF_HAS_LOOT, 5, "Chest"),
               -1, -1);
         r.w.int_queries["combat.tile_attack_legal"] = 1;

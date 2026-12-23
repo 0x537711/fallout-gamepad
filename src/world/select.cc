@@ -55,6 +55,25 @@ std::vector<fgp_object> scope(const std::vector<fgp_object> &set, double radius_
     return out;
 }
 
+std::vector<fgp_handle> unpointable(const std::vector<fgp_object> &set, double ox, double oy,
+                                    const Params &p) {
+    std::vector<fgp_object> pointable;
+    std::vector<fgp_handle> out;
+    for (const fgp_object &o : set) {
+        if (o.kind == FGP_OBJ_PLAYER)
+            out.push_back(o.handle);
+        else if (p.radius_hexes > 0 && o.hex_distance > p.radius_hexes)
+            out.push_back(o.handle);
+        else
+            pointable.push_back(o);
+    }
+    for (const Page &pg : paginate(pointable, ox, oy, p))
+        for (const Slot &sl : pg)
+            if (sl.shadowed)
+                out.push_back(sl.handle);
+    return out;
+}
+
 bool sprite_origin(const fgp_rect &r, double *x, double *y) {
     if (r.w <= 0 || r.h <= 0)
         return false;

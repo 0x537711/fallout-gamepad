@@ -48,32 +48,41 @@ const char *filter_name(Filter f) {
     return f == Filter::Loot ? "loot" : "all";
 }
 
-void step_filter(std::vector<fgp_object> *set, std::vector<int> *groups, EmptyLoot e, Filter f) {
+void step_filter(std::vector<fgp_object> *set, std::vector<int> *groups, EmptyLoot e, Filter f,
+                 const std::vector<fgp_handle> &d_pad_only) {
     if (e == EmptyLoot::Off && f == Filter::All)
         return;
     const bool had_groups = !groups->empty();
+    bool remap = e == EmptyLoot::Demote;
     std::vector<fgp_object> keep;
     std::vector<int> kg;
     keep.reserve(set->size());
     kg.reserve(set->size());
     for (size_t i = 0; i < set->size(); ++i) {
         const fgp_object &o = (*set)[i];
-        int g = i < groups->size() ? (*groups)[i] : 0;
+        const int g = i < groups->size() ? (*groups)[i] : 0;
         if (f == Filter::Loot && !is_lootable(o))
             continue;
         const bool empty = is_empty_loot(o);
-        if (e == EmptyLoot::Skip && empty)
-            continue;
-        if (e == EmptyLoot::Demote)
-            g = 2 * g + (empty ? 1 : 0);
+        bool last = e == EmptyLoot::Demote && empty;
+        if (e == EmptyLoot::Skip && empty) {
+            if (std::find(d_pad_only.begin(), d_pad_only.end(), o.handle) == d_pad_only.end())
+                continue;
+            last = remap = true; /* only the D-pad reaches it: kept, last */
+        }
         keep.push_back(o);
-        kg.push_back(g);
+        kg.push_back(2 * g + (last ? 1 : 0));
     }
     set->swap(keep);
-    if (had_groups || e == EmptyLoot::Demote)
+    if (remap) {
         groups->swap(kg);
-    else
+    } else if (had_groups) {
+        for (int &g : kg)
+            g /= 2;
+        groups->swap(kg);
+    } else {
         groups->clear();
+    }
 }
 
 std::vector<int> target_groups(const std::vector<fgp_object> &set) {

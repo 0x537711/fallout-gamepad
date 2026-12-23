@@ -19,7 +19,8 @@
  *   pointing   per browse page (the pages the module snapshotted when the push began browsing): the
  * right stick swept through 360 degrees in 1 degree steps, one step per poll, highlights every slot
  * of the page; and for every slot, pointing at its assigned direction and letting the stick centre
- * chooses it (a candidate that vanished meanwhile is skipped) highlight  every poll outside
+ * chooses it (a candidate that vanished meanwhile is skipped); a slot behind a nearer thing must
+ * be in the stepping set (cycle.empty_loot) highlight  every poll outside
  * browsing: the things outlined FGP_HL_FOCUS (by the library) among the candidates are exactly the
  * focus, and it is what an A press acts on drawn      every poll while browsing: the draw list
  * holds only the world focus label and hint Data (no pass mark): slice widths, share beyond page 1,

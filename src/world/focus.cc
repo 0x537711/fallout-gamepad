@@ -255,12 +255,22 @@ std::vector<int> step_groups(Ctx &ctx, State &s) {
 /* The set a step cycles through: s.set with its stepping groups, narrowed by step_filter()
    (cycle.empty_loot and the filter) outside targeting.use, where an empty container is a valid
    target for a skill or an item. s.set itself stays whole (lapse, draw, browse need all). */
+void browse_origin(Ctx &ctx, double *ox, double *oy);
+
 void stepping_set(Ctx &ctx, State &s, const cyc::Params &p, cyc::Filter f,
                   std::vector<fgp_object> *set, std::vector<int> *groups) {
     *set = s.set;
     *groups = step_groups(ctx, s);
-    if (!s.use)
-        cyc::step_filter(set, groups, p.empty_loot, f);
+    if (s.use)
+        return;
+    std::vector<fgp_handle> d_pad_only;
+    if (p.empty_loot == cyc::EmptyLoot::Skip) {
+        /* what browsing cannot reach stays steppable, so nothing becomes unreachable */
+        double ox = 0, oy = 0;
+        browse_origin(ctx, &ox, &oy);
+        d_pad_only = sel::unpointable(s.set, ox, oy, sel::params(ctx));
+    }
+    cyc::step_filter(set, groups, p.empty_loot, f, d_pad_only);
 }
 
 void on_step(Ctx &ctx, State &s, int dir, cyc::Filter f) {

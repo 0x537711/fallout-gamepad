@@ -1,0 +1,108 @@
+{
+ "format": "fgp-scene",
+ "version": 1,
+ "profile": "fo2",
+ "tick": 0,
+ "on_map": true,
+ "map_generation": 1,
+ "screen": {
+  "w": 640,
+  "h": 480
+ },
+ "player": {
+  "tile": 5000,
+  "x": 320,
+  "y": 200,
+  "flags": 0
+ },
+ "camera_center_tile": 5000,
+ "in_combat": false,
+ "candidates": [
+  {
+   "handle": "0x1",
+   "kind": "item",
+   "name": "rock",
+   "hot": {
+    "x": 356,
+    "y": 200
+   },
+   "rect": {
+    "x": 348,
+    "y": 180,
+    "w": 16,
+    "h": 24
+   },
+   "tile": 1001,
+   "hex_distance": 2,
+   "flags": [
+    "has_default_action",
+    "on_screen"
+   ],
+   "sets": [
+    "interactable",
+    "targets"
+   ]
+  },
+  {
+   "handle": "0x2",
+   "kind": "container",
+   "name": "empty chest behind the rock",
+   "hot": {
+    "x": 410,
+    "y": 200
+   },
+   "rect": {
+    "x": 402,
+    "y": 180,
+    "w": 16,
+    "h": 24
+   },
+   "tile": 1002,
+   "hex_distance": 5,
+   "flags": [
+    "has_default_action",
+    "on_screen"
+   ],
+   "sets": [
+    "interactable",
+    "targets"
+   ]
+  },
+  {
+   "handle": "0x3",
+   "kind": "container",
+   "name": "full chest",
+   "hot": {
+    "x": 302,
+    "y": 251
+   },
+   "rect": {
+    "x": 294,
+    "y": 231,
+    "w": 16,
+    "h": 24
+   },
+   "tile": 1003,
+   "hex_distance": 3,
+   "flags": [
+    "has_loot",
+    "has_default_action",
+    "on_screen"
+   ],
+   "sets": [
+    "interactable",
+    "targets"
+   ]
+  }
+ ],
+ "interactable_order": [
+  "0x1",
+  "0x3",
+  "0x2"
+ ],
+ "targets_order": [
+  "0x1",
+  "0x3",
+  "0x2"
+ ]
+}

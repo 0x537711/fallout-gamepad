@@ -19,6 +19,7 @@
 #include "world/geometry.h"
 #include "world/select.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -552,7 +553,36 @@ TEST_CASE("cycle: step_filter off, demote and skip; groups kept") {
         CHECK(handles(set) == H{2, 3, 5, 6, 7, 8});
         CHECK(g == std::vector<int>{2, 2, 2, 0, 1, 3});
         CHECK(cyc::order(set, cyc::Order::Distance, kOx, kOy, g) == H{6, 7, 2, 3, 5, 8});
+        /* skip keeps a D-pad-only empty (browsing cannot reach it), last within its group */
+        set = all;
+        g = {2, 2, 2, 2, 2, 0, 1, 3};
+        cyc::step_filter(&set, &g, cyc::EmptyLoot::Skip, cyc::Filter::All, H{4});
+        CHECK(handles(set) == H{2, 3, 4, 5, 6, 7, 8});
+        CHECK(cyc::order(set, cyc::Order::Distance, kOx, kOy, g) == H{6, 7, 2, 3, 5, 4, 8});
     }
+    /* exploration skip with a D-pad-only empty: kept, last */
+    {
+        std::vector<fgp_object> set = base;
+        std::vector<int> g;
+        cyc::step_filter(&set, &g, cyc::EmptyLoot::Skip, cyc::Filter::All, H{1});
+        CHECK(handles(set) == H{1, 2, 3, 5});
+        CHECK(cyc::order(set, cyc::Order::Distance, kOx, kOy, g) == H{2, 3, 5, 1});
+    }
+}
+
+TEST_CASE("select: unpointable - behind a nearer thing, beyond the radius") {
+    const std::vector<fgp_object> set = {
+        thing(1, 90, 40, 2, "rock"),
+        thing(2, 90, 100, 5, "chest behind the rock", FGP_OBJ_CONTAINER),
+        thing(3, 200, 60, 3, "crate", FGP_OBJ_CONTAINER),
+        thing(4, 300, 300, 15, "far barrel", FGP_OBJ_CONTAINER),
+    };
+    sel::Params p = defaults();
+    CHECK(sel::unpointable(set, kOx, kOy, p) == std::vector<fgp_handle>{2});
+    p.radius_hexes = 10;
+    std::vector<fgp_handle> u = sel::unpointable(set, kOx, kOy, p);
+    std::sort(u.begin(), u.end());
+    CHECK(u == std::vector<fgp_handle>{2, 4});
 }
 
 /* ---------------------------------------------------------------- automatic focus (pure) */
@@ -1028,6 +1058,26 @@ TEST_CASE("world focus: cycle.empty_loot skip steps only the full container; poi
             check_outline_is_target(r);
         }
     }
+}
+
+TEST_CASE("world focus: cycle.empty_loot skip keeps an empty container only the D-pad reaches") {
+    WRig r;
+    r.add(thing(1, 90, 40, 2, "Rock"));
+    r.add(thing(2, 90, 100, 5, "Empty chest", FGP_OBJ_CONTAINER)); /* straight behind the rock */
+    r.add(thing(3, 200, 60, 3, "Empty crate", FGP_OBJ_CONTAINER));
+    r.add(thing(4, 0, 80, 4, "Full chest", FGP_OBJ_CONTAINER, kAct | FGP_OF_HAS_LOOT));
+    REQUIRE(fgp_tunable_set(r.ctx, "cycle.empty_loot", 2) == FGP_OK);
+    r.tick();
+    r.tick();
+    /* the crate is pointable, so skipped; the chest behind the rock is kept, last */
+    CHECK(wf::step_set(*r.ctx, cyc::Filter::All) == std::vector<fgp_handle>{1, 4, 2});
+    std::vector<fgp_handle> seen;
+    for (int i = 0; i < 3; ++i) {
+        r.click(FGP_BTN_DPAD_RIGHT);
+        seen.push_back(r.info().handle);
+    }
+    std::sort(seen.begin(), seen.end());
+    CHECK(seen == std::vector<fgp_handle>{1, 2, 4});
 }
 
 TEST_CASE("world focus: cycle.empty_loot step_set and a filter change") {

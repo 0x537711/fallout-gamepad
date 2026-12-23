@@ -181,11 +181,18 @@ if(TARGET choose-audit)
              cycle.empty_loot=${mode} ${PROJECT_SOURCE_DIR}/scenes
              ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/scenes)
   endforeach()
+  # The reach gate: an empty chest straight behind a nearer rock is the D-pad's alone, so skip
+  # must keep it in the stepping set (cycle.cc step_filter, sel::unpointable).
+  foreach(mode off skip)
+    add_test(NAME choose-audit-shadowed-empty-${mode} COMMAND choose-audit --set
+             cycle.empty_loot=${mode} ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/scenes-shadowed-empty)
+  endforeach()
   if(Python3_Interpreter_FOUND)
     add_test(NAME committed-scene-schemas COMMAND ${Python3_EXECUTABLE}
              ${PROJECT_SOURCE_DIR}/tools/check-data-schemas.py ${PROJECT_SOURCE_DIR}/data
              "scene:${PROJECT_SOURCE_DIR}/scenes/*/*.json"
-             "scene:${CMAKE_CURRENT_SOURCE_DIR}/fixtures/scenes/*.json")
+             "scene:${CMAKE_CURRENT_SOURCE_DIR}/fixtures/scenes/*.json"
+             "scene:${CMAKE_CURRENT_SOURCE_DIR}/fixtures/scenes-shadowed-empty/*.json")
     set_tests_properties(committed-scene-schemas PROPERTIES SKIP_RETURN_CODE 77)
   endif()
 endif()
