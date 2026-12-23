@@ -8,7 +8,8 @@
  *
  *   - all connected slots merge into one input (buttons OR, the larger stick deflection, the
  *     larger trigger travel)
- *   - radial inner/outer deadzones per stick, rescaled so the live range is 0..1
+ *   - radial inner/outer deadzones per stick, rescaled so the live range is 0..1, then the
+ *     rescaled magnitude raised to stick.l/r.curve (direction kept; 1 = linear)
  *   - analog to digital with hysteresis: triggers (trigger.engage/release) and the four menu
  *     directions of the left stick (stick.menu_engage/release)
  *   - the glyph family follows the pad that was used last. Sub-deadzone input never counts as
@@ -17,7 +18,8 @@
  *     reset hooks (ResetReason::Disconnect)
  *
  * Tunables: stick.l.deadzone, stick.r.deadzone, stick.l.outer_deadzone, stick.r.outer_deadzone,
- * stick.menu_engage, stick.menu_release, trigger.engage, trigger.release.
+ * stick.l.curve, stick.r.curve, stick.menu_engage, stick.menu_release, trigger.engage,
+ * trigger.release.
  *
  * Module `device` runs first in the pipeline. While the script device is active it replaces
  * ctx.devices wholesale (see script.h), so every later module sees scripted input only.
@@ -88,6 +90,10 @@ uint32_t unmapped_count(Ctx &ctx);
 /** Radial deadzone: magnitude <= inner gives 0; inner..outer rescales to 0..1 along the same
  *  direction; at or beyond outer gives 1. outer <= inner behaves as a hard threshold. */
 void radial_deadzone(float x, float y, float inner, float outer, float *ox, float *oy);
+
+/** Response curve: raises the magnitude of (*x, *y) to `exponent`, direction kept. Exponent 1 or
+ *  magnitude 0 leaves both untouched (bit-identical). Magnitude <= 1 stays <= 1. */
+void response_curve(float *x, float *y, float exponent);
 
 /** Hysteresis: off turns on at v >= engage; on turns off at v < release. */
 bool hysteresis(bool on, float v, float engage, float release);

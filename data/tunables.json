@@ -7,6 +7,8 @@
     { "key": "stick.r.deadzone", "type": "float", "default": 0.15, "min": 0.05, "max": 0.40, "unit": "deflection", "group": "stick", "ux": "UX §7 Sticks", "doc": "Right stick radial inner deadzone" },
     { "key": "stick.l.outer_deadzone", "type": "float", "default": 0.97, "min": 0.80, "max": 1.00, "unit": "deflection", "group": "stick", "ux": "UX §7 Sticks", "doc": "Left stick deflection treated as full (worn sticks)" },
     { "key": "stick.r.outer_deadzone", "type": "float", "default": 0.97, "min": 0.80, "max": 1.00, "unit": "deflection", "group": "stick", "ux": "UX §7 Sticks", "doc": "Right stick deflection treated as full (worn sticks)" },
+    { "key": "stick.l.curve", "type": "float", "default": 1.0, "min": 1.0, "max": 3.0, "unit": "exponent", "group": "stick", "ux": "UX §7 Sticks", "doc": "Left stick response exponent on the rescaled deflection (1 = linear; higher = finer near the centre, full speed kept at the edge)" },
+    { "key": "stick.r.curve", "type": "float", "default": 1.0, "min": 1.0, "max": 3.0, "unit": "exponent", "group": "stick", "ux": "UX §7 Sticks", "doc": "Right stick response exponent on the rescaled deflection (1 = linear; higher = finer near the centre, full speed kept at the edge)" },
     { "key": "stick.menu_engage", "type": "float", "default": 0.50, "min": 0.20, "max": 0.90, "unit": "deflection", "group": "stick", "ux": "arch §3.1", "doc": "Stick deflection that counts as a menu direction" },
     { "key": "stick.menu_release", "type": "float", "default": 0.35, "min": 0.10, "max": "stick.menu_engage", "unit": "deflection", "group": "stick", "ux": "arch §3.1", "doc": "Deflection below which a menu direction is released (hysteresis)" },
 

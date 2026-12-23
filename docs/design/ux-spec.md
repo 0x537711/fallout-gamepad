@@ -1378,7 +1378,7 @@ Everything here lives in Controller settings (Options, Y) and is stored in the u
 | **Sticks** | Inner deadzone, per stick | 0.15 | 0.05–0.40, wheel. A live test picture shows raw and filtered input, so drift is visible |
 | | Outer deadzone | 0.97 | 0.80–1.00, for worn sticks that no longer reach the edge |
 | | Destination step rate (combat) | 12 hexes/s at full push | 4–20 |
-| | Stick response curve (destination, map steering) | 1.8 | 1.0 (linear) – 3.0 |
+| | Stick response curve, per stick (`stick.l.curve`, `stick.r.curve`) | 1.0 (linear) | 1.0–3.0; applies to every stick use; thresholds are judged on the curved value |
 | | Camera pan speed (LT + LS) | 1.0 | 0.4–2.5 |
 | | Run threshold | 0.75 | 0.4–0.95; *Always run* on/off |
 | | Invert camera X / Y | Off | |

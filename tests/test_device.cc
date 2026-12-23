@@ -96,6 +96,122 @@ TEST_CASE("radial deadzone rescales inner..outer to 0..1") {
     CHECK(x == doctest::Approx(1.0f));
 }
 
+TEST_CASE("curve: 1.0 is bit-identical to the linear rescale") {
+    Rig r;
+    REQUIRE(r.tun("stick.l.curve") == 1.0);
+    REQUIRE(r.tun("stick.r.curve") == 1.0);
+    REQUIRE(fgp_tunable_set(r.ctx, "stick.l.deadzone", 0.15) == FGP_OK);
+    REQUIRE(fgp_tunable_set(r.ctx, "stick.r.deadzone", 0.15) == FGP_OK);
+    REQUIRE(fgp_tunable_set(r.ctx, "stick.l.outer_deadzone", 0.97) == FGP_OK);
+    REQUIRE(fgp_tunable_set(r.ctx, "stick.r.outer_deadzone", 0.97) == FGP_OK);
+    const float eng = static_cast<float>(r.tun("stick.menu_engage"));
+    fgp_device_state d = Rig::pad();
+    int n = 0, mismatches = 0;
+    for (int iy = -100; iy <= 100; ++iy) {
+        for (int ix = -100; ix <= 100; ++ix) {
+            const float x = static_cast<float>(ix) * 0.01f, y = static_cast<float>(iy) * 0.01f;
+            /* left gets (x, y), right gets (y, x): both sticks swept */
+            d.axes[FGP_AXIS_LX] = x;
+            d.axes[FGP_AXIS_LY] = y;
+            d.axes[FGP_AXIS_RX] = y;
+            d.axes[FGP_AXIS_RY] = x;
+            /* neutral tick first so each menu-direction result starts from released */
+            fgp_device_state z = Rig::pad();
+            r.feed(0, z);
+            r.poll();
+            r.feed(0, d);
+            const dev::Input &in = r.poll();
+            float elx, ely, erx, ery;
+            dev::radial_deadzone(x, y, 0.15f, 0.97f, &elx, &ely);
+            dev::radial_deadzone(y, x, 0.15f, 0.97f, &erx, &ery);
+            /* expected menu dirs from the linear value: dominant axis, engage from released */
+            uint32_t emenu = 0, ers = 0;
+            const float ax = std::fabs(elx), ay = std::fabs(ely);
+            if (ay >= ax && -ely >= eng)
+                emenu |= dev::kMenuUp;
+            if (ay >= ax && ely >= eng)
+                emenu |= dev::kMenuDown;
+            if (ax > ay && -elx >= eng)
+                emenu |= dev::kMenuLeft;
+            if (ax > ay && elx >= eng)
+                emenu |= dev::kMenuRight;
+            const float rax = std::fabs(erx), ray = std::fabs(ery);
+            if (ray >= rax && -ery >= eng)
+                ers |= dev::kMenuUp;
+            if (ray >= rax && ery >= eng)
+                ers |= dev::kMenuDown;
+            const bool same = std::memcmp(&in.lx, &elx, sizeof elx) == 0 &&
+                              std::memcmp(&in.ly, &ely, sizeof ely) == 0 &&
+                              std::memcmp(&in.rx, &erx, sizeof erx) == 0 &&
+                              std::memcmp(&in.ry, &ery, sizeof ery) == 0 && in.menu_dirs == emenu &&
+                              in.rs_menu_dirs == ers;
+            if (!same) {
+                ++mismatches;
+                INFO("x=" << x << " y=" << y);
+                CHECK(same);
+            }
+            ++n;
+        }
+    }
+    CHECK(n == 201 * 201);
+    CHECK(mismatches == 0);
+}
+
+TEST_CASE("curve: 2.0 at half the rescaled range gives a quarter, direction kept") {
+    float x = 0.5f, y = 0.0f;
+    dev::response_curve(&x, &y, 2.0f);
+    CHECK(x == doctest::Approx(0.25f).epsilon(1e-6));
+    CHECK(y == 0.0f);
+
+    x = 0.3536f;
+    y = 0.3536f;
+    const float a0 = std::atan2(y, x);
+    const float m0 = mag(x, y);
+    dev::response_curve(&x, &y, 2.0f);
+    CHECK(mag(x, y) == doctest::Approx(m0 * m0).epsilon(1e-6));
+    CHECK(std::fabs(std::atan2(y, x) - a0) <= 1e-6f);
+
+    x = 0.6f;
+    y = -0.8f; /* magnitude 1 */
+    dev::response_curve(&x, &y, 2.0f);
+    CHECK(mag(x, y) == doctest::Approx(1.0f).epsilon(1e-6));
+    CHECK(x == doctest::Approx(0.6f).epsilon(1e-6));
+
+    x = 0.0f;
+    y = 0.0f;
+    dev::response_curve(&x, &y, 3.0f);
+    CHECK(x == 0.0f);
+    CHECK(y == 0.0f);
+
+    /* exponent 1 does not touch the values */
+    x = 0.123456f;
+    y = -0.654321f;
+    dev::response_curve(&x, &y, 1.0f);
+    CHECK(x == 0.123456f);
+    CHECK(y == -0.654321f);
+}
+
+TEST_CASE("curve: per stick, and judged before the menu threshold") {
+    Rig r;
+    REQUIRE(fgp_tunable_set(r.ctx, "stick.l.curve", 2.0) == FGP_OK);
+    REQUIRE(fgp_tunable_set(r.ctx, "stick.r.curve", 1.0) == FGP_OK);
+    REQUIRE(fgp_tunable_set(r.ctx, "stick.menu_engage", 0.5) == FGP_OK);
+    const float dz = static_cast<float>(r.tun("stick.l.deadzone"));
+    const float outer = static_cast<float>(r.tun("stick.l.outer_deadzone"));
+    const float rdz = static_cast<float>(r.tun("stick.r.deadzone"));
+    const float router = static_cast<float>(r.tun("stick.r.outer_deadzone"));
+    fgp_device_state d = Rig::pad();
+    d.axes[FGP_AXIS_LX] = dz + 0.6f * (outer - dz);
+    d.axes[FGP_AXIS_RX] = rdz + 0.6f * (router - rdz);
+    r.feed(0, d);
+    const dev::Input &in = r.poll();
+    CHECK(in.lx == doctest::Approx(0.36f).epsilon(1e-4));
+    CHECK(in.ly == 0.0f);
+    CHECK((in.menu_dirs & dev::kMenuRight) == 0);
+    CHECK(in.rx == doctest::Approx(0.6f).epsilon(1e-4));
+    CHECK(in.ry == 0.0f);
+}
+
 TEST_CASE("hysteresis helper") {
     CHECK_FALSE(dev::hysteresis(false, 0.34f, 0.35f, 0.2f));
     CHECK(dev::hysteresis(false, 0.35f, 0.35f, 0.2f));

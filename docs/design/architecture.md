@@ -321,6 +321,7 @@ tools/fgp-validate.cc, tools/fo-dev-run (extended), tools/build_glyphs.py, tools
 - All pads feed one input state (single player). The glyph family follows the last pad used.
 - Deck detection: VID `0x28DE`, the physical device scored above Steam's virtual pad, plus the `SteamDeck=1` env.
 - Radial inner/outer deadzones per stick (tunables `stick.l.deadzone` …) are applied here.
+- After the deadzone rescale, the magnitude is raised to the per-stick response exponent (`stick.l.curve`, `stick.r.curve`, default 1.0 = linear; direction kept). Every consumer and every threshold (menu directions, run, select, radial) sees the curved value; the activity/drift rule and the pointer arbiter stay on raw input.
 - Analog-to-digital conversion uses hysteresis. Triggers engage at 0.35 and release at 0.20; menu stick directions engage at 0.5 and release at 0.35. All are tunables.
 - A disconnect releases everything and shows the toast.
 

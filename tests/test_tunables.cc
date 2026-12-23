@@ -67,10 +67,11 @@ TEST_CASE("every UX-listed key is registered") {
         "combat.ground_target", "overlay.glyph_set", "rumble.strength",
         /* §7 sticks, triggers, hold versus toggle, timing, camera */
         "stick.l.deadzone", "stick.r.deadzone", "stick.l.outer_deadzone", "stick.r.outer_deadzone",
-        "stick.menu_engage", "stick.menu_release", "camera.invert_x", "camera.invert_y",
-        "hold.radial_mode", "hold.action_wheel_ms", "hold.camera_mode", "hold.end_turn_mode",
-        "hold.aimed_shot_on_hold", "hold.sneak_mode", "guard.movie_skip_mode",
-        "guard.movie_skip_hold_ms", "camera.return_mode", "camera.recenter_on_turn"};
+        "stick.l.curve", "stick.r.curve", "stick.menu_engage", "stick.menu_release",
+        "camera.invert_x", "camera.invert_y", "hold.radial_mode", "hold.action_wheel_ms",
+        "hold.camera_mode", "hold.end_turn_mode", "hold.aimed_shot_on_hold", "hold.sneak_mode",
+        "guard.movie_skip_mode", "guard.movie_skip_hold_ms", "camera.return_mode",
+        "camera.recenter_on_turn"};
     Host h;
     fgp_ctx *ctx = cfgtest::create(&h);
     REQUIRE(ctx);
@@ -111,6 +112,26 @@ TEST_CASE("defaults, types, aliases and metadata") {
     CHECK(fgp::tunables::value(*ctx, i) == doctest::Approx(0.65));
     CHECK(fgp::tunables::get(*ctx, "not.declared", 7.5) == 7.5);
     CHECK(h.logged("'not.declared' is not declared"));
+
+    /* stick response curves: linear by default (T2.1) */
+    CHECK(tget(ctx, "stick.l.curve") == 1.0);
+    CHECK(tget(ctx, "stick.r.curve") == 1.0);
+    i = fgp::tunables::find(*ctx, "stick.l.curve");
+    REQUIRE(i >= 0);
+    CHECK(fgp::tunables::def(*ctx, i)->unit == "exponent");
+    CHECK(fgp::tunables::def(*ctx, i)->group == "stick");
+    fgp_destroy(ctx);
+
+    /* and clamped to 1..3 from the user file */
+    Host h2;
+    h2.put("fallout-gamepad-tuning.json",
+           "{\"tunables\": {\"stick.l.curve\": 4.5, \"stick.r.curve\": 0.5}}", 1);
+    ctx = cfgtest::create(&h2);
+    REQUIRE(ctx);
+    CHECK(tget(ctx, "stick.l.curve") == doctest::Approx(3.0));
+    CHECK(tget(ctx, "stick.r.curve") == doctest::Approx(1.0));
+    INFO(h2.dump_log());
+    CHECK(h2.logged_all({"stick.l.curve", "fallout-gamepad-tuning.json", "clamped to 3"}));
     fgp_destroy(ctx);
 }
 
