@@ -58,12 +58,24 @@ expect "engine.notice.text=Not enough skill points available."
 press dpad_right
 wait_until modules.focus.queued_clicks=0 10s
 step 3
-# (no focus check here: with every point spent, modules.focus.screen reads null on this build
-# with or without this change; see the T2.4 report)
-expect screen=editorplay engine.notice.seq>=2
+# B5: with every point spent the rows stay an adjuster (they used to fall back to info rows, and
+# focus read null while the queued clicks played)
+expect screen=editorplay focus=skills engine.notice.seq>=2
 expect "modules.hud.toast=Not enough skill points available."
 expect "engine.notice.text=Not enough skill points available."
 dump refusal-no-points
+# B5: - still refunds a point this visit spent, as the mouse's - does (minimum: the visit-start
+#    value; Small Guns is tagged in the fixture: 2% a point, 47 + 40 = 87). Let the queued +
+#    clicks play out first.
+wait_until modules.pointer_driver.queued_steps=0 modules.pointer_driver.buttons=0 30s
+step 3
+expect screen=editorplay focus=skills modules.focus.value=87
+press dpad_left
+wait_until modules.focus.queued_clicks=0 10s
+wait_until modules.pointer_driver.queued_steps=0 modules.pointer_driver.buttons=0 10s
+step 3
+expect screen=editorplay focus=skills modules.focus.value=85
+dump refund-after-spent
 # 3. B is Cancel: the changes are discarded as vanilla and the perk is still owed
 press b
 wait_until context=world.walk 20s
