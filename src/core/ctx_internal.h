@@ -24,6 +24,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 struct cJSON;
 
@@ -125,6 +126,17 @@ struct fgp_ctx {
         uint32_t uploads = 0;        /* textures created or re-uploaded */
         uint32_t images_drawn = 0;   /* image and glyph commands drawn by the last call */
         uint32_t image_failures = 0; /* image and glyph commands that drew nothing, in total */
+        /* frame_check (T1.6): the runner sets `mark`; the next fgp_sdl2_render_overlay call
+           records that frame's geometry in `marked` and clears it. Harness-only, draws nothing. */
+        bool mark = false;
+        struct FrameGeom {
+            uint32_t frame = 0;             /* the `frames` value of the recorded frame */
+            int32_t out_w = 0, out_h = 0;   /* renderer output size */
+            int32_t log_w = 0, log_h = 0;   /* logical size (0 = none) */
+            fgp_rect vp_out = {0, 0, 0, 0}; /* the logical viewport in output px */
+            std::vector<fgp_rect> bounds;   /* output-px bounds of every overlay command drawn */
+            bool valid = false;
+        } marked;
     } sdl2_render;
     /* SDL2 backend (pads), same lifetime rule */
     void *sdl2_pads = nullptr;

@@ -49,6 +49,18 @@
  *                             (the PNG is the next frame the host presents: the script waits
  *                             for it, up to 2 s, so the next command cannot change the screen
  *                             first)
+ *   frame_check NAME [margin=N] [margins=black|skip] [exclude=on|off]
+ *                             T1.6: NAME.raw.png (the engine frame) and NAME.png (the composited
+ *                             output) of the same presented frame, plus NAME.state.json,
+ *                             NAME.host.json and NAME.frame-check.json (harness/framecheck.h).
+ *                             Any output pixel that differs from the scaled raw frame (RGB)
+ *                             outside the overlay's drawn rects, each grown by N px (default
+ *                             kFrameCheckMarginPx), is a failure; margins=black (default) also
+ *                             needs the letterbox black. exclude=off compares the overlay rects
+ *                             too and only records the count (the negative control: it must
+ *                             find mismatches wherever the overlay drew). Needs the host's
+ *                             capture_frame and read_file (else a script error) and the sdl2
+ *                             overlay hook; skipped with a warning while a movie plays
  *   snapshot ui NAME          fgp_debug_dump_screen -> NAME.snapshot.json
  *   snapshot scene NAME       fgp_debug_dump_scene -> NAME.scene.json
  *   step [N]                  block until input is drained and the screen is stable for N polls
@@ -173,7 +185,8 @@ enum class Op {
     HoldWith,
     WalkRoute,
     ChooseAudit,
-    Drill
+    Drill,
+    FrameCheck
 };
 
 /* hold_with timing (harness pacing, not feel values) */
@@ -214,6 +227,13 @@ struct DrillArgs {
     std::string report;            /* file stem in the dump dir; empty = drill-choose-<scene> */
 };
 
+/** frame_check options. */
+struct FrameCheckArgs {
+    int margin = -1;           /* px around each overlay rect; -1 = kFrameCheckMarginPx */
+    bool margins_black = true; /* margins=black; false = skip */
+    bool exclude = true;       /* exclude=off: compare the overlay rects too, only record */
+};
+
 struct Command {
     Op op = Op::Exit;
     int line = 0;
@@ -241,7 +261,8 @@ struct Command {
     std::vector<Command> with;
     /* walk_route: the route file as written */
     std::string path;
-    DrillArgs drill; /* drill choose */
+    DrillArgs drill;      /* drill choose */
+    FrameCheckArgs frame; /* frame_check (NAME in name) */
 };
 
 struct Script {

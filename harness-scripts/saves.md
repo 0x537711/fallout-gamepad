@@ -82,6 +82,11 @@ the expected picks from its scene dump without the library. `fo1in2/world-focus.
 different contents needs those names updated. Their `snapshot scene` output is committed as
 `scenes/fo2/arroyo-village.json` and `scenes/fo1in2/vault13.json` (the choose-audit fixtures).
 
+`fo2/frame-check.fgps` (T1.6) loads `fo2/arroyo-village` from slot 1 through the Load screen
+(`-L fo2/arroyo-village -l 1`, like `fo2/dialog.fgps`). It needs the automatic focus on
+"Arroyo Villager" (talked to, then left with B and A on the last reply), and the inventory
+opening with `host inventory`.
+
 ## `fo2/klamath-downtown` (A01)
 
 Klamath downtown (`kladwtwn.map`, player tile 25075), 36 doors, mostly unlocked: the fixture of

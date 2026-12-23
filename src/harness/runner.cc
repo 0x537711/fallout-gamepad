@@ -13,10 +13,12 @@
 #include "focus/runtime.h"
 #include "harness/audit.h"
 #include "harness/drill.h"
+#include "harness/framecheck.h"
 #include "harness/probe.h"
 #include "harness/route.h"
 #include "harness/script.h"
 #include "harness/walker.h"
+#include "overlay/png.h"
 #include "tuning/report.h"
 #include "widgets/libscreens.h"
 
@@ -147,6 +149,7 @@ struct Runner {
     int dump_seq = 0;
     bool warned_no_dir = false;
     uint32_t dump_frame = 0; /* sdl2 overlay frame count when the dump's PNG was asked for */
+    uint32_t fc_frame = 0;   /* frame_check: the frame count when its captures were asked for */
 };
 
 Runner *state(Ctx &ctx);
@@ -737,20 +740,8 @@ Res exec_input(Ctx &ctx, Runner &r, const Command &c) {
    not now. Until then the dump holds the script: otherwise the next command (a key that closes
    the screen, say) may act first, and the PNG shows a later screen than the dump's JSON. Hosts
    without the overlay hook (no frame ever counted) are not waited for. */
-Res exec_dump(Ctx &ctx, Runner &r, const Command &c) {
-    if (r.iter > 0) {
-        if (ctx.sdl2_render.frames != r.dump_frame)
-            return Res::Done;
-        if (ctx.now_us - r.cmd_start_us < kDumpFrameWaitUs) {
-            r.last_why = "waiting for a presented frame (the dump's PNG)";
-            return Res::Block;
-        }
-        warn(ctx, r, &c, "no frame presented for the PNG yet: it may show a later screen");
-        return Res::Done;
-    }
-    const std::string name = c.name.empty() ? fmt("dump-%02d", ++r.dump_seq) : c.name;
-    if (!have_dump_dir(ctx, r, &c))
-        return Res::Done;
+/* NAME.state.json and NAME.host.json (dump, frame_check). */
+void write_state_files(Ctx &ctx, Runner &r, const Command &c, const std::string &name) {
     char *json = nullptr;
     if (cJSON *tree = state_json_tree(ctx)) {
         json = print_json_malloc(tree, true);
@@ -769,6 +760,23 @@ Res exec_dump(Ctx &ctx, Runner &r, const Command &c) {
         if (hj && ctx.host.free_buffer)
             ctx.host.free_buffer(ctx.host.user, hj);
     }
+}
+
+Res exec_dump(Ctx &ctx, Runner &r, const Command &c) {
+    if (r.iter > 0) {
+        if (ctx.sdl2_render.frames != r.dump_frame)
+            return Res::Done;
+        if (ctx.now_us - r.cmd_start_us < kDumpFrameWaitUs) {
+            r.last_why = "waiting for a presented frame (the dump's PNG)";
+            return Res::Block;
+        }
+        warn(ctx, r, &c, "no frame presented for the PNG yet: it may show a later screen");
+        return Res::Done;
+    }
+    const std::string name = c.name.empty() ? fmt("dump-%02d", ++r.dump_seq) : c.name;
+    if (!have_dump_dir(ctx, r, &c))
+        return Res::Done;
+    write_state_files(ctx, r, c, name);
     if (ctx.host.capture_frame) {
         const std::string png = name + ".png";
         if (ctx.host.capture_frame(ctx.host.user, out_path(ctx, png).c_str(), 1)) {
@@ -782,6 +790,187 @@ Res exec_dump(Ctx &ctx, Runner &r, const Command &c) {
             warn(ctx, r, &c, "capture_frame refused " + png);
     } else {
         warn(ctx, r, &c, "host has no capture_frame: no PNG");
+    }
+    return Res::Done;
+}
+
+/* ---- frame_check (T1.6) ------------------------------------------------------------------ */
+
+/* Read and decode a capture the host wrote; false with *why on failure. */
+bool read_png(Ctx &ctx, const std::string &file, std::vector<uint8_t> *rgba, int *w, int *h,
+              std::string *why) {
+    char *data = nullptr;
+    size_t len = 0;
+    const std::string path = out_path(ctx, file);
+    if (!ctx.host.read_file(ctx.host.user, path.c_str(), &data, &len) || !data) {
+        *why = "cannot read " + file;
+        return false;
+    }
+    const bool ok = overlay::decode_png(reinterpret_cast<const uint8_t *>(data), len, *rgba, w, h);
+    if (ctx.host.free_buffer)
+        ctx.host.free_buffer(ctx.host.user, data);
+    if (!ok)
+        *why = "cannot decode " + file;
+    return ok;
+}
+
+cJSON *rect_json(const fgp_rect &r) {
+    cJSON *o = cJSON_CreateObject();
+    cJSON_AddNumberToObject(o, "x", r.x);
+    cJSON_AddNumberToObject(o, "y", r.y);
+    cJSON_AddNumberToObject(o, "w", r.w);
+    cJSON_AddNumberToObject(o, "h", r.h);
+    return o;
+}
+
+cJSON *size_json(int w, int h) {
+    cJSON *o = cJSON_CreateObject();
+    cJSON_AddNumberToObject(o, "w", w);
+    cJSON_AddNumberToObject(o, "h", h);
+    return o;
+}
+
+/* Iteration 0 asks for the raw and the composited capture in this tick (the host serves both
+   from the same presented frame) and marks that frame, so the sdl2 overlay renderer records its
+   geometry (viewport, overlay bounds). Later iterations wait for the record, then compare. */
+Res exec_frame_check(Ctx &ctx, Runner &r, const Command &c) {
+    auto &sr = ctx.sdl2_render;
+    const std::string raw_png = c.name + ".raw.png", out_png = c.name + ".png";
+    if (r.iter == 0) {
+        if (!ctx.host.capture_frame || !ctx.host.read_file) {
+            error(ctx, r, "frame_check: the host has no capture_frame or read_file");
+            return Res::Stop;
+        }
+        uint64_t movie = 0;
+        if (condition_bit(ctx, "movie", &movie) && (ctx.host_state.conditions & movie)) {
+            warn(ctx, r, &c,
+                 "frame_check skipped: a movie plays (its overlay is not in the raw frame)");
+            return Res::Done;
+        }
+        if (!have_dump_dir(ctx, r, &c)) {
+            failure(ctx, r, c, "no dump dir: nothing to capture and compare");
+            return Res::Done;
+        }
+        write_state_files(ctx, r, c, c.name);
+        if (!ctx.host.capture_frame(ctx.host.user, out_path(ctx, raw_png).c_str(), 0) ||
+            !ctx.host.capture_frame(ctx.host.user, out_path(ctx, out_png).c_str(), 1)) {
+            failure(ctx, r, c, "capture_frame refused the captures");
+            return Res::Done;
+        }
+        r.files.push_back(raw_png);
+        r.files.push_back(out_png);
+        if (sr.frames == 0) {
+            failure(ctx, r, c, "no overlay frame was ever presented (no sdl2 overlay hook)");
+            return Res::Done;
+        }
+        sr.marked.valid = false;
+        sr.mark = true;
+        r.fc_frame = sr.frames;
+        r.iter = 1;
+        return Res::Block;
+    }
+    if (!sr.marked.valid || sr.marked.frame == r.fc_frame) {
+        if (ctx.now_us - r.cmd_start_us < kDumpFrameWaitUs) {
+            r.last_why = "waiting for a presented frame (the frame_check captures)";
+            return Res::Block;
+        }
+        sr.mark = false;
+        failure(ctx, r, c, "no frame presented for the captures");
+        return Res::Done;
+    }
+    const auto &g = sr.marked;
+    std::vector<uint8_t> raw, out;
+    int rw = 0, rh = 0, ow = 0, oh = 0;
+    std::string why;
+    if (!read_png(ctx, raw_png, &raw, &rw, &rh, &why) ||
+        !read_png(ctx, out_png, &out, &ow, &oh, &why)) {
+        failure(ctx, r, c, why);
+        return Res::Done;
+    }
+    const int want_rw = g.log_w > 0 ? g.log_w : g.out_w, want_rh = g.log_h > 0 ? g.log_h : g.out_h;
+    if (rw != want_rw || rh != want_rh || ow != g.out_w || oh != g.out_h) {
+        failure(ctx, r, c,
+                fmt("capture sizes raw %dx%d, composited %dx%d; the frame's are %dx%d and %dx%d",
+                    rw, rh, ow, oh, want_rw, want_rh, g.out_w, g.out_h));
+        return Res::Done;
+    }
+    FrameCheckIn in;
+    in.raw = raw.data();
+    in.raw_w = rw;
+    in.raw_h = rh;
+    in.out = out.data();
+    in.out_w = ow;
+    in.out_h = oh;
+    in.vp_out = g.vp_out;
+    in.excluded = g.bounds;
+    in.margin_px = c.frame.margin >= 0 ? c.frame.margin : kFrameCheckMarginPx;
+    in.check_margins = c.frame.margins_black;
+    const FrameCheckOut excl = frame_check(in);
+    FrameCheckOut res = excl;
+    if (!c.frame.exclude) {
+        in.excluded.clear();
+        res = frame_check(in);
+    }
+
+    cJSON *root = cJSON_CreateObject();
+    cJSON_AddStringToObject(root, "format", "fgp-frame-check");
+    cJSON_AddNumberToObject(root, "version", 1);
+    cJSON_AddStringToObject(root, "name", c.name.c_str());
+    cJSON_AddStringToObject(root, "raw", raw_png.c_str());
+    cJSON_AddStringToObject(root, "composited", out_png.c_str());
+    cJSON_AddNumberToObject(root, "frame", g.frame);
+    cJSON_AddNumberToObject(root, "resets", sr.resets);
+    cJSON_AddItemToObject(root, "raw_size", size_json(rw, rh));
+    cJSON_AddItemToObject(root, "out_size", size_json(ow, oh));
+    cJSON_AddItemToObject(root, "logical_size", size_json(g.log_w, g.log_h));
+    cJSON_AddItemToObject(root, "vp_out", rect_json(g.vp_out));
+    cJSON_AddBoolToObject(root, "integer_scale", res.integer_scale);
+    cJSON_AddBoolToObject(root, "exclude", c.frame.exclude);
+    cJSON_AddNumberToObject(root, "margin_px", in.margin_px);
+    cJSON_AddStringToObject(root, "margins", c.frame.margins_black ? "black" : "skip");
+    cJSON_AddNumberToObject(root, "checked", double(res.checked));
+    cJSON_AddNumberToObject(root, "excluded", double(res.excluded));
+    cJSON_AddNumberToObject(root, "mismatches", double(res.mismatches));
+    /* exclude=off: how many of them lie outside the overlay rects (0 = all inside) */
+    if (!c.frame.exclude)
+        cJSON_AddNumberToObject(root, "mismatches_outside_overlay", double(excl.mismatches));
+    cJSON *rects = cJSON_AddArrayToObject(root, "excluded_rects");
+    for (const fgp_rect &b : g.bounds)
+        cJSON_AddItemToArray(rects, rect_json(b));
+    cJSON *first = cJSON_AddArrayToObject(root, "first_mismatches");
+    for (const FrameMismatch &m : res.first) {
+        cJSON *o = cJSON_CreateObject();
+        cJSON_AddNumberToObject(o, "ox", m.ox);
+        cJSON_AddNumberToObject(o, "oy", m.oy);
+        cJSON_AddNumberToObject(o, "rx", m.rx);
+        cJSON_AddNumberToObject(o, "ry", m.ry);
+        cJSON_AddStringToObject(o, "raw",
+                                fmt("#%02x%02x%02x", m.raw[0], m.raw[1], m.raw[2]).c_str());
+        cJSON_AddStringToObject(o, "out",
+                                fmt("#%02x%02x%02x", m.out[0], m.out[1], m.out[2]).c_str());
+        cJSON_AddItemToArray(first, o);
+    }
+    if (char *json = print_json_malloc(root, true)) {
+        write_out(ctx, r, &c, c.name + ".frame-check.json", json);
+        std::free(json);
+    }
+    cJSON_Delete(root);
+
+    logf(ctx, FGP_LOG_INFO,
+         "fgps:%d: frame_check %s: %llu checked, %llu excluded, %llu mismatches (vp %d,%d %dx%d, "
+         "%s scale)",
+         c.line, c.name.c_str(), static_cast<unsigned long long>(res.checked),
+         static_cast<unsigned long long>(res.excluded),
+         static_cast<unsigned long long>(res.mismatches), g.vp_out.x, g.vp_out.y, g.vp_out.w,
+         g.vp_out.h, res.integer_scale ? "integer" : "fractional");
+    if (c.frame.exclude && res.mismatches > 0) {
+        const FrameMismatch &m = res.first.front();
+        failure(ctx, r, c,
+                fmt("%llu pixel(s) differ outside the overlay; first at output %d,%d: raw "
+                    "#%02x%02x%02x, "
+                    "composited #%02x%02x%02x",
+                    static_cast<unsigned long long>(res.mismatches), m.ox, m.oy, m.raw[0], m.raw[1],
+                    m.raw[2], m.out[0], m.out[1], m.out[2]));
     }
     return Res::Done;
 }
@@ -1144,6 +1333,8 @@ Res exec(Ctx &ctx, Runner &r, const Command &c) {
         return exec_query(ctx, r, c);
     case Op::Dump:
         return exec_dump(ctx, r, c);
+    case Op::FrameCheck:
+        return exec_frame_check(ctx, r, c);
     case Op::SnapshotUi:
     case Op::SnapshotScene:
         return exec_snapshot(ctx, r, c);

@@ -13,6 +13,7 @@
 #include "fake_host/fake_host.h"
 #include "fallout_gamepad/fallout_gamepad.h"
 #include "harness/runner.h"
+#include "overlay_test_util.h"
 
 #include <cstdlib>
 #include <cstring>
@@ -673,4 +674,145 @@ TEST_CASE("runner: engine.* predicates read the host JSON; =none holds for an ab
                    "engine.inv.list.9 is not in the state"));
     cJSON_Delete(r);
     CHECK(rig.fh.live_buffers == 0); /* every host JSON buffer went back */
+}
+
+/* ---- frame_check (T1.6) ------------------------------------------------------------------ */
+
+namespace {
+
+/* A raw frame 32x24 and its x2 composite (64x48), with an overlay rect painted at `paint`. */
+struct Frames {
+    std::vector<uint8_t> raw, out;
+    Frames() : raw(32 * 24 * 4), out(64 * 48 * 3) {
+        for (int i = 0; i < 32 * 24; ++i) {
+            raw[i * 4] = uint8_t(i * 7);
+            raw[i * 4 + 1] = uint8_t(i / 3);
+            raw[i * 4 + 2] = uint8_t(100 + i % 50);
+            raw[i * 4 + 3] = 255;
+        }
+        for (int y = 0; y < 48; ++y)
+            for (int x = 0; x < 64; ++x)
+                for (int c = 0; c < 3; ++c)
+                    out[(size_t(y) * 64 + x) * 3 + c] = raw[(size_t(y / 2) * 32 + x / 2) * 4 + c];
+    }
+    void paint(fgp_rect r) {
+        for (int y = r.y; y < r.y + r.h; ++y)
+            for (int x = r.x; x < r.x + r.w; ++x) {
+                uint8_t *p = &out[(size_t(y) * 64 + x) * 3];
+                p[0] = 255;
+                p[1] = 255;
+                p[2] = 0;
+            }
+    }
+};
+
+const fgp_rect kOverlay = {8, 8, 16, 6};
+
+/* Poll the rig; when the runner marks a frame, "present" it: the host writes both captures (the
+   composited one as an RGB PNG, as lodepng's auto colour type would) and the renderer records
+   the frame's geometry. */
+int run_frame_check(Rig &rig, const Frames &f) {
+    auto &sr = rig.ctx->sdl2_render;
+    sr.frames = 1; /* the overlay hook has presented frames before */
+    for (int i = 0; i < 400 && rig.fh.exit_codes.empty(); ++i) {
+        rig.poll();
+        if (!sr.mark)
+            continue;
+        REQUIRE(rig.fh.captures.size() >= 2);
+        const size_t n = rig.fh.captures.size();
+        CHECK(rig.fh.capture_composited[n - 2] == 0);
+        CHECK(rig.fh.capture_composited[n - 1] == 1);
+        const std::vector<uint8_t> raw = ovtest::encode_png(f.raw.data(), 32, 24);
+        ovtest::PngSpec rgb;
+        rgb.ctype = 2;
+        const std::vector<uint8_t> out = ovtest::encode_png_lines(f.out, 64, 48, rgb);
+        rig.fh.set_file(rig.fh.captures[n - 2], std::string(raw.begin(), raw.end()), 1);
+        rig.fh.set_file(rig.fh.captures[n - 1], std::string(out.begin(), out.end()), 1);
+        ++sr.frames;
+        sr.mark = false;
+        sr.marked.frame = sr.frames;
+        sr.marked.out_w = 64;
+        sr.marked.out_h = 48;
+        sr.marked.log_w = 32;
+        sr.marked.log_h = 24;
+        sr.marked.vp_out = {0, 0, 64, 48};
+        sr.marked.bounds = {kOverlay};
+        sr.marked.valid = true;
+    }
+    return rig.fh.exit_codes.empty() ? -1 : rig.fh.exit_codes.back();
+}
+
+} // namespace
+
+TEST_CASE("runner: frame_check captures raw and composited in one tick, compares and fails on a "
+          "mismatch (T1.6)") {
+    SUBCASE("equal outside the overlay: exit 0, report written") {
+        Rig rig("frame-check-pass", "profile fo2\nframe_check fc\n");
+        Frames f;
+        f.paint(kOverlay);
+        CHECK(run_frame_check(rig, f) == 0);
+        REQUIRE(rig.fh.captures.size() == 2); /* both asked for in the same tick */
+        CHECK(rig.fh.captures[0] == "/out/fc.raw.png");
+        CHECK(rig.fh.captures[1] == "/out/fc.png");
+        CHECK(!rig.file("/out/fc.state.json").empty());
+        CHECK(!rig.file("/out/fc.host.json").empty());
+        cJSON *j = cJSON_Parse(rig.file("/out/fc.frame-check.json").c_str());
+        REQUIRE(j);
+        CHECK(str(j, "format") == "fgp-frame-check");
+        CHECK(num(j, "mismatches") == 0);
+        CHECK(num(j, "checked") == 64 * 48 - (16 + 4) * (6 + 4));
+        CHECK(num(j, "excluded") == (16 + 4) * (6 + 4));
+        CHECK(cJSON_IsTrue(get(j, "integer_scale")));
+        CHECK(cJSON_GetArraySize(get(j, "excluded_rects")) == 1);
+        CHECK(num(get(j, "vp_out"), "w") == 64);
+        cJSON_Delete(j);
+        CHECK(rig.fh.live_buffers == 0);
+    }
+    SUBCASE("one stray pixel outside the overlay: exit 1 with the line") {
+        Rig rig("frame-check-fail", "profile fo2\nframe_check fc\n");
+        Frames f;
+        f.paint(kOverlay);
+        f.paint({50, 40, 1, 1});
+        CHECK(run_frame_check(rig, f) == 1);
+        cJSON *r = rig.result();
+        const cJSON *fails = get(r, "failures");
+        REQUIRE(cJSON_GetArraySize(fails) == 1);
+        CHECK(num(cJSON_GetArrayItem(fails, 0), "line") == 2);
+        CHECK(contains(str(cJSON_GetArrayItem(fails, 0), "message"), "first at output 50,40"));
+        cJSON_Delete(r);
+        cJSON *j = cJSON_Parse(rig.file("/out/fc.frame-check.json").c_str());
+        REQUIRE(j);
+        CHECK(num(j, "mismatches") == 1);
+        const cJSON *m = cJSON_GetArrayItem(get(j, "first_mismatches"), 0);
+        CHECK(num(m, "ox") == 50);
+        CHECK(num(m, "oy") == 40);
+        CHECK(num(m, "rx") == 25);
+        CHECK(num(m, "ry") == 20);
+        cJSON_Delete(j);
+    }
+    SUBCASE("exclude=off: the overlay itself mismatches, recorded but not a failure") {
+        Rig rig("frame-check-negative", "profile fo2\nframe_check fc exclude=off\n");
+        Frames f;
+        f.paint(kOverlay);
+        CHECK(run_frame_check(rig, f) == 0);
+        cJSON *j = cJSON_Parse(rig.file("/out/fc.frame-check.json").c_str());
+        REQUIRE(j);
+        CHECK(num(j, "mismatches") > 0);
+        CHECK(num(j, "mismatches") <= 16 * 6);
+        CHECK(num(j, "mismatches_outside_overlay") == 0);
+        CHECK(num(j, "excluded") == 0);
+        cJSON_Delete(j);
+    }
+    SUBCASE("no read_file: a script error, exit 2") {
+        Rig rig("frame-check-no-read", "profile fo2\nframe_check fc\n");
+        rig.ctx->host.read_file = nullptr; /* after the script was loaded */
+        Frames f;
+        CHECK(run_frame_check(rig, f) == 2);
+        CHECK(rig.fh.captures.empty());
+    }
+    SUBCASE("no overlay hook (no frame ever counted): a failure, no wait") {
+        Rig rig("frame-check-no-hook", "profile fo2\nframe_check fc\n");
+        CHECK(rig.run() == 1);
+        CHECK(contains(rig.file("/out/result.json"), "no sdl2 overlay hook"));
+    }
 }

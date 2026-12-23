@@ -128,12 +128,17 @@ inline void put_chunk(std::vector<uint8_t> &png, const char *type, const std::ve
     put32(png, crc32(td.data(), td.size()));
 }
 
-inline std::vector<uint8_t> encode_png(const uint8_t *rgba, int w, int h) {
-    std::vector<uint8_t> raw;
-    for (int y = 0; y < h; ++y) {
-        raw.push_back(0);
-        raw.insert(raw.end(), rgba + size_t(y) * w * 4, rgba + size_t(y + 1) * w * 4);
-    }
+/* How encode_png_lines writes a file: colour type and bit depth as in the PNG spec, PLTE and
+ * tRNS chunk bodies (empty = no chunk), the interlace byte, and filters (false: every row
+ * filter 0; true: row y uses filter y % 5, so every filter type is exercised). */
+struct PngSpec {
+    int ctype = 6, depth = 8;
+    std::vector<uint8_t> plte, trns;
+    int interlace = 0;
+    bool filters = false;
+};
+
+inline std::vector<uint8_t> zlib_store(const std::vector<uint8_t> &raw) {
     std::vector<uint8_t> z = {0x78, 0x01};
     size_t pos = 0;
     do {
@@ -153,15 +158,57 @@ inline std::vector<uint8_t> encode_png(const uint8_t *rgba, int w, int h) {
         b = (b + a) % 65521;
     }
     put32(z, (b << 16) | a);
+    return z;
+}
+
+/* `lines`: h packed scanlines of (w * bits per pixel + 7) / 8 bytes each, unfiltered. */
+inline std::vector<uint8_t> encode_png_lines(const std::vector<uint8_t> &lines, int w, int h,
+                                             const PngSpec &spec) {
+    static const int kChannels[7] = {1, 0, 3, 1, 2, 0, 4};
+    const int bits = kChannels[spec.ctype] * spec.depth;
+    const size_t stride = (size_t(w) * size_t(bits) + 7) / 8;
+    const size_t bpp = size_t(bits >= 8 ? bits / 8 : 1);
+    std::vector<uint8_t> raw;
+    for (int y = 0; y < h; ++y) {
+        const uint8_t *cur = lines.data() + size_t(y) * stride;
+        const uint8_t *up = y ? cur - stride : nullptr;
+        const int ft = spec.filters ? y % 5 : 0;
+        raw.push_back(uint8_t(ft));
+        for (size_t i = 0; i < stride; ++i) {
+            const int a = i >= bpp ? cur[i - bpp] : 0, b = up ? up[i] : 0,
+                      c = (up && i >= bpp) ? up[i - bpp] : 0;
+            int pr = 0;
+            if (ft == 1)
+                pr = a;
+            else if (ft == 2)
+                pr = b;
+            else if (ft == 3)
+                pr = (a + b) / 2;
+            else if (ft == 4) {
+                const int pa = std::abs(b - c), pb = std::abs(a - c), pc = std::abs(a + b - 2 * c);
+                pr = (pa <= pb && pa <= pc) ? a : (pb <= pc ? b : c);
+            }
+            raw.push_back(uint8_t(cur[i] - pr));
+        }
+    }
     std::vector<uint8_t> png = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
     std::vector<uint8_t> ihdr;
     put32(ihdr, uint32_t(w));
     put32(ihdr, uint32_t(h));
-    ihdr.insert(ihdr.end(), {8, 6, 0, 0, 0});
+    ihdr.insert(ihdr.end(),
+                {uint8_t(spec.depth), uint8_t(spec.ctype), 0, 0, uint8_t(spec.interlace)});
     put_chunk(png, "IHDR", ihdr);
-    put_chunk(png, "IDAT", z);
+    if (!spec.plte.empty())
+        put_chunk(png, "PLTE", spec.plte);
+    if (!spec.trns.empty())
+        put_chunk(png, "tRNS", spec.trns);
+    put_chunk(png, "IDAT", zlib_store(raw));
     put_chunk(png, "IEND", {});
     return png;
+}
+
+inline std::vector<uint8_t> encode_png(const uint8_t *rgba, int w, int h) {
+    return encode_png_lines(std::vector<uint8_t>(rgba, rgba + size_t(w) * h * 4), w, h, PngSpec());
 }
 
 /* ---- decode: the library's own reader (overlay/png.h) ---- */

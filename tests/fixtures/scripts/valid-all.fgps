@@ -26,4 +26,5 @@ snapshot ui mainmenu
 snapshot scene arroyo-1
 step
 step 5
+frame_check fc-world margin=3 margins=skip
 exit

@@ -798,6 +798,40 @@ bool p_drill(const Args &a, Command *c, std::string *msg) {
     return true;
 }
 
+bool p_frame_check(const Args &a, Command *c, std::string *msg) {
+    static const char *const kUsage =
+        "frame_check NAME [margin=N] [margins=black|skip] [exclude=on|off]";
+    if (a.empty() || a.size() > 4 || a[0].text.find('=') != std::string::npos) {
+        *msg = std::string("usage: ") + kUsage;
+        return false;
+    }
+    if (!name_arg(a[0], "frame_check name", &c->name, msg))
+        return false;
+    std::vector<std::pair<std::string, Token>> opts;
+    if (!options(a, 1, "frame_check", {"margin", "margins", "exclude"}, &opts, msg))
+        return false;
+    FrameCheckArgs &f = c->frame;
+    for (const auto &o : opts) {
+        if (o.first == "margin") {
+            int32_t v = 0;
+            if (!parse_int(o.second.text, 0, 64, &v)) {
+                *msg = "frame_check: margin is a number of px from 0 to 64";
+                return false;
+            }
+            f.margin = v;
+        } else if (o.first == "margins") {
+            if (o.second.text != "black" && o.second.text != "skip") {
+                *msg = "frame_check: margins: expected black or skip, got '" + o.second.text + "'";
+                return false;
+            }
+            f.margins_black = o.second.text == "black";
+        } else if (!bool_arg(o.second, "frame_check: exclude", &f.exclude, msg)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 struct CommandDef {
     const char *word;
     Op op;
@@ -893,6 +927,7 @@ const CommandDef kCommands[] = {
     {"walk_route", Op::WalkRoute, p_walk_route},
     {"choose_audit", Op::ChooseAudit, p_choose_audit},
     {"drill", Op::Drill, p_drill},
+    {"frame_check", Op::FrameCheck, p_frame_check},
 };
 
 std::string trim(const std::string &s) {

@@ -11,6 +11,10 @@ namespace fgp {
 namespace overlay {
 namespace {
 
+/* Largest accepted width or height: far above any game frame or atlas, and small enough that
+   w * h * 4 cannot overflow. */
+constexpr uint32_t kMaxSide = 1u << 14;
+
 /* ---- inflate (RFC 1951) ---- */
 struct Inflater {
     const uint8_t *in;
@@ -196,42 +200,97 @@ bool decode_png(const uint8_t *data, size_t size, std::vector<uint8_t> &rgba, in
     if (png.size() < 33 || std::memcmp(png.data(), "\x89PNG\r\n\x1a\n", 8) != 0)
         return false;
     std::vector<uint8_t> idat;
+    uint8_t plte[256 * 3];
+    uint8_t trns_a[256];
+    std::memset(trns_a, 255, sizeof trns_a);
+    int plte_n = 0;
+    bool have_ihdr = false, have_key = false;
+    int depth = 0, ctype = -1;
+    uint16_t key[3] = {0, 0, 0};
     size_t p = 8;
     *w = *h = 0;
     while (p + 12 <= png.size()) {
         uint32_t len =
             (uint32_t(png[p]) << 24) | (png[p + 1] << 16) | (png[p + 2] << 8) | png[p + 3];
         const uint8_t *t = &png[p + 4], *d = t + 4;
-        if (p + 12 + len > png.size())
+        if (len > png.size() || p + 12 + len > png.size())
             return false;
         if (!std::memcmp(t, "IHDR", 4)) {
-            *w = int((uint32_t(d[0]) << 24) | (d[1] << 16) | (d[2] << 8) | d[3]);
-            *h = int((uint32_t(d[4]) << 24) | (d[5] << 16) | (d[6] << 8) | d[7]);
-            if (d[8] != 8 || d[9] != 6 || d[12] != 0)
+            if (len < 13)
                 return false;
+            const uint32_t uw = (uint32_t(d[0]) << 24) | (d[1] << 16) | (d[2] << 8) | d[3];
+            const uint32_t uh = (uint32_t(d[4]) << 24) | (d[5] << 16) | (d[6] << 8) | d[7];
+            if (uw == 0 || uh == 0 || uw > kMaxSide || uh > kMaxSide)
+                return false;
+            *w = int(uw);
+            *h = int(uh);
+            depth = d[8];
+            ctype = d[9];
+            const bool low = depth == 1 || depth == 2 || depth == 4 || depth == 8;
+            bool ok;
+            switch (ctype) {
+            case 0: /* grey */
+            case 3: /* palette */
+                ok = low;
+                break;
+            case 2: /* RGB */
+            case 4: /* grey + alpha */
+            case 6: /* RGBA */
+                ok = depth == 8;
+                break;
+            default:
+                ok = false;
+            }
+            if (!ok || d[10] != 0 || d[11] != 0 || d[12] != 0) /* 16-bit, interlaced: refused */
+                return false;
+            have_ihdr = true;
+        } else if (!std::memcmp(t, "PLTE", 4)) {
+            if (len % 3 != 0 || len / 3 > 256 || len == 0)
+                return false;
+            plte_n = int(len / 3);
+            std::memcpy(plte, d, len);
+        } else if (!std::memcmp(t, "tRNS", 4)) {
+            if (ctype == 3) {
+                if (len > 256)
+                    return false;
+                std::memcpy(trns_a, d, len);
+            } else if (ctype == 0 && len >= 2) {
+                key[0] = key[1] = key[2] = uint16_t((d[0] << 8) | d[1]);
+                have_key = true;
+            } else if (ctype == 2 && len >= 6) {
+                for (int k = 0; k < 3; ++k)
+                    key[k] = uint16_t((d[2 * k] << 8) | d[2 * k + 1]);
+                have_key = true;
+            }
         } else if (!std::memcmp(t, "IDAT", 4))
             idat.insert(idat.end(), d, d + len);
         p += 12 + len;
     }
-    if (idat.size() < 6 || *w <= 0 || *h <= 0)
+    if (!have_ihdr || idat.size() < 6)
         return false;
+    if (ctype == 3 && plte_n == 0)
+        return false;
+    static const int kChannels[7] = {1, 0, 3, 1, 2, 0, 4};
+    const int bits_pp = kChannels[ctype] * depth;
+    const size_t bpp = size_t(bits_pp >= 8 ? bits_pp / 8 : 1); /* filter unit, bytes */
+    const size_t stride = (size_t(*w) * size_t(bits_pp) + 7) / 8;
     Inflater inf;
     inf.in = idat.data() + 2;
     inf.n = idat.size() - 2;
     if (!inf.run())
         return false;
-    size_t stride = size_t(*w) * 4;
     if (inf.out.size() != (stride + 1) * size_t(*h))
         return false;
-    rgba.assign(stride * size_t(*h), 0);
+    std::vector<uint8_t> lines(stride * size_t(*h), 0);
     for (int y = 0; y < *h; ++y) {
         const uint8_t *src = &inf.out[size_t(y) * (stride + 1)];
         uint8_t ft = src[0];
         ++src;
-        uint8_t *dst = &rgba[size_t(y) * stride];
+        uint8_t *dst = &lines[size_t(y) * stride];
         const uint8_t *up = y ? dst - stride : nullptr;
         for (size_t i = 0; i < stride; ++i) {
-            int a = i >= 4 ? dst[i - 4] : 0, b = up ? up[i] : 0, c = (up && i >= 4) ? up[i - 4] : 0;
+            int a = i >= bpp ? dst[i - bpp] : 0, b = up ? up[i] : 0,
+                c = (up && i >= bpp) ? up[i - bpp] : 0;
             int pr = 0;
             switch (ft) {
             case 0:
@@ -255,6 +314,51 @@ bool decode_png(const uint8_t *data, size_t size, std::vector<uint8_t> &rgba, in
                 return false;
             }
             dst[i] = uint8_t(src[i] + pr);
+        }
+    }
+    if (ctype == 6) { /* RGBA8: the scanlines are the output */
+        rgba.swap(lines);
+        return true;
+    }
+    rgba.assign(size_t(*w) * size_t(*h) * 4, 0);
+    const int maxv = (1 << depth) - 1;
+    for (int y = 0; y < *h; ++y) {
+        const uint8_t *row = &lines[size_t(y) * stride];
+        uint8_t *o = &rgba[size_t(y) * size_t(*w) * 4];
+        for (int x = 0; x < *w; ++x, o += 4) {
+            switch (ctype) {
+            case 0:
+            case 3: {
+                const size_t bit = size_t(x) * size_t(depth);
+                const int v = (row[bit / 8] >> (8 - depth - int(bit % 8))) & maxv;
+                if (ctype == 3) {
+                    if (v >= plte_n)
+                        return false;
+                    o[0] = plte[v * 3];
+                    o[1] = plte[v * 3 + 1];
+                    o[2] = plte[v * 3 + 2];
+                    o[3] = trns_a[v];
+                } else {
+                    o[0] = o[1] = o[2] = uint8_t(v * 255 / maxv);
+                    o[3] = (have_key && v == key[0]) ? 0 : 255;
+                }
+                break;
+            }
+            case 2: {
+                const uint8_t *s = row + size_t(x) * 3;
+                o[0] = s[0];
+                o[1] = s[1];
+                o[2] = s[2];
+                o[3] = (have_key && s[0] == key[0] && s[1] == key[1] && s[2] == key[2]) ? 0 : 255;
+                break;
+            }
+            default: { /* 4: grey + alpha */
+                const uint8_t *s = row + size_t(x) * 2;
+                o[0] = o[1] = o[2] = s[0];
+                o[3] = s[1];
+                break;
+            }
+            }
         }
     }
     return true;

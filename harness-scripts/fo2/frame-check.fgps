@@ -1,0 +1,104 @@
+# fgps v1
+# T1.6: the composited output equals the engine's raw frame outside our overlay, on world,
+# inventory and dialogue, at 1:1 and letterboxed, before and after forced renderer resets.
+# Fixture save fo2/arroyo-village (harness-scripts/saves.md), slot 1:
+#   fo-dev-run -g fallout2 -L fo2/arroyo-village -l 1 -x <this> -o <dir>
+# Runs in fo-dev-run's default 1280x960 Xephyr; the game is 1280x720 windowed at scale 1.
+# Each frame_check writes NAME.raw.png, NAME.png and NAME.frame-check.json; any mismatching
+# pixel outside the overlay's drawn rects fails the script. fc-neg (exclude=off) is the negative
+# control: it compares the overlay rects too and must report mismatches, all of them inside the
+# overlay (mismatches_outside_overlay = 0); it never fails the script.
+# window_cycle steps fullscreen, windowed 1:1, fullscreen, windowed 2:1, ...; the 2:1 window is
+# larger than the Xephyr screen, so it gets no frame_check (back-buffer pixels off the screen
+# may be undefined).
+# Known result (2026-12-24, Xephyr 1280x960, opengl driver): fc-4 and fc-6, the first frames
+# after windowed 1:1 -> fullscreen, fail with the top 120 rows of the game viewport black in the
+# composited output (the Xephyr screen shows a misplaced image too); fc-8, fullscreen after the
+# 2:1 window, passes. An open question for the owner (T1.6); no tolerance was added.
+profile fo2
+timeout 280s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+# slot 1, whatever slot data/savegame/slotdat.ini remembers: page 1, first slot
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+# 1: world, windowed 1:1, the focus label shown
+press dpad_up
+wait_until world_focus.set_count>=3 render.images_drawn>0 10s
+frame_check fc-1-world
+frame_check fc-neg exclude=off
+# 2: inventory (description box and badges)
+host inventory
+wait_until conditions=inventory 15s
+wait 1s
+step
+frame_check fc-2-inventory
+press b
+wait_until conditions=!inventory 10s
+wait 1s
+# 3: dialogue with the villager
+press dpad_up
+wait_until world_focus.set_count>=3 10s
+expect world_focus.name="Arroyo Villager"
+press a
+wait_until conditions=dialog 20s
+wait 1s
+step
+frame_check fc-3-dialog
+# B focuses the last reply (the goodbye), A says it
+press b
+step
+press a
+wait_until conditions=!dialog 15s
+wait 1s
+press dpad_up
+wait_until world_focus.set_count>=3 render.images_drawn>0 10s
+# 4: fullscreen, 1280x960 output: 120 px letterbox top and bottom
+host window_cycle
+wait 1500ms
+wait_until render.resets>=1 render.images_drawn>0 5s
+frame_check fc-4-world-fullscreen
+# 5: windowed 1:1
+host window_cycle
+wait 1500ms
+wait_until render.resets>=2 render.images_drawn>0 5s
+frame_check fc-5-world-windowed
+# 6: fullscreen again
+host window_cycle
+wait 1500ms
+wait_until render.resets>=3 render.images_drawn>0 5s
+frame_check fc-6-world-fullscreen
+# 7: windowed 2:1, larger than the screen: no frame_check
+host window_cycle
+wait 1500ms
+wait_until render.resets>=4 render.images_drawn>0 5s
+# 8: fullscreen, then the inventory letterboxed
+host window_cycle
+wait 1500ms
+wait_until render.resets>=5 render.images_drawn>0 5s
+frame_check fc-8-world-fullscreen
+host inventory
+wait_until conditions=inventory 15s
+wait 1s
+step
+frame_check fc-8-inventory-fullscreen
+press b
+wait_until conditions=!inventory 10s
+expect render.image_failures=0
+exit

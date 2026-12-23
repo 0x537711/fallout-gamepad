@@ -20,6 +20,7 @@
 
 #include <SDL.h>
 
+#include <algorithm>
 #include <cmath>
 #include <new>
 #include <vector>
@@ -173,6 +174,77 @@ void draw_arc(SDL_Renderer *r, const SDL_Rect &b, int start_mdeg, int sweep_mdeg
     }
 }
 
+/* frame_check (T1.6): the geometry of the frame being drawn, in output px. */
+void record_frame(fgp_ctx *ctx, SDL_Renderer *renderer) {
+    auto &m = ctx->sdl2_render.marked;
+    m.frame = ctx->sdl2_render.frames;
+    int ow = 0, oh = 0, lw = 0, lh = 0;
+    SDL_GetRendererOutputSize(renderer, &ow, &oh);
+    SDL_RenderGetLogicalSize(renderer, &lw, &lh);
+    m.out_w = ow;
+    m.out_h = oh;
+    m.log_w = lw;
+    m.log_h = lh;
+    m.vp_out = {0, 0, ow, oh};
+    if (lw > 0 && lh > 0) {
+        /* SDL_RenderGetViewport divides the output-px viewport by the scale and floors it, which
+           loses up to a pixel at fractional scales. SDL's letterbox and integer-scale modes
+           (UpdateLogicalSize) size the viewport floor(logical * scale) and centre it with an
+           integer halving; rebuild it the same way from the exact scale. */
+        float sx = 1, sy = 1;
+        SDL_RenderGetScale(renderer, &sx, &sy);
+        int vw = int(std::floor(double(lw) * sx + 1e-3)),
+            vh = int(std::floor(double(lh) * sy + 1e-3));
+        vw = vw > ow ? ow : vw;
+        vh = vh > oh ? oh : vh;
+        m.vp_out = {(ow - vw) / 2, (oh - vh) / 2, vw, vh};
+    }
+    m.bounds.clear();
+    m.valid = true;
+    ctx->sdl2_render.mark = false;
+}
+
+/* Bounds of what command `c` draws, in the coordinates of its own space; w = 0 if nothing. */
+SDL_Rect cmd_bounds(const fgp_draw_list &dl, const fgp_draw_cmd &c) {
+    const int t = c.thickness < 1 ? 1 : c.thickness;
+    auto grow = [](int x0, int y0, int x1, int y1, int g) {
+        SDL_Rect r = {x0 - g, y0 - g, x1 - x0 + 2 * g, y1 - y0 + 2 * g};
+        return r;
+    };
+    switch (c.op) {
+    case FGP_DRAW_RECT_FILL:
+    case FGP_DRAW_RECT_OUTLINE:
+    case FGP_DRAW_GLYPH:
+    case FGP_DRAW_IMAGE:
+        return to_sdl(c.rect);
+    case FGP_DRAW_HEX_OUTLINE:
+    case FGP_DRAW_ARC: /* thick edges are centred on the box edge */
+        return grow(c.rect.x, c.rect.y, c.rect.x + c.rect.w, c.rect.y + c.rect.h, t);
+    case FGP_DRAW_LINE: {
+        const int x0 = c.rect.x, y0 = c.rect.y, x1 = c.rect.x + c.rect.w, y1 = c.rect.y + c.rect.h;
+        return grow(std::min(x0, x1), std::min(y0, y1), std::max(x0, x1) + 1, std::max(y0, y1) + 1,
+                    t);
+    }
+    case FGP_DRAW_POLYLINE: {
+        if (c.a0 < 0 || c.a1 < 2 || c.a0 + c.a1 > dl.point_count)
+            break;
+        int x0 = dl.points[c.a0].x, y0 = dl.points[c.a0].y, x1 = x0, y1 = y0;
+        for (int k = 1; k < c.a1; ++k) {
+            const fgp_point &p = dl.points[c.a0 + k];
+            x0 = std::min(x0, p.x);
+            y0 = std::min(y0, p.y);
+            x1 = std::max(x1, p.x);
+            y1 = std::max(y1, p.y);
+        }
+        return grow(x0, y0, x1 + 1, y1 + 1, t);
+    }
+    default:
+        break;
+    }
+    SDL_Rect none = {0, 0, 0, 0};
+    return none;
+}
+
 } // namespace
 
 void fgp_sdl2_render_release(fgp_ctx *ctx) {
@@ -202,6 +274,9 @@ extern "C" int fgp_sdl2_render_overlay(fgp_ctx *ctx, struct SDL_Renderer *render
         return fgp::fail(*ctx, FGP_E_STATE, "fgp_sdl2_render_overlay: draw list stride mismatch");
     ++ctx->sdl2_render.frames;
     ctx->sdl2_render.images_drawn = 0;
+    const bool recording = ctx->sdl2_render.mark;
+    if (recording)
+        record_frame(ctx, renderer);
     if (dl.cmd_count <= 0)
         return FGP_OK;
     RenderState *rs = get_state(ctx);
@@ -253,6 +328,30 @@ extern "C" int fgp_sdl2_render_overlay(fgp_ctx *ctx, struct SDL_Renderer *render
         apply_clip();
     };
 
+    /* frame_check: a command's bounds, clipped like the draw, in output px */
+    float scale_x = 1, scale_y = 1;
+    SDL_RenderGetScale(renderer, &scale_x, &scale_y);
+    auto record_bounds = [&](const fgp_draw_cmd &c) {
+        SDL_Rect b = cmd_bounds(dl, c);
+        for (size_t k = clips.size(); k-- > 0;)
+            if (clips[k].space == cur_space) {
+                b = intersect(b, clips[k].rect);
+                break;
+            }
+        if (b.w <= 0 || b.h <= 0)
+            return;
+        fgp_rect o = {b.x, b.y, b.w, b.h};
+        if (cur_space == FGP_SPACE_LOGICAL && lw > 0 && lh > 0) {
+            const fgp_rect &vp = ctx->sdl2_render.marked.vp_out;
+            const int x0 = int(std::floor(vp.x + double(b.x) * scale_x));
+            const int y0 = int(std::floor(vp.y + double(b.y) * scale_y));
+            const int x1 = int(std::ceil(vp.x + double(b.x + b.w) * scale_x));
+            const int y1 = int(std::ceil(vp.y + double(b.y + b.h) * scale_y));
+            o = {x0, y0, x1 - x0, y1 - y0};
+        }
+        ctx->sdl2_render.marked.bounds.push_back(o);
+    };
+
     for (int i = 0; i < dl.cmd_count; ++i) {
         const fgp_draw_cmd &c = dl.cmds[i];
         if (c.op == FGP_DRAW_CLIP_POP) {
@@ -264,6 +363,8 @@ extern "C" int fgp_sdl2_render_overlay(fgp_ctx *ctx, struct SDL_Renderer *render
         }
         enter_space(c.space == FGP_SPACE_OUTPUT ? FGP_SPACE_OUTPUT : FGP_SPACE_LOGICAL);
         SDL_Rect r = to_sdl(c.rect);
+        if (recording && c.op != FGP_DRAW_CLIP_PUSH)
+            record_bounds(c);
         switch (c.op) {
         case FGP_DRAW_CLIP_PUSH: {
             ClipEntry e = {cur_space, r};

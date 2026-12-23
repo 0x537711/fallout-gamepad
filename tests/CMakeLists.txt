@@ -5,7 +5,7 @@
 # Test sources are picked up by glob: tests/test_*.cc (C++ doctest) and tests/main.cc.
 file(GLOB FGP_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/test_*.cc")
 if(NOT FGP_HARNESS)
-  list(FILTER FGP_TEST_SOURCES EXCLUDE REGEX "/test_(script|runner|walker|probe|route)\\.cc$")
+  list(FILTER FGP_TEST_SOURCES EXCLUDE REGEX "/test_(script|runner|walker|probe|route|framecheck)\\.cc$")
 endif()
 
 fgp_embed_files(FGP_TEST_SOURCES FILES ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/sample.txt)

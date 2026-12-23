@@ -35,7 +35,7 @@ TEST_CASE("fgps: the all-commands fixture parses") {
     h::Script s;
     h::ParseError e;
     REQUIRE_MESSAGE(parse(fixture("valid-all.fgps"), &s, &e), e.line << ": " << e.message);
-    REQUIRE(s.cmds.size() == 26);
+    REQUIRE(s.cmds.size() == 27);
 
     const h::Command &profile = s.cmds[0];
     CHECK(profile.op == h::Op::Profile);
@@ -115,8 +115,14 @@ TEST_CASE("fgps: the all-commands fixture parses") {
     CHECK(s.cmds[23].op == h::Op::Step);
     CHECK(s.cmds[23].ival == 0);
     CHECK(s.cmds[24].ival == 5);
-    CHECK(s.cmds[25].op == h::Op::Exit);
-    CHECK(s.cmds[25].line == 29);
+    const h::Command &fc = s.cmds[25];
+    CHECK(fc.op == h::Op::FrameCheck);
+    CHECK(fc.name == "fc-world");
+    CHECK(fc.frame.margin == 3);
+    CHECK_FALSE(fc.frame.margins_black);
+    CHECK(fc.frame.exclude);
+    CHECK(s.cmds[26].op == h::Op::Exit);
+    CHECK(s.cmds[26].line == 30);
 }
 
 TEST_CASE("fgps: error fixtures report their line and problem") {
@@ -379,4 +385,41 @@ TEST_CASE("fgps: graph off|on SCREEN") {
     CHECK_FALSE(parse("graph prefs\n", &s, &e));
     CHECK_FALSE(parse("graph toggle prefs\n", &s, &e));
     CHECK_FALSE(parse("graph off a b\n", &s, &e));
+}
+
+TEST_CASE("fgps: frame_check NAME [margin=N] [margins=black|skip] [exclude=on|off] (T1.6)") {
+    h::Script s;
+    h::ParseError e;
+    REQUIRE_MESSAGE(parse("frame_check fc-1\n"
+                          "frame_check fc-neg exclude=off margins=black margin=0\n",
+                          &s, &e),
+                    e.message);
+    REQUIRE(s.cmds.size() == 2);
+    CHECK(s.cmds[0].op == h::Op::FrameCheck);
+    CHECK(s.cmds[0].name == "fc-1");
+    CHECK(s.cmds[0].frame.margin == -1); /* kFrameCheckMarginPx */
+    CHECK(s.cmds[0].frame.margins_black);
+    CHECK(s.cmds[0].frame.exclude);
+    CHECK(s.cmds[1].frame.margin == 0);
+    CHECK(s.cmds[1].frame.margins_black);
+    CHECK_FALSE(s.cmds[1].frame.exclude);
+
+    const char *bad[] = {
+        "frame_check\n",                      /* NAME is required */
+        "frame_check margin=2\n",             /* an option is not a name */
+        "frame_check fc margin=-1\n",         /* out of range */
+        "frame_check fc margin=65\n",         /* out of range */
+        "frame_check fc margins=white\n",     /* black or skip */
+        "frame_check fc exclude=maybe\n",     /* on or off */
+        "frame_check fc colour=on\n",         /* unknown option */
+        "frame_check fc margin=1 margin=2\n", /* given twice */
+        "frame_check fc extra\n",             /* not KEY=VALUE */
+    };
+    for (const char *t : bad) {
+        CAPTURE(t);
+        CHECK_FALSE(parse(t, &s, &e));
+    }
+    CHECK_FALSE(parse("wait 1 polls\nframe_check fc extra\n", &s, &e));
+    CHECK(e.line == 2);
+    CHECK(e.message.find("frame_check") != std::string::npos);
 }
