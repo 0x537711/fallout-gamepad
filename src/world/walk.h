@@ -50,8 +50,10 @@
  *      would only restart the animation; W02 live run: a 2-hex destination by a wall restarted
  *      every 120 ms without the player entering a hex).
  *   5. Walk/run: deflection >= walk.run_on runs, below walk.run_off walks again, walk.always_run
- *      always runs; never when the host clears FGP_PF_CAN_RUN (sneaking without the game's
- *      permission, crippled, overloaded: W01 pitfall 2, a run would end sneaking).
+ *      always runs, and so does the game's Preferences > Running when walk.run_source = game_pref
+ *      (pref_run, T2.2: as a plain mouse click; no Shift on the pad, so it always runs); never when
+ * the host clears FGP_PF_CAN_RUN (sneaking without the game's permission, crippled, overloaded: W01
+ * pitfall 2, a run would end sneaking).
  *   6. Release (stick neutral), and any loss of the walk role (a screen, dialogue, combat, the
  *      hold-A action wheel taking the left stick, release-all): STOP_MOVE once, which ends the
  *      walk when the player enters the next hex. The stick must then pass through neutral before
@@ -110,6 +112,19 @@ bool detour_ok(int32_t path_len, double straight, double factor, double add);
 /** Walk/run with hysteresis. can_run = FGP_PF_CAN_RUN. */
 bool decide_run(bool was_running, double deflection, double run_on, double run_off, bool always_run,
                 bool can_run);
+
+/** walk.run_source: what makes the pad run besides walk.always_run (T2.2). */
+enum class RunSource { Deflection = 0, GamePref = 1 };
+
+/** The game's Preferences > Running as the host answers query_int("prefs.running"): 1 on, 0 off,
+ *  -1 unknown (no answer: an adapter older than the query). Asks the host every call. */
+int32_t query_pref_running(Ctx &ctx);
+
+/** True only when walk.run_source = game_pref and the game's Running preference is on, the
+ *  preference that makes a plain mouse move click run (engine game_mouse.cc:1081-1093). Asks the
+ *  host only with game_pref; an unknown answer is false (deflection rules). The FGP_PF_CAN_RUN
+ *  gate is the caller's (decide_run, dest.cc). */
+bool pref_run(Ctx &ctx);
 
 /** Absolute difference of two angles in degrees, 0..180. */
 double angle_diff_deg(double a_rad, double b_rad);

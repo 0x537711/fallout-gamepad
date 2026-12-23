@@ -46,7 +46,7 @@ TEST_CASE("every UX-listed key is registered") {
         /* §1.3 stick-walk contract (arch §3.8) */
         "walk.lookahead_hexes", "walk.detour_factor", "walk.detour_add", "walk.slide_deg",
         "walk.reissue_deg", "walk.reissue_remaining_hexes", "walk.min_issue_ms", "walk.run_on",
-        "walk.run_off", "walk.always_run",
+        "walk.run_off", "walk.always_run", "walk.run_source",
         /* §4.3 ambient pick */
         "ambient.enabled", "ambient.radius_hexes", "ambient.angle_penalty_hexes",
         "ambient.switch_margin_hexes", "ambient.switch_ms", "ambient.press_guard_ms",
@@ -100,6 +100,7 @@ TEST_CASE("defaults, types, aliases and metadata") {
     CHECK(tget(ctx, "hold.face_ms") == 300);
     CHECK(tget(ctx, "ambient.enabled") == 1);
     CHECK(tget(ctx, "hold.radial_mode") == 0);              /* enum index: hold_release */
+    CHECK(tget(ctx, "walk.run_source") == 0);               /* enum index: deflection */
     CHECK(tget(ctx, "overlay.focus_color") == 0xFFB000FFu); /* color: 0xRRGGBBAA */
 
     int i = fgp::tunables::find(*ctx, "walk.run_off");

@@ -184,8 +184,20 @@ void HexWorld::advance(double ms) {
     }
 }
 
+/* FakeHost's query_int (the int_queries maps), behind HexWorld's own names */
+static int (*g_base_query_int)(void *, const char *, int32_t, int32_t *) = nullptr;
+
 fgp_host HexWorld::host() {
     fgp_host h = FakeHost::host();
+    g_base_query_int = h.query_int;
+    h.query_int = [](void *u, const char *name, int32_t arg, int32_t *out) -> int {
+        HexWorld *w = world(u);
+        if (name && out && w->pref_running >= 0 && std::strcmp(name, "prefs.running") == 0) {
+            *out = w->pref_running;
+            return 1;
+        }
+        return g_base_query_int ? g_base_query_int(u, name, arg, out) : 0;
+    };
     h.get_state = [](void *u, fgp_host_state *out) {
         HexWorld *w = world(u);
         w->get_state_calls++;

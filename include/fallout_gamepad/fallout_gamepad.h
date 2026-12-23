@@ -532,7 +532,8 @@ typedef struct fgp_host {
 
     /* ---- named queries (data files reference these names; 1/0) ---- */
     /** "saves.exist", "elevator.floor", "editor.unspent", "combat.can_end" (hold Y ends combat
-     *  rather than the turn), "combat.tile_attack_legal" (the "Ground" target), ... */
+     *  rather than the turn), "combat.tile_attack_legal" (the "Ground" target), "prefs.running"
+     *  (the game's Preferences > Running, 1/0; walk.run_source = game_pref), ... */
     int (*query_int)(void *u, const char *name, int32_t arg, int32_t *out);
     /** "attack_mode.name", ... Writes at most cap bytes including the NUL. */
     int (*query_text)(void *u, const char *name, int32_t arg, char *out, int32_t cap);

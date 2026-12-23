@@ -103,6 +103,20 @@ bool decide_run(bool was_running, double deflection, double run_on, double run_o
     return was_running ? deflection >= run_off : deflection >= run_on;
 }
 
+int32_t query_pref_running(Ctx &ctx) {
+    int32_t v = 0;
+    if (ctx.host.query_int && ctx.host.query_int(ctx.host.user, "prefs.running", 0, &v) == 1)
+        return v != 0 ? 1 : 0;
+    return -1;
+}
+
+bool pref_run(Ctx &ctx) {
+    const int i = tunables::find(ctx, "walk.run_source");
+    if (i < 0 || int(tunables::value(ctx, i)) != int(RunSource::GamePref))
+        return false;
+    return query_pref_running(ctx) == 1;
+}
+
 double angle_diff_deg(double a, double b) {
     double d = std::fmod(std::fabs(a - b), 2 * kPi);
     if (d > kPi)
@@ -154,7 +168,7 @@ constexpr size_t kMaxSamples = 4096; /* cap of the overshoot / latency sample li
 struct Tun {
     int lookahead = -1, detour_factor = -1, detour_add = -1, slide = -1, reissue_deg = -1,
         reissue_rem = -1, min_issue = -1, run_on = -1, run_off = -1, always_run = -1,
-        blocked_retry = -1, hex_wait = -1;
+        blocked_retry = -1, hex_wait = -1, run_source = -1;
     int cam_follow = -1; /* camera.follow (camera module), for the view rule of the clamp */
 };
 
@@ -182,6 +196,7 @@ struct WalkState {
     /* stick */
     bool engaged = false;
     bool run = false;
+    int32_t pref_running = -1; /* last query_pref_running of a game_pref tick; -1 not asked */
     double angle = 0, deflection = 0;
     float sx = 0, sy = 0;
     bool attempted_since_engage = false;
@@ -844,12 +859,13 @@ void w_start(Ctx &ctx, void *p) {
     t.run_on = tunables::find(ctx, "walk.run_on");
     t.run_off = tunables::find(ctx, "walk.run_off");
     t.always_run = tunables::find(ctx, "walk.always_run");
+    t.run_source = tunables::find(ctx, "walk.run_source");
     t.blocked_retry = tunables::find(ctx, "walk.blocked_retry_ms");
     t.hex_wait = tunables::find(ctx, "walk.reissue_hex_wait_ms");
     t.cam_follow = tunables::find(ctx, "camera.follow");
-    const int all[] = {t.lookahead,   t.detour_factor, t.detour_add,    t.slide,
-                       t.reissue_deg, t.reissue_rem,   t.min_issue,     t.run_on,
-                       t.run_off,     t.always_run,    t.blocked_retry, t.hex_wait};
+    const int all[] = {t.lookahead,     t.detour_factor, t.detour_add, t.slide,   t.reissue_deg,
+                       t.reissue_rem,   t.min_issue,     t.run_on,     t.run_off, t.always_run,
+                       t.blocked_retry, t.hex_wait,      t.run_source};
     for (int i : all)
         if (i < 0) {
             logf(ctx, FGP_LOG_WARN, "walk: a walk.* tunable is not declared; stick-walk is off");
@@ -959,8 +975,13 @@ void w_tick(Ctx &ctx, void *p, uint64_t now) {
         }
         s.deflection = defl;
         s.angle = std::atan2(double(sy), double(sx));
+        /* walk.run_source = game_pref: the game's Running preference runs too (T2.2), asked once
+         * per tick; a change while held flips s.run, and the Why::Run re-issue below sends it */
+        s.pref_running =
+            int(tv(ctx, s.t.run_source)) == int(RunSource::GamePref) ? query_pref_running(ctx) : -1;
         s.run = decide_run(s.run, defl, tv(ctx, s.t.run_on), tv(ctx, s.t.run_off),
-                           tv(ctx, s.t.always_run) != 0, (hs.player_flags & FGP_PF_CAN_RUN) != 0);
+                           tv(ctx, s.t.always_run) != 0 || s.pref_running == 1,
+                           (hs.player_flags & FGP_PF_CAN_RUN) != 0);
 
         bool want = false;
         Why why = Why::Start;
@@ -1261,6 +1282,10 @@ void w_dump(Ctx &ctx, void *p, cJSON *o) {
     cJSON_AddNumberToObject(o, "angle_deg", s.angle * kDegPerRad);
     cJSON_AddNumberToObject(o, "deflection", s.deflection);
     cJSON_AddBoolToObject(o, "run", s.run);
+    const bool game_pref =
+        s.t.run_source >= 0 && int(tv(ctx, s.t.run_source)) == int(RunSource::GamePref);
+    cJSON_AddStringToObject(o, "run_source", game_pref ? "game_pref" : "deflection");
+    cJSON_AddNumberToObject(o, "pref_running", game_pref ? s.pref_running : -1);
     cJSON_AddNumberToObject(o, "destination", s.move_active ? s.dest : -1);
     cJSON_AddNumberToObject(o, "path_len", s.move_active ? s.path_len : 0);
     cJSON_AddBoolToObject(o, "blocked", s.blocked);

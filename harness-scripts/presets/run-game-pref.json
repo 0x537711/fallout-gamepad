@@ -1,0 +1,8 @@
+{
+  "$schema": "../../data/schema/preset.schema.json",
+  "name": "run-game-pref",
+  "description": "T2.2 harness preset (user-dir preset, not shipped): the pad runs on the game's Preferences > Running.",
+  "values": {
+    "walk.run_source": "game_pref"
+  }
+}

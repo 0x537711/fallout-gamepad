@@ -265,6 +265,44 @@ TEST_CASE("dest: three pushes east step three hexes; A walks there and spends th
     CHECK(r.w.player == r.at(3, 0));
 }
 
+TEST_CASE("dest: run source game_pref sends run with the preference on") {
+    struct Case {
+        int source;
+        int32_t pref;
+        bool can_run;
+        int32_t arg2;
+    };
+    const Case cases[] = {
+        {0, 1, true, 0},  /* deflection: the preference is not asked */
+        {1, 1, true, 1},  /* game_pref, on: runs, as a mouse click */
+        {1, 0, true, 0},  /* game_pref, off */
+        {1, -1, true, 0}, /* game_pref, no answer (old adapter) */
+        {1, 1, false, 0}, /* the host forbids running (sneaking, crippled, overloaded) */
+    };
+    for (const Case &c : cases) {
+        CAPTURE(c.source);
+        CAPTURE(c.pref);
+        CAPTURE(c.can_run);
+        DestRig r;
+        REQUIRE(fgp_tunable_set(r.ctx, "walk.run_source", c.source) == FGP_OK);
+        r.w.pref_running = c.pref;
+        r.w.can_run = c.can_run;
+        r.nudge(0);
+        r.nudge(0);
+        r.nudge(0);
+        const dst::Info d = r.info();
+        REQUIRE(d.tile == r.at(3, 0));
+        CHECK(d.ap_cost == 3);
+        const int32_t ap0 = r.w.state.ap;
+        r.tap(FGP_BTN_SOUTH);
+        const auto mv = r.moves();
+        REQUIRE(mv.size() == 1);
+        CHECK(mv[0].cmd.arg == r.at(3, 0));
+        CHECK(mv[0].cmd.arg2 == c.arg2);
+        CHECK(ap0 - r.w.state.ap == d.ap_cost); /* the same AP walking or running */
+    }
+}
+
 TEST_CASE("dest: the fence refuses a hex beyond the AP left, with a bump") {
     DestRig r;
     r.w.state.ap = 2;

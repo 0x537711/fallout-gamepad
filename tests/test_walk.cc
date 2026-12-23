@@ -688,6 +688,116 @@ TEST_CASE("walk: walk and run by deflection with hysteresis, never when the host
     CHECK(a.moves().back().cmd.arg2 == 1);
 }
 
+namespace {
+/* the deflection hysteresis of "walk and run by deflection" above, on a fresh walk */
+void check_deflection_hysteresis(WalkRig &r) {
+    r.push(0, 0.5);
+    r.tick();
+    REQUIRE(!r.moves().empty());
+    CHECK(r.moves().back().cmd.arg2 == 0);
+    r.run(200);
+    r.push(0, 0.8); /* >= run_on */
+    r.run(150);
+    CHECK(r.moves().back().cmd.arg2 == 1);
+    CHECK(r.issues.back().why == wk::Why::Run);
+    r.push(0, 0.7); /* between run_off and run_on: still running */
+    r.run(300);
+    CHECK(r.moves().back().cmd.arg2 == 1);
+    r.push(0, 0.6); /* below run_off */
+    r.run(200);
+    CHECK(r.moves().back().cmd.arg2 == 0);
+}
+
+std::string state_json(fgp_ctx *ctx) {
+    char *json = nullptr;
+    REQUIRE(fgp_debug_state_json(ctx, &json) == FGP_OK);
+    const std::string s(json);
+    fgp_free(json);
+    return s;
+}
+} // namespace
+
+TEST_CASE("walk: run source game_pref runs on the game's preference, deflection ignores it") {
+    SUBCASE("(a) deflection ignores the preference") {
+        WalkRig r;
+        r.w.pref_running = 1;
+        r.push(0, 0.5);
+        r.run(300);
+        REQUIRE(!r.moves().empty());
+        for (const auto &p : r.moves())
+            CHECK(p.cmd.arg2 == 0);
+        const std::string s = state_json(r.ctx);
+        CHECK(s.find("\"run_source\":\"deflection\"") != std::string::npos);
+        CHECK(s.find("\"pref_running\":-1") != std::string::npos);
+    }
+    SUBCASE("(b) game_pref with the preference on runs at a light push") {
+        WalkRig r;
+        r.set("walk.run_source", 1);
+        r.w.pref_running = 1;
+        r.push(0, 0.5);
+        r.tick();
+        REQUIRE(!r.moves().empty());
+        CHECK(r.moves().back().cmd.arg2 == 1);
+        REQUIRE(!r.issues.empty());
+        CHECK(r.issues.back().run);
+        const std::string s = state_json(r.ctx);
+        CHECK(s.find("\"run_source\":\"game_pref\"") != std::string::npos);
+        CHECK(s.find("\"pref_running\":1") != std::string::npos);
+    }
+    SUBCASE("(c) game_pref with the preference off: deflection hysteresis") {
+        WalkRig r;
+        r.set("walk.run_source", 1);
+        r.w.pref_running = 0;
+        check_deflection_hysteresis(r);
+        CHECK(state_json(r.ctx).find("\"pref_running\":0") != std::string::npos);
+    }
+    SUBCASE("(d) game_pref with no answer (old adapter): deflection hysteresis") {
+        WalkRig r;
+        r.set("walk.run_source", 1);
+        r.w.pref_running = -1;
+        check_deflection_hysteresis(r);
+        CHECK(state_json(r.ctx).find("\"pref_running\":-1") != std::string::npos);
+    }
+    SUBCASE("(e) game_pref with the preference on never runs while the host forbids it") {
+        WalkRig r;
+        r.set("walk.run_source", 1);
+        r.w.pref_running = 1;
+        r.w.can_run = false;
+        r.w.sneaking = true;
+        r.push(0, 1.0);
+        r.run(1000);
+        REQUIRE(!r.moves().empty());
+        for (const auto &p : r.moves())
+            CHECK(p.cmd.arg2 == 0);
+    }
+    SUBCASE("(f) the preference turning on mid-walk re-issues once as a run") {
+        WalkRig r;
+        r.set("walk.run_source", 1);
+        r.w.pref_running = 0;
+        r.push(0, 0.5);
+        r.tick();
+        r.run(200); /* as the hysteresis case: a full path ahead, so the change is not merged
+                     * into a "remaining" re-issue (which also carries walk/run) */
+        REQUIRE(!r.moves().empty());
+        CHECK(r.moves().back().cmd.arg2 == 0);
+        const size_t before = r.issues.size();
+        r.w.pref_running = 1;
+        r.run(1000);
+        int runs = 0;
+        for (size_t i = before; i < r.issues.size(); ++i)
+            runs += r.issues[i].why == wk::Why::Run;
+        std::string whys;
+        for (size_t i = before; i < r.issues.size(); ++i)
+            whys += std::string(wk::why_name(r.issues[i].why)) + (r.issues[i].run ? "R " : "W ");
+        CAPTURE(whys);
+        CHECK(runs == 1);
+        REQUIRE(r.issues.size() > before);
+        CHECK(r.issues[before].why == wk::Why::Run); /* the next issue sends it */
+        CHECK(r.issues[before].run);
+        CHECK(r.moves().back().cmd.arg2 == 1);
+    }
+}
+
 TEST_CASE("walk: release stops at the next hex, once") {
     WalkRig r;
     r.push(0, 1.0);

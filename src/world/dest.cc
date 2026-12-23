@@ -16,6 +16,7 @@
 #include "world/geometry.h"
 #include "world/hexgrid.h"
 #include "world/lattice.h"
+#include "world/walk.h"
 
 #include "cJSON.h"
 
@@ -279,7 +280,11 @@ void handle_actions(Ctx &ctx, State &s) {
                 c.type = FGP_CMD_MOVE_TO_TILE;
                 c.target = FGP_HANDLE_NONE;
                 c.arg = t;
-                c.arg2 = 0; /* walk, as the first click of a mouse player in combat */
+                /* walk unless the game's Running preference is on (walk.run_source =
+                 * game_pref), as a mouse click (game_mouse.cc:1081-1093); never while the host
+                 * clears FGP_PF_CAN_RUN. The AP budget is the same either way. */
+                c.arg2 =
+                    (walk::pref_run(ctx) && (ctx.host_state.player_flags & FGP_PF_CAN_RUN)) ? 1 : 0;
                 c.phases = FGP_PHASE_COMBAT_TURN;
                 c.map_generation = ctx.host_state.map_generation;
                 if (bindings::enqueue(ctx, c)) {

@@ -1,0 +1,57 @@
+# fgps v1
+# T2.2: walk.run_source on the fixture save fo1in2/vault13 (harness-scripts/saves.md). The run preset is a
+# user-dir preset (harness-scripts/presets/run-game-pref.json), so give the run a user dir:
+#   mkdir -p /tmp/t22-user/presets && cp harness-scripts/presets/run-game-pref.json /tmp/t22-user/presets/
+#   FGP_USER_DIR=/tmp/t22-user fo-dev-run -g fallout1in2 -L fo1in2/vault13 -l 1 -t 240 -x <this> -o <dir>
+# The dev dir's fallout2.cfg must have [preferences] running=1 (today it does; fallout2/fallout2.cfg has running=0,
+# see the other game's w03-run-pref). The script does not change it: the first expect fails if it
+# differs. Mechanical checks: a light push (0.5) walks with walk.run_source = deflection and
+# runs with game_pref (Preferences > Running on, as a plain mouse click); no
+# bounds violation, no stuck state.
+profile fo1in2
+timeout 240s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+# slot 1, whatever slot data/savegame/slotdat.ini remembers: page 1, first slot
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+dump w03-start
+# the dev dir's Preferences > Running (engine host JSON walk.pref_running)
+expect engine.walk.pref_running=true
+expect host.player_tile=17690 walk.available=true walk.phase=idle walk.run_source=deflection
+
+# deflection (default): a light push walks whatever the preference
+stick left 0.5 0 1500ms
+wait_until host.player_moving=false 5s
+dump w03-deflection
+expect walk.last_issue.run=false walk.pref_running=-1
+
+# game_pref: the same light push back runs
+preset run-game-pref
+expect walk.run_source=game_pref
+stick left -0.5 0 1500ms
+wait_until host.player_moving=false 5s
+dump w03-game-pref
+expect walk.last_issue.run=true walk.pref_running=1
+
+wait 500ms
+dump w03-end
+expect walk.measure.bounds_violations=0 walk.measure.stuck=0 walk.measure.stuck_after_release=0
+expect walk.phase=idle
+exit

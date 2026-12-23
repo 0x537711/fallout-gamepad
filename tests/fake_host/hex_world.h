@@ -89,6 +89,9 @@ public:
      * cursor's number) and a MOVE_TO_TILE spends that from state.ap when it starts. */
     bool combat_ap = false;
     int32_t ap_per_hex = 1;
+    /* The game's Preferences > Running (T2.2): query_int "prefs.running" answers it when >= 0;
+     * -1 leaves the query unanswered (an adapter older than the query). */
+    int32_t pref_running = -1;
 
     /* ---- recorded ---- */
     std::vector<double> perform_ms;
