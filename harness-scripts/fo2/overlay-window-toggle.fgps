@@ -1,7 +1,8 @@
 # fgps v1
 # Overlay after window mode changes, on the Arroyo village fixture save (harness-scripts/saves.md):
-#   tools/fo-dev-run -g fallout2 -L fo2/arroyo-village -l 21 \
+#   tools/fo-dev-run -w -g fallout2 -L fo2/arroyo-village -l 21 \
 #       -x harness-scripts/fo2/overlay-window-toggle.fgps -o /tmp/fgp/ovl -- --dev-load-game=21
+# (-w: a window manager, so the fullscreen steps really go fullscreen in the Xephyr; B4.)
 # The owner's bug: fullscreen -> windowed 1:1 -> fullscreen, and every text and glyph overlay was
 # gone for the rest of the session. Each window size change makes the engine destroy and
 # recreate its SDL renderer (svga.cc handleWindowSizeChanged); the new renderer can get the old

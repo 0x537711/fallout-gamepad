@@ -3,7 +3,7 @@
 # Each invocation gets a free display number, so many agents can run at once.
 #
 # Usage: fo-dev-run [-g fallout2|fallout1in2] [-b BINARY] [-s] [-t SECONDS]
-#                   [-S SECONDS:OUT.png]... [-r WxH]
+#                   [-S SECONDS:OUT.png]... [-r WxH] [-w]
 #                   [-x SCRIPT] [-o OUTDIR] [-L SAVE] [-l N] [-T PRESET]
 #                   [-- game args...]
 #   -g  game dir under ~/Games/fo-ce-dev (default fallout2)
@@ -12,6 +12,9 @@
 #   -t  kill the game after SECONDS (default: run until it exits)
 #   -S  take a screenshot of the Xephyr display after SECONDS (repeatable)
 #   -r  Xephyr screen size (default 1280x960)
+#   -w  run a window manager (openbox, tools/fo-dev-openbox.xml) in the Xephyr.
+#       Without one, SDL's fullscreen requests are never carried out: the X
+#       window keeps its size while SDL reports the screen size (B4).
 #   -x  harness script: exports FGP_SCRIPT=<absolute path>; implies -t 300
 #       if no -t is given
 #   -o  output dir: exports FGP_DUMP_DIR, creates it, and at exit copies the
@@ -44,10 +47,11 @@ outdir=""
 save=""
 slot=10
 preset=""
+wm=0
 
-usage() { sed -n '2,29p' "$0"; }
+usage() { sed -n '2,32p' "$0"; }
 
-while getopts "g:b:st:S:r:x:o:L:l:T:h" o; do
+while getopts "g:b:st:S:r:wx:o:L:l:T:h" o; do
     case "$o" in
         g) game=$OPTARG ;;
         b) bin=$(readlink -f "$OPTARG") ;;
@@ -55,6 +59,7 @@ while getopts "g:b:st:S:r:x:o:L:l:T:h" o; do
         t) timeout_s=$OPTARG ;;
         S) shots+=("$OPTARG") ;;
         r) size=$OPTARG ;;
+        w) wm=1 ;;
         x) script=$OPTARG ;;
         o) outdir=$OPTARG ;;
         L) save=$OPTARG ;;
@@ -150,6 +155,19 @@ trap 'exit 143' TERM
 } 9>/tmp/fo-dev-run.lock
 [[ -e /tmp/.X11-unix/X$n ]] || die "Xephyr failed to start on $disp"
 echo "FO_DEV_DISPLAY=$disp"
+
+if [[ $wm == 1 ]]; then
+    command -v openbox >/dev/null || die "-w needs openbox"
+    DISPLAY="$disp" openbox --config-file "$(dirname "$(readlink -f "$0")")/fo-dev-openbox.xml" >/dev/null 2>&1 &
+    bg_pids+=($!)
+    # Wait until it has claimed the screen (EWMH check window on the root).
+    for _ in $(seq 50); do
+        xprop -display "$disp" -root _NET_SUPPORTING_WM_CHECK 2>/dev/null | grep -q 'window id' && break
+        sleep 0.1
+    done
+    xprop -display "$disp" -root _NET_SUPPORTING_WM_CHECK 2>/dev/null | grep -q 'window id' || die "openbox did not start on $disp"
+    logf "window manager: openbox"
+fi
 
 export DISPLAY="$disp"
 export F2CE_RUN_IN_BACKGROUND=1
