@@ -26,7 +26,13 @@
  * Exit grids (set_exit): query_tile's occupant is an FGP_OBJ_EXIT_GRID object (in `objects`);
  * entering one leaves the map as the engine does (objectSetLocation sets the map transition):
  * the move ends, the player is placed on exit_arrival and map_generation goes up (or, with
- * exit_to_worldmap, the hex map goes away: state.player_tile = -1). */
+ * exit_to_worldmap, the hex map goes away: state.player_tile = -1).
+ * Motion trace (T1.1): query_int "player.pose" (moving: walk or run, else stand), "player.anim"
+ * (1 walk, 19 run, 0 stand), "player.frame" (a cycle counter, +1 per advance while moving, 0..7)
+ * and "frames.presented" (+1 per get_state); with pose_queries false none of them is answered.
+ * stand_on_replace: a MOVE_TO_TILE that replaces a running move shows the standing pose for the
+ * first get_state after it (a model of the engine's dude_stand on a re-issue, T3.1 §2); such
+ * replaces are counted in `replaced`. Other names go to FakeHost's tables. */
 
 #include "fake_host/fake_host.h"
 
@@ -92,11 +98,15 @@ public:
     /* The game's Preferences > Running (T2.2): query_int "prefs.running" answers it when >= 0;
      * -1 leaves the query unanswered (an adapter older than the query). */
     int32_t pref_running = -1;
+    bool pose_queries = true;
+    bool stand_on_replace = false;
 
     /* ---- recorded ---- */
     std::vector<double> perform_ms;
     std::vector<int32_t> entered;     /* tiles entered, in order */
     std::vector<int32_t> exits_taken; /* exit-grid tiles entered (each one a map change) */
+    int replaced = 0;                 /* accepted MOVE_TO_TILEs that replaced a running move */
+    int32_t presented = 0;            /* frames.presented */
     int32_t exit_arrival = 0;         /* the player's tile on the new map */
     bool exit_to_worldmap = false;    /* exits open the world map: player_tile -1, same map */
 
@@ -112,6 +122,9 @@ public:
     std::vector<Move> moves;      /* every MOVE_TO_TILE that started a move, in order */
     size_t stop_after = SIZE_MAX; /* stop when this many more hexes have been entered */
     double progress = 0;          /* 0..1 of the hex towards path[0] */
+    int32_t frame = 0;            /* walk cycle frame */
+    int stand_pending = 0;        /* stand_on_replace: get_states still to show standing */
+    bool stand_now = false;       /* the last get_state shows the standing pose */
 
 private:
     int32_t cols_, rows_;

@@ -3,10 +3,10 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /*
- * `walk_route ROUTE.json [report=NAME]`: the mechanical walk report (architecture §6.6, UX §1.3
- * step 1, task R02). A route (data/schema/route.schema.json) is a list of legs played on the left
- * stick through the script device, so the walk module (world/walk.h) sees exactly what a pad would
- * give it:
+ * `walk_route ROUTE.json [report=NAME] [trace_csv=on|off]`: the mechanical walk report
+ * (architecture §6.6, UX §1.3 step 1, task R02). A route (data/schema/route.schema.json) is a list
+ * of legs played on the left stick through the script device, so the walk module (world/walk.h)
+ * sees exactly what a pad would give it:
  *
  *   {"stick": [X, Y], "ms": N}  deflect for N ms (X, Y in -1..1, +y down). A stick leg followed
  *                               directly by another stick leg hands over without passing through
@@ -30,10 +30,15 @@
  *               accept-to-motion latency), animation restarts per 20 hexes on stick legs of at
  *               least kSteadyLegMs, frame hitches (frame time > 2 x the median while moving), map
  *               changes and the nearest exit grid seen on each leg
- * No pass mark on the data. The defects are script failures (exit 1), an early end a warning;
- * the report is written
- * either way, as NAME.json and NAME.md in the dump dir (default route-<route name>[-<preset>]),
- * format data/schema/route-report.schema.json.
+ * The route also runs the per-tick motion and camera trace (harness/trace.h, T1.1): report
+ * sections "motion" (pose drops, per 20 hexes on the steady legs; cycle resets; snap-backs;
+ * shown / unshown samples) and "camera" (scroll steps per shown frame 0 / 1 / 2 / 3+, multi-step
+ * frames, centres, motion against the pan or walk stick, after the LT release, foreign scrolls),
+ * and with trace_csv=on (the default) every sample as NAME.trace.csv.
+ * No pass mark on the data (the trace numbers included). The defects are script failures
+ * (exit 1), an early end a warning; the report is written either way, as NAME.json and NAME.md in
+ * the dump dir (default route-<route name>[-<preset>]), format
+ * data/schema/route-report.schema.json.
  * The route stops early (report "aborted") when the walk loses the map for kLostMapUs (a screen,
  * dialogue, combat, the world map after an exit grid). A map change is counted, and the route
  * goes on; leaving the hex map is counted as "left_map".
@@ -42,6 +47,7 @@
 #define FGP_HARNESS_ROUTE_H
 
 #include "core/ctx_internal.h"
+#include "harness/trace.h"
 #include "world/walk.h"
 
 #include <cstdint>
@@ -89,6 +95,8 @@ class RouteWalker {
 public:
     /** `path` as written in the script; `report` = NAME or empty. */
     RouteWalker(const std::string &path, const std::string &report);
+    /** The route's motion trace (samples kept after the route ends). */
+    const MotionTrace &trace() const { return trace_; }
     ~RouteWalker();
 
     /** Advance; true when the route is finished (or could not start). */
@@ -122,6 +130,7 @@ public:
         int32_t min_exit_hexes = -1; /* nearest exit grid on screen during the leg; -1 none */
         bool map_changed = false, skipped = false;
         double ms = 0;
+        uint64_t start_us = 0, end_us = 0;
     };
     struct BoundsEvent {
         int leg;
@@ -163,6 +172,10 @@ private:
     uint32_t polls_ = 0;
     int32_t actual_start_tile_ = -1;
     uint32_t map_gen_ = 0;
+
+    /* the motion and camera trace (T1.1), analysed in finish() */
+    MotionTrace trace_;
+    TraceStats tstats_;
 
     /* measure snapshots */
     world::walk::Measure base_, last_;

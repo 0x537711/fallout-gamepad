@@ -85,16 +85,17 @@ if(Python3_Interpreter_FOUND AND FGP_HARNESS)
            "walk-report:${FGP_RESULT_DIR}/walk/*.json")
   set_tests_properties(walk-report-schema PROPERTIES FIXTURES_REQUIRED fgp_harness_results
                        SKIP_RETURN_CODE 77)
-  # R02: the walk_route and choose_audit reports of the route tests, and the committed routes
-  # and walk reports.
+  # R02: the walk_route and choose_audit reports of the route tests, the trace report of the
+  # runner's trace test (T1.1), and the committed routes and walk reports.
   add_test(NAME route-results COMMAND sh -c
-           "rm -rf \"$1\" && mkdir -p \"$1\" && FGP_TEST_RESULT_DIR=\"$1\" \"$2\" -tc='walk_route*,choose_audit*'"
+           "rm -rf \"$1\" && mkdir -p \"$1/trace\" && FGP_TEST_RESULT_DIR=\"$1\" \"$2\" -tc='walk_route*,choose_audit*,runner: trace*'"
            sh ${CMAKE_CURRENT_BINARY_DIR}/route-results $<TARGET_FILE:fgp-tests>)
   set_tests_properties(route-results PROPERTIES FIXTURES_SETUP fgp_route_results)
   add_test(NAME route-schemas COMMAND ${Python3_EXECUTABLE}
            ${PROJECT_SOURCE_DIR}/tools/check-data-schemas.py ${PROJECT_SOURCE_DIR}/data
            "route-report:${CMAKE_CURRENT_BINARY_DIR}/route-results/route-*.json"
            "choose-audit:${CMAKE_CURRENT_BINARY_DIR}/route-results/choose-audit-*.json"
+           "trace-report:${CMAKE_CURRENT_BINARY_DIR}/route-results/trace/*.trace.json"
            "route:${PROJECT_SOURCE_DIR}/harness-scripts/routes/*/*.json"
            "route-report:${PROJECT_SOURCE_DIR}/docs/plan/handover/reports/walk/route-*.json"
            "choose-audit:${PROJECT_SOURCE_DIR}/docs/plan/handover/reports/choose/choose-audit-*.json")

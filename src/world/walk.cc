@@ -1397,6 +1397,20 @@ int32_t remaining(Ctx &ctx) {
     return s ? remaining_now(ctx, *s) : -1;
 }
 
+Probe probe(Ctx &ctx) {
+    Probe p;
+    WalkState *s = state(ctx);
+    if (!s)
+        return p;
+    p.engaged = s->engaged;
+    p.sx = s->sx;
+    p.sy = s->sy;
+    p.phase = phase(ctx);
+    p.move_active = s->move_active;
+    p.anchor_tile = s->anchor;
+    return p;
+}
+
 } // namespace walk
 } // namespace world
 } // namespace fgp

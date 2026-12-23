@@ -17,6 +17,7 @@
 #include "harness/probe.h"
 #include "harness/route.h"
 #include "harness/script.h"
+#include "harness/trace.h"
 #include "harness/walker.h"
 #include "overlay/png.h"
 #include "tuning/report.h"
@@ -24,6 +25,7 @@
 
 #include "cJSON.h"
 
+#include <cmath>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
@@ -139,7 +141,12 @@ struct Runner {
     std::vector<int> walk_lines;
     std::unique_ptr<Walker> walker;     /* the walk_graph in progress */
     std::unique_ptr<RouteWalker> route; /* the walk_route in progress */
-    std::unique_ptr<LiveAudit> audit;   /* the choose_audit in progress */
+    /* trace start/stop (T1.1): the open trace, and the summary of the last one stopped */
+    std::unique_ptr<MotionTrace> trace;
+    std::string trace_name;
+    bool have_trace_stats = false;
+    TraceStats trace_stats;
+    std::unique_ptr<LiveAudit> audit; /* the choose_audit in progress */
     int audit_seq = 0;
     bool drill_started = false; /* the drill command in progress */
     int32_t drill_family = FGP_FAMILY_XBOX;
@@ -1049,6 +1056,8 @@ Res exec_route(Ctx &ctx, Runner &r, const Command &c) {
         const std::string md = w.report_md(ctx);
         if (!md.empty())
             write_out(ctx, r, &c, w.report_name() + ".md", md.c_str());
+        if (c.trace_csv && !w.trace().samples().empty())
+            write_out(ctx, r, &c, w.report_name() + ".trace.csv", w.trace().csv().c_str());
     }
     for (const std::string &m : w.failures())
         failure(ctx, r, c, m);
@@ -1056,6 +1065,65 @@ Res exec_route(Ctx &ctx, Runner &r, const Command &c) {
         warn(ctx, r, &c, m);
     logf(ctx, FGP_LOG_INFO, "fgps:%d: %s", c.line, w.summary_line().c_str());
     r.route.reset();
+    return Res::Done;
+}
+
+/* trace start NAME / trace stop (T1.1): see trace.h. The parser makes sure they pair up. */
+Res exec_trace(Ctx &ctx, Runner &r, const Command &c) {
+    if (c.ival == 1) {
+        if (r.trace || r.route) {
+            error(ctx, r, "trace start: a trace is already open");
+            return Res::Stop;
+        }
+        r.trace.reset(new (std::nothrow) MotionTrace());
+        if (!r.trace) {
+            error(ctx, r, "trace: out of memory");
+            return Res::Stop;
+        }
+        r.trace_name = c.name;
+        r.trace->begin(ctx);
+        return Res::Done;
+    }
+    if (!r.trace) {
+        error(ctx, r, "trace stop without an open trace");
+        return Res::Stop;
+    }
+    MotionTrace &t = *r.trace;
+    t.end(ctx);
+    r.trace_stats = t.stats();
+    r.have_trace_stats = true;
+    cJSON *j = cJSON_CreateObject();
+    cJSON_AddStringToObject(j, "format", "fgp-trace-report");
+    cJSON_AddNumberToObject(j, "version", 1);
+    cJSON_AddStringToObject(j, "name", r.trace_name.c_str());
+    cJSON_AddStringToObject(j, "profile", ctx.profile.c_str());
+    cJSON_AddNumberToObject(j, "duration_ms", std::round(ms(t.end_us() - t.start_us())));
+    cJSON_AddNumberToObject(j, "samples", double(t.samples().size()));
+    cJSON *wa = cJSON_AddArrayToObject(j, "warnings");
+    for (const std::string &w : t.warnings())
+        cJSON_AddItemToArray(wa, cJSON_CreateString(w.c_str()));
+    cJSON_AddItemToObject(j, "motion", motion_json(r.trace_stats));
+    cJSON_AddItemToObject(j, "camera", camera_json(r.trace_stats));
+    if (char *json = cJSON_Print(j)) {
+        write_out(ctx, r, &c, r.trace_name + ".trace.json", json);
+        std::free(json);
+    }
+    cJSON_Delete(j);
+    write_out(ctx, r, &c, r.trace_name + ".trace.csv", t.csv().c_str());
+    for (const std::string &w : t.warnings())
+        warn(ctx, r, &c, w);
+    const TraceStats::Camera &cs = r.trace_stats.camera;
+    logf(ctx, FGP_LOG_INFO,
+         "fgps:%d: trace %s: %zu samples, camera steps %llu/%llu/%llu/%llu, against_pan %llu, "
+         "after_release %llu",
+         c.line, r.trace_name.c_str(), t.samples().size(),
+         static_cast<unsigned long long>(cs.step_histogram[0]),
+         static_cast<unsigned long long>(cs.step_histogram[1]),
+         static_cast<unsigned long long>(cs.step_histogram[2]),
+         static_cast<unsigned long long>(cs.step_histogram[3]),
+         static_cast<unsigned long long>(cs.against_pan),
+         static_cast<unsigned long long>(cs.after_release));
+    r.trace.reset();
     return Res::Done;
 }
 
@@ -1353,7 +1421,13 @@ Res exec(Ctx &ctx, Runner &r, const Command &c) {
     case Op::WalkGraph:
         return exec_walk(ctx, r, c);
     case Op::WalkRoute:
+        if (r.trace) {
+            error(ctx, r, "walk_route inside trace start/stop");
+            return Res::Stop;
+        }
         return exec_route(ctx, r, c);
+    case Op::Trace:
+        return exec_trace(ctx, r, c);
     case Op::ChooseAudit:
         return exec_audit(ctx, r, c);
     case Op::Drill:
@@ -1485,6 +1559,8 @@ void h_tick(Ctx &ctx, void *p, uint64_t now_us) {
     ++r.polls;
     trail_sample(r.trail, ctx.host_state.player_tile);
     probe_tick(ctx, r.probe);
+    if (r.trace)
+        r.trace->sample(ctx); /* every tick of the open trace, before its commands run */
     while (r.phase == Phase::Running) {
         const Command *c = current(r);
         if (now_us >= r.deadline_us) {
@@ -1614,6 +1690,16 @@ void h_dump(Ctx &, void *p, cJSON *obj) {
         cJSON_AddItemToArray(f,
                              cJSON_CreateString(fmt("%d: %s", n.line, n.message.c_str()).c_str()));
     dump_walk(r, obj);
+    /* modules.harness.trace (T1.1): the open trace and the summary of the last one stopped */
+    if (r.trace || r.have_trace_stats) {
+        cJSON *t = cJSON_AddObjectToObject(obj, "trace");
+        cJSON_AddBoolToObject(t, "open", r.trace != nullptr);
+        cJSON_AddStringToObject(t, "name", r.trace_name.c_str());
+        if (r.have_trace_stats) {
+            cJSON_AddItemToObject(t, "motion", motion_json(r.trace_stats));
+            cJSON_AddItemToObject(t, "camera", camera_json(r.trace_stats));
+        }
+    }
 }
 
 void h_shutdown(Ctx &ctx, void *p) {

@@ -423,3 +423,33 @@ TEST_CASE("fgps: frame_check NAME [margin=N] [margins=black|skip] [exclude=on|of
     CHECK(e.line == 2);
     CHECK(e.message.find("frame_check") != std::string::npos);
 }
+
+TEST_CASE("fgps: trace start/stop parse; nested start and stray stop are errors") {
+    h::Script s;
+    h::ParseError e;
+    REQUIRE_MESSAGE(parse("trace start k01\nwait 1s\ntrace stop\nwalk_route r.json "
+                          "trace_csv=off\n",
+                          &s, &e),
+                    e.message);
+    REQUIRE(s.cmds.size() == 4);
+    CHECK(s.cmds[0].op == h::Op::Trace);
+    CHECK(s.cmds[0].ival == 1);
+    CHECK(s.cmds[0].name == "k01");
+    CHECK(s.cmds[2].op == h::Op::Trace);
+    CHECK(s.cmds[2].ival == 0);
+    CHECK_FALSE(s.cmds[3].trace_csv);
+    CHECK(parse("walk_route r.json report=x trace_csv=on\n", &s, &e));
+    CHECK(s.cmds[0].trace_csv);
+    CHECK_FALSE(parse("walk_route r.json trace_csv=maybe\n", &s, &e));
+    CHECK_FALSE(parse("trace start a\ntrace start b\ntrace stop\n", &s, &e));
+    CHECK(e.line == 2);
+    CHECK_FALSE(parse("trace stop\n", &s, &e));
+    CHECK(e.line == 1);
+    CHECK_FALSE(parse("trace start a\nwalk_route r.json\ntrace stop\n", &s, &e));
+    CHECK(e.line == 2);
+    CHECK_FALSE(parse("trace start a\n", &s, &e)); /* never stopped */
+    CHECK_FALSE(parse("trace start\n", &s, &e));
+    CHECK_FALSE(parse("trace stop now\n", &s, &e));
+    CHECK_FALSE(parse("trace pause\n", &s, &e));
+    CHECK_FALSE(parse("trace start bad/name\ntrace stop\n", &s, &e));
+}

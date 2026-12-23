@@ -200,6 +200,77 @@ TEST_CASE("walk_route: the report of a clean route on HexWorld") {
     cJSON_Delete(j);
 }
 
+TEST_CASE("walk_route: the report carries motion and camera sections on HexWorld") {
+    const char *script = "# fgps v1\nprofile fo2\npreset walk-short\nwalk_route routes/r.json "
+                         "report=t\nexit\n";
+    int drops_on = -1, replaced_on = -1;
+    for (const bool stand : {true, false}) {
+        CAPTURE(stand);
+        RouteRig rig(script, kRoute);
+        rig.w.stand_on_replace = stand;
+        CHECK(rig.run() == 0);
+        cJSON *j = parse_file(rig.w, "/out/t.json");
+        if (stand)
+            export_file("route-hexworld-trace.json", rig.w.files["/out/t.json"].data);
+        CHECK(rig.w.files.count("/out/t.trace.csv") == 1);
+        const cJSON *mo = cJSON_GetObjectItem(j, "motion");
+        REQUIRE(mo);
+        CHECK(cJSON_IsTrue(cJSON_GetObjectItem(mo, "available")));
+        CHECK(num(j, "motion", "shown_samples") > 0);
+        CHECK(num(j, "motion", "unshown_samples") == 0);
+        CHECK(num(j, "motion", "hexes") > 0);
+        const cJSON *pd = cJSON_GetObjectItem(mo, "pose_drops");
+        REQUIRE(pd);
+        CHECK(num(pd, "steady_hexes") == num(j, "restarts", "hexes"));
+        const int replaced = rig.w.replaced;
+        if (stand) {
+            /* the route re-issues over running moves; each one shows one standing frame */
+            CHECK(replaced > 0);
+            CHECK(num(pd, "events") == replaced);
+            CHECK(num(pd, "frames") == replaced);
+            CHECK(num(pd, "by_cause", "reissue") == replaced);
+            CHECK(num(pd, "steady_by_cause", "reissue") == num(pd, "steady_events"));
+            CHECK(replaced <= num(j, "restarts", "all_restarts"));
+            drops_on = int(num(pd, "events"));
+            replaced_on = replaced;
+        } else {
+            CHECK(num(pd, "events") == 0);
+            CHECK(num(pd, "steady_events") == 0);
+        }
+        /* the camera follows in whole steps, one per frame at most; HexWorld never scrolls by
+         * itself */
+        const cJSON *ca = cJSON_GetObjectItem(j, "camera");
+        REQUIRE(ca);
+        const cJSON *hist = cJSON_GetObjectItem(ca, "step_histogram");
+        REQUIRE(cJSON_GetArraySize(hist) == 4);
+        CHECK(cJSON_GetArrayItem(hist, 0)->valuedouble > 0);
+        CHECK(num(j, "camera", "multi_step") == 0);
+        CHECK(num(j, "camera", "foreign") == 0);
+        CHECK(num(j, "camera", "after_release") == 0);
+        const std::string md = rig.w.files["/out/t.md"].data;
+        CHECK(md.find("| Pose drops per 20 hexes (steady legs) |") != std::string::npos);
+        CHECK(md.find("| Camera steps per frame 0/1/2/3+ |") != std::string::npos);
+        cJSON_Delete(j);
+    }
+    CHECK(drops_on == replaced_on);
+}
+
+TEST_CASE("walk_route: trace_csv=off writes no CSV; a host without player.pose reports n/a") {
+    RouteRig rig("# fgps v1\nprofile fo2\nwalk_route routes/r.json report=n trace_csv=off\nexit\n",
+                 R"({"format":"fgp-route","version":1,"name":"n",
+                     "legs":[{"stick":[1,0],"ms":600},{"settle":2000}]})");
+    rig.w.pose_queries = false;
+    CHECK(rig.run() == 0);
+    CHECK(rig.w.files.count("/out/n.trace.csv") == 0);
+    cJSON *j = parse_file(rig.w, "/out/n.json");
+    export_file("route-hexworld-nopose.json", rig.w.files["/out/n.json"].data);
+    const cJSON *mo = cJSON_GetObjectItem(j, "motion");
+    CHECK(cJSON_IsFalse(cJSON_GetObjectItem(mo, "available")));
+    CHECK(cJSON_IsNull(cJSON_GetObjectItem(mo, "pose_drops")));
+    CHECK(rig.w.files["/out/n.md"].data.find("n/a") != std::string::npos);
+    cJSON_Delete(j);
+}
+
 TEST_CASE("walk_route: a player who never moves is a stuck defect (exit 1)") {
     RouteRig rig("# fgps v1\nprofile fo2\nwalk_route routes/r.json report=stuck\nexit\n",
                  R"({"format":"fgp-route","version":1,"name":"s",

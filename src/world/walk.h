@@ -270,6 +270,17 @@ int32_t destination(Ctx &ctx);
 /** Hexes of the current path still ahead (estimate), -1 when no move of ours runs. */
 int32_t remaining(Ctx &ctx);
 
+/** Read-only view for measurement (harness/trace.h, T1.1). anchor_tile = the frames' reference
+ *  tile (-1 before the first frame of a map). */
+struct Probe {
+    bool engaged = false;
+    float sx = 0, sy = 0; /* the walk stick as the walk uses it (0 when not engaged) */
+    Phase phase = Phase::Idle;
+    bool move_active = false; /* a move of ours is running or settling */
+    int32_t anchor_tile = -1;
+};
+Probe probe(Ctx &ctx);
+
 } // namespace walk
 } // namespace world
 } // namespace fgp

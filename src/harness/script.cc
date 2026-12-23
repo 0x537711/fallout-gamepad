@@ -679,7 +679,7 @@ bool options(const Args &a, size_t from, const char *cmd, const std::vector<std:
 }
 
 bool p_walk_route(const Args &a, Command *c, std::string *msg) {
-    if (!want(a, 1, 2, "walk_route ROUTE [report=NAME]", msg))
+    if (!want(a, 1, 3, "walk_route ROUTE [report=NAME] [trace_csv=on|off]", msg))
         return false;
     if (a[0].text.empty() || a[0].text.find('=') != std::string::npos) {
         *msg = "walk_route: the first argument is the route file";
@@ -687,12 +687,36 @@ bool p_walk_route(const Args &a, Command *c, std::string *msg) {
     }
     c->path = a[0].text;
     std::vector<std::pair<std::string, Token>> opts;
-    if (!options(a, 1, "walk_route", {"report"}, &opts, msg))
+    if (!options(a, 1, "walk_route", {"report", "trace_csv"}, &opts, msg))
         return false;
-    for (const auto &o : opts)
-        if (!name_arg(o.second, "report name", &c->name, msg))
+    for (const auto &o : opts) {
+        if (o.first == "report") {
+            if (!name_arg(o.second, "report name", &c->name, msg))
+                return false;
+        } else if (o.second.text == "on" || o.second.text == "off") {
+            c->trace_csv = o.second.text == "on";
+        } else {
+            *msg = "walk_route: trace_csv: expected on or off, got '" + o.second.text + "'";
             return false;
+        }
+    }
     return true;
+}
+
+/* trace start NAME (ival 1) | trace stop (ival 0) */
+bool p_trace(const Args &a, Command *c, std::string *msg) {
+    if (!want(a, 1, 2, "trace start NAME | trace stop", msg))
+        return false;
+    if (a[0].text == "start" && a.size() == 2) {
+        c->ival = 1;
+        return name_arg(a[1], "trace name", &c->name, msg);
+    }
+    if (a[0].text == "stop" && a.size() == 1) {
+        c->ival = 0;
+        return true;
+    }
+    *msg = "expected trace start NAME or trace stop";
+    return false;
 }
 
 bool p_choose_audit(const Args &a, Command *c, std::string *msg) {
@@ -928,6 +952,7 @@ const CommandDef kCommands[] = {
     {"choose_audit", Op::ChooseAudit, p_choose_audit},
     {"drill", Op::Drill, p_drill},
     {"frame_check", Op::FrameCheck, p_frame_check},
+    {"trace", Op::Trace, p_trace},
 };
 
 std::string trim(const std::string &s) {
@@ -1016,6 +1041,8 @@ bool parse(const char *text, size_t len, Script *out, ParseError *err) {
     std::vector<Token> toks;
     std::string msg;
     bool seen_command = false;
+    bool trace_open = false;
+    int trace_line = 0;
     while (pos <= src.size()) {
         size_t nl = src.find('\n', pos);
         if (nl == std::string::npos)
@@ -1080,9 +1107,36 @@ bool parse(const char *text, size_t len, Script *out, ParseError *err) {
             err->message = std::string(def->word) + ": " + msg;
             return false;
         }
+        /* one trace at a time, and no walk_route (its own trace) inside one */
+        if (c.op == Op::Trace && c.ival == 1 && trace_open) {
+            err->line = line_no;
+            err->message =
+                "trace: a trace is already open (line " + std::to_string(trace_line) + ")";
+            return false;
+        }
+        if (c.op == Op::Trace && c.ival == 0 && !trace_open) {
+            err->line = line_no;
+            err->message = "trace: stop without an open trace";
+            return false;
+        }
+        if (c.op == Op::WalkRoute && trace_open) {
+            err->line = line_no;
+            err->message = "walk_route: not inside trace start/stop (line " +
+                           std::to_string(trace_line) + "): the route has its own trace";
+            return false;
+        }
+        if (c.op == Op::Trace) {
+            trace_open = c.ival == 1;
+            trace_line = line_no;
+        }
         out->cmds.push_back(c);
         if (nl == src.size())
             break;
+    }
+    if (trace_open) {
+        err->line = trace_line;
+        err->message = "trace: started and never stopped";
+        return false;
     }
     return true;
 }

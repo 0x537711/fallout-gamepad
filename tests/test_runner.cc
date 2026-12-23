@@ -15,6 +15,7 @@
 #include "harness/runner.h"
 #include "overlay_test_util.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
@@ -814,5 +815,39 @@ TEST_CASE("runner: frame_check captures raw and composited in one tick, compares
         Rig rig("frame-check-no-hook", "profile fo2\nframe_check fc\n");
         CHECK(rig.run() == 1);
         CHECK(contains(rig.file("/out/result.json"), "no sdl2 overlay hook"));
+    }
+}
+
+TEST_CASE("runner: trace stop publishes modules.harness.trace and writes the files") {
+    Rig rig("trace-cmd",
+            "trace start k\n"
+            "expect harness.trace.open=true\n"
+            "wait 10 polls\n"
+            "trace stop\n"
+            "expect harness.trace.open=false harness.trace.name=k\n"
+            "expect harness.trace.camera.after_release=0 harness.trace.camera.against_pan=0\n"
+            "expect harness.trace.motion.available=false harness.trace.motion.shown_samples>5\n"
+            "exit\n");
+    CHECK(rig.run() == 0);
+    const std::string js = rig.file("/out/k.trace.json");
+    REQUIRE_FALSE(js.empty());
+    const std::string csv = rig.file("/out/k.trace.csv");
+    CHECK(csv.compare(0, 13, "t_us,presente") == 0);
+    CHECK(std::count(csv.begin(), csv.end(), '\n') >= 11);
+    cJSON *j = cJSON_Parse(js.c_str());
+    REQUIRE(j);
+    CHECK(str(j, "format") == "fgp-trace-report");
+    CHECK(str(j, "name") == "k");
+    CHECK(num(j, "samples") >= 10);
+    CHECK(cJSON_IsObject(get(j, "motion")));
+    CHECK(cJSON_IsObject(get(j, "camera")));
+    cJSON_Delete(j);
+    /* for the route-schemas ctest: only where the route-results fixture made trace/ (the
+     * harness-results directory holds result.json files only) */
+    const char *dir = std::getenv("FGP_TEST_RESULT_DIR");
+    if (dir && *dir) {
+        std::ofstream f(std::string(dir) + "/trace/runner-k.trace.json", std::ios::binary);
+        if (f)
+            f << js;
     }
 }

@@ -98,12 +98,23 @@
  *   focus NODE                move focus on the top screen to NODE (graph node id), e.g. to
  *                             reach a row after walk_graph left focus elsewhere; error when
  *                             no screen is focused or it has no such node
- *   walk_route ROUTE [report=NAME]
+ *   walk_route ROUTE [report=NAME] [trace_csv=on|off]
  *                             mechanical walk report (harness/route.h, R02): play the route
  *                             file's stick legs (a relative ROUTE is taken from the script's
  *                             directory) and write NAME.json + NAME.md into the dump dir
  *                             (default route-<route name>[-<active preset>]); bounds violations
- *                             and stuck events are failures
+ *                             and stuck events are failures. The report carries the motion and
+ *                             camera trace (harness/trace.h); trace_csv=on (default) also writes
+ *                             every sample as NAME.trace.csv. Not allowed inside trace start/stop
+ *   trace start NAME | trace stop
+ *                             per-tick motion and camera trace (harness/trace.h, T1.1) of the
+ *                             commands in between; stop writes NAME.trace.json
+ *                             (data/schema/trace-report.schema.json) and NAME.trace.csv into the
+ *                             dump dir and publishes the summary as state JSON
+ *                             modules.harness.trace.{motion,camera} (so `expect
+ *                             harness.trace.camera.after_release=0`). A start while a trace is
+ *                             open, a stop without one, or a trace left open at the end of the
+ *                             script is a parse error
  *   choose_audit [report=NAME] [still=DUR]
  *                             the choosing-things audit on the live scene (harness/audit.h,
  *                             R02): still (no input for DUR, default 60s), stepping, pointing,
@@ -186,7 +197,8 @@ enum class Op {
     WalkRoute,
     ChooseAudit,
     Drill,
-    FrameCheck
+    FrameCheck,
+    Trace
 };
 
 /* hold_with timing (harness pacing, not feel values) */
@@ -240,7 +252,8 @@ struct Command {
     std::string text;     /* the source line without its comment, trimmed */
     std::string name;     /* profile, preset, key, host action, dump/snapshot name */
     int32_t ival = 0;     /* button, family, stick/trigger side (0 left, 1 right), key phase
-                             (0 tap, 1 down, 2 up), step/wait poll count */
+                             (0 tap, 1 down, 2 up), step/wait poll count, trace (1 start,
+                             0 stop) */
     int32_t count = 1;    /* press repetitions */
     float x = 0, y = 0;   /* stick deflection; x = trigger value */
     uint64_t dur_us = 0;  /* duration (wait, hold, stick, trigger, timeout, wait_until) */
@@ -259,8 +272,9 @@ struct Command {
     /* hold_with: the button in ival, the parts here (ops Stick, Press, Hold, Wait), the whole
        hold in dur_us */
     std::vector<Command> with;
-    /* walk_route: the route file as written */
+    /* walk_route: the route file as written; trace_csv=on|off */
     std::string path;
+    bool trace_csv = true;
     DrillArgs drill;      /* drill choose */
     FrameCheckArgs frame; /* frame_check (NAME in name) */
 };

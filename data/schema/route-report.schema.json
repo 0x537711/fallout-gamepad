@@ -117,6 +117,8 @@
       },
       "additionalProperties": false
     },
+    "motion": { "$ref": "trace-report.schema.json#/$defs/motion", "description": "The per-tick motion trace (T1.1, src/harness/trace.h); absent in reports before it" },
+    "camera": { "$ref": "trace-report.schema.json#/$defs/camera", "description": "The per-tick camera trace (T1.1); absent in reports before it" },
     "hitches": {
       "type": "object",
       "required": ["frames", "median_ms", "count", "worst_ms", "worst"],

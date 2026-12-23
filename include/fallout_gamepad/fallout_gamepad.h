@@ -533,7 +533,10 @@ typedef struct fgp_host {
     /* ---- named queries (data files reference these names; 1/0) ---- */
     /** "saves.exist", "elevator.floor", "editor.unspent", "combat.can_end" (hold Y ends combat
      *  rather than the turn), "combat.tile_attack_legal" (the "Ground" target), "prefs.running"
-     *  (the game's Preferences > Running, 1/0; walk.run_source = game_pref), ... */
+     *  (the game's Preferences > Running, 1/0; walk.run_source = game_pref), ...
+     *  Measurement only (harness trace, T1.1; not answered off the hex map): "player.pose" (0
+     *  stand, 1 walk, 2 run, 3 other), "player.anim" (the fid's animation code), "player.frame"
+     *  (the sprite's frame); "frames.presented" (presents so far, a counter of the host's). */
     int (*query_int)(void *u, const char *name, int32_t arg, int32_t *out);
     /** "attack_mode.name", ... Writes at most cap bytes including the NUL. */
     int (*query_text)(void *u, const char *name, int32_t arg, char *out, int32_t cap);

@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/0x537711/fallout-gamepad/data/schema/trace-report.schema.json",
+  "title": "fallout-gamepad motion and camera trace report (trace start/stop)",
+  "description": "Written by `trace stop` (src/harness/trace.h, T1.1, architecture §6.4) into the dump dir as <name>.trace.json beside <name>.trace.csv. Measurements only; the $defs motion and camera are also the walk_route report's sections (route-report.schema.json).",
+  "type": "object",
+  "required": ["format", "version", "name", "profile", "duration_ms", "samples", "warnings", "motion", "camera"],
+  "properties": {
+    "format": { "const": "fgp-trace-report" },
+    "version": { "const": 1 },
+    "name": { "type": "string" },
+    "profile": { "type": "string" },
+    "duration_ms": { "type": "number", "minimum": 0 },
+    "samples": { "type": "integer", "minimum": 0, "description": "Ticks sampled (one per tick, at most kMaxTraceSamples)" },
+    "warnings": { "type": "array", "items": { "type": "string" } },
+    "motion": { "$ref": "#/$defs/motion" },
+    "camera": { "$ref": "#/$defs/camera" }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "count": { "type": "integer", "minimum": 0 },
+    "causes": {
+      "type": "object",
+      "required": ["reissue", "path_end", "other"],
+      "properties": { "reissue": { "$ref": "#/$defs/count" }, "path_end": { "$ref": "#/$defs/count" }, "other": { "$ref": "#/$defs/count" } },
+      "additionalProperties": false
+    },
+    "drops": {
+      "type": "object",
+      "description": "Events (runs of consecutive defective shown samples) and frames (the samples), over all legs and over the steady stick legs",
+      "required": ["events", "frames", "steady_events", "steady_hexes", "per_20_hexes", "by_cause", "steady_by_cause", "reissue_per_20_hexes"],
+      "properties": {
+        "events": { "$ref": "#/$defs/count" },
+        "frames": { "$ref": "#/$defs/count" },
+        "steady_events": { "$ref": "#/$defs/count" },
+        "steady_hexes": { "$ref": "#/$defs/count", "description": "Hexes entered on the steady legs (the restarts' set); 0 outside walk_route" },
+        "per_20_hexes": { "type": "number", "minimum": 0, "description": "steady_events x 20 / steady_hexes" },
+        "by_cause": {
+          "type": "object",
+          "required": ["reissue", "path_end", "other"],
+          "properties": {
+            "reissue": { "$ref": "#/$defs/count", "description": "An accepted walk issue within kPoseDropCauseWindowUs before, or in the same interval" },
+            "path_end": { "$ref": "#/$defs/count", "description": "No move of ours runs any more" },
+            "other": { "$ref": "#/$defs/count" }
+          },
+          "additionalProperties": false
+        },
+        "steady_by_cause": { "$ref": "#/$defs/causes", "description": "by_cause on the steady legs" },
+        "reissue_per_20_hexes": { "type": "number", "minimum": 0, "description": "steady_by_cause.reissue x 20 / steady_hexes (the T3.1 gate metric)" }
+      },
+      "additionalProperties": false
+    },
+    "motion": {
+      "type": "object",
+      "required": ["available", "pose_drops", "cycle_resets", "snap_backs", "snap_back_frames", "shown_samples", "unshown_samples", "hexes"],
+      "properties": {
+        "available": { "type": "boolean", "description": "The host answers query_int player.pose; false: pose_drops and cycle_resets are null (not counted)" },
+        "pose_drops": { "oneOf": [{ "$ref": "#/$defs/drops" }, { "type": "null" }], "description": "The standing pose shown while the walk is engaged and walking, after a walk or run pose" },
+        "cycle_resets": { "oneOf": [{ "$ref": "#/$defs/drops" }, { "type": "null" }], "description": "The walk cycle's frame falls to 0 after an issue with no stand frame shown" },
+        "snap_backs": { "$ref": "#/$defs/count", "description": "Camera-free motion against the previous heading by more than kSnapBackPx while moving" },
+        "snap_back_frames": { "$ref": "#/$defs/count" },
+        "shown_samples": { "$ref": "#/$defs/count", "description": "Samples whose state was presented (frames.presented advanced, or unknown)" },
+        "unshown_samples": { "$ref": "#/$defs/count" },
+        "hexes": { "$ref": "#/$defs/count", "description": "Player tile changes between samples" }
+      },
+      "additionalProperties": false
+    },
+    "camera": {
+      "type": "object",
+      "required": ["step_histogram", "multi_step", "centers", "against_pan", "follow_against_walk", "after_release", "return_samples", "foreign", "parked_ms", "parked_max_px", "frames"],
+      "properties": {
+        "step_histogram": { "type": "array", "items": { "$ref": "#/$defs/count" }, "minItems": 4, "maxItems": 4, "description": "Shown frames by camera motion in engine scroll steps (32 x 24 px): 0, 1, 2, 3 or more" },
+        "multi_step": { "$ref": "#/$defs/count", "description": "Frames moving more than one step without a CENTER_ON (events)" },
+        "centers": { "$ref": "#/$defs/count", "description": "CENTER_ON commands of the camera module" },
+        "against_pan": { "$ref": "#/$defs/count", "description": "Look: motion against the pan stick by more than kAgainstPx (events)" },
+        "follow_against_walk": { "$ref": "#/$defs/count", "description": "Follow: motion against the walk stick (events; data)" },
+        "after_release": { "$ref": "#/$defs/count", "description": "Parked after LT, past the grace sample: motion that is not a centre (events)" },
+        "return_samples": { "$ref": "#/$defs/count", "description": "Frames of the return ease that moved the view" },
+        "foreign": { "$ref": "#/$defs/count", "description": "Motion with no scroll step and no centre of ours (events; data)" },
+        "parked_ms": { "type": "number", "minimum": 0 },
+        "parked_max_px": { "type": "integer", "minimum": 0, "description": "Largest view offset (max of |x|, |y|) built up while parked" },
+        "frames": {
+          "type": "object",
+          "required": ["multi_step", "against_pan", "follow_against_walk", "after_release", "foreign"],
+          "properties": {
+            "multi_step": { "$ref": "#/$defs/count" },
+            "against_pan": { "$ref": "#/$defs/count" },
+            "follow_against_walk": { "$ref": "#/$defs/count" },
+            "after_release": { "$ref": "#/$defs/count" },
+            "foreign": { "$ref": "#/$defs/count" }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

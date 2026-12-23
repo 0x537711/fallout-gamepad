@@ -10,6 +10,7 @@
 #include <cstring>
 #include <deque>
 #include <map>
+#include <string>
 
 namespace fgp_test {
 
@@ -138,6 +139,7 @@ void HexWorld::set_exit(int32_t t) {
 void HexWorld::advance(double ms) {
     if (!moving)
         return;
+    frame = (frame + 1) % 8;
     progress += (running ? run_hps : walk_hps) * ms / 1000.0;
     while (moving && progress >= 1.0) {
         if (is_wall(path.front())) { /* a critter stepped into the next hex */
@@ -190,17 +192,13 @@ static int (*g_base_query_int)(void *, const char *, int32_t, int32_t *) = nullp
 fgp_host HexWorld::host() {
     fgp_host h = FakeHost::host();
     g_base_query_int = h.query_int;
-    h.query_int = [](void *u, const char *name, int32_t arg, int32_t *out) -> int {
-        HexWorld *w = world(u);
-        if (name && out && w->pref_running >= 0 && std::strcmp(name, "prefs.running") == 0) {
-            *out = w->pref_running;
-            return 1;
-        }
-        return g_base_query_int ? g_base_query_int(u, name, arg, out) : 0;
-    };
     h.get_state = [](void *u, fgp_host_state *out) {
         HexWorld *w = world(u);
         w->get_state_calls++;
+        w->presented++;
+        w->stand_now = w->stand_pending > 0;
+        if (w->stand_pending > 0)
+            w->stand_pending--;
         const uint32_t sz = out->struct_size;
         *out = w->state;
         out->struct_size = sz;
@@ -219,6 +217,34 @@ fgp_host HexWorld::host() {
                 f |= FGP_PF_CAN_RUN;
             out->player_flags = f;
         }
+    };
+    h.query_int = [](void *u, const char *name, int32_t arg, int32_t *out) -> int {
+        HexWorld *w = world(u);
+        const std::string n = name ? name : "";
+        if (w->pose_queries && w->state.player_tile >= 0) {
+            const bool stand = w->stand_now || !w->moving;
+            if (n == "player.pose") {
+                *out = stand ? 0 : w->running ? 2 : 1;
+                return 1;
+            }
+            if (n == "player.anim") {
+                *out = stand ? 0 : w->running ? 19 : 1;
+                return 1;
+            }
+            if (n == "player.frame") {
+                *out = stand ? 0 : w->frame;
+                return 1;
+            }
+        }
+        if (w->pose_queries && n == "frames.presented") {
+            *out = w->presented;
+            return 1;
+        }
+        if (out && w->pref_running >= 0 && n == "prefs.running") {
+            *out = w->pref_running;
+            return 1;
+        }
+        return g_base_query_int ? g_base_query_int(u, name, arg, out) : 0;
     };
     h.query_tile = [](void *u, int32_t t, fgp_tile_info *out) -> int {
         HexWorld *w = world(u);
@@ -280,6 +306,12 @@ fgp_host HexWorld::host() {
                 } else {
                     if (w->combat_ap)
                         w->state.ap -= int32_t(p.size()) * w->ap_per_hex;
+                    if (w->moving) {
+                        w->replaced++;
+                        if (w->stand_on_replace)
+                            w->stand_pending = 1;
+                    }
+                    w->frame = 0;
                     w->moves.push_back({w->player, p});
                     w->path = p;
                     w->target = cmd->arg;

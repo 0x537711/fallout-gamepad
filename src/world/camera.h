@@ -55,6 +55,16 @@ const char *mode_name(Mode m);
 /** Current state (Follow when the module is absent). */
 Mode mode(Ctx &ctx);
 
+/** Read-only view of the module's counters for measurement (harness/trace.h, T1.1). */
+struct Probe {
+    Mode mode = Mode::Follow;
+    uint64_t scrolls = 0, scroll_steps = 0, refused = 0, centers = 0;
+    int last_dx = 0, last_dy = 0, last_result = -1;
+    bool on_map = false;
+};
+/** The counters as they are (a default Probe when the module is absent). */
+Probe probe(Ctx &ctx);
+
 /** Combat subject: the destination hex (M02) while one is shown, -1 = the player. */
 void set_subject_tile(Ctx &ctx, int32_t tile);
 

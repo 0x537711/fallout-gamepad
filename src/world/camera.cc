@@ -615,6 +615,22 @@ Mode mode(Ctx &ctx) {
     return s ? s->mode : Mode::Follow;
 }
 
+Probe probe(Ctx &ctx) {
+    Probe p;
+    if (const State *s = st_of(ctx)) {
+        p.mode = s->mode;
+        p.scrolls = s->scrolls;
+        p.scroll_steps = s->scroll_steps;
+        p.refused = s->refused;
+        p.centers = s->centers;
+        p.last_dx = s->last_dx;
+        p.last_dy = s->last_dy;
+        p.last_result = s->last_result;
+        p.on_map = s->on_map;
+    }
+    return p;
+}
+
 void set_subject_tile(Ctx &ctx, int32_t tile) {
     if (State *s = st_of(ctx))
         s->subject_tile = tile;

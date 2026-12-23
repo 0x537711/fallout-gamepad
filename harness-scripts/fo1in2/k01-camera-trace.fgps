@@ -1,0 +1,60 @@
+# fgps v1
+# T1.1: the camera trace on the K01 fixture save fo1in2/vault13 (harness-scripts/saves.md), loaded
+# into slot 1:  fo-dev-run -g fallout1in2 -L fo1in2/vault13 -l 1 -t 200 -x <this> -o <dir>
+# Between trace start and trace stop every tick is sampled (src/harness/trace.h): LT + left
+# stick pans down, then up-left; LT released, parked 1.5 s; one step east (the return); tap LT
+# (a centre). Expected: no shown frame moves against the pan stick, and no camera motion while
+# parked after the release (harness.trace.camera.*). The step histogram is recorded in
+# k01.trace.json, not expected. Every sample is in k01.trace.csv.
+profile fo1in2
+timeout 200s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+# slot 1, whatever slot data/savegame/slotdat.ini remembers: page 1, first slot
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+expect host.player_tile=17690 camera.state=follow
+
+trace start k01
+# ---- LT held: pan down, then up-left (the stick hands over without passing through neutral) ----
+trigger lt 1 2200ms nowait
+wait_until camera.state=look 2s
+stick left 0 1 800ms nowait
+wait 800ms
+stick left -0.7 -0.7 800ms nowait
+wait 800ms
+# ---- LT released: parked ----
+wait_until camera.state=parked 5s
+wait 1500ms
+expect camera.state=parked
+# ---- one step: the return ----
+move_to 17889 walk  # the E neighbour of the start tile 17690
+wait_until camera.state=follow 5s
+wait_until host.player_moving=false 5s
+wait 300ms
+# ---- tap LT: centre on the player ----
+trigger lt 1 100ms
+wait_until camera.state=follow 2s
+wait 300ms
+trace stop
+
+expect harness.trace.camera.against_pan=0 harness.trace.camera.after_release=0
+expect harness.trace.motion.shown_samples>0
+dump k01-trace-end
+exit

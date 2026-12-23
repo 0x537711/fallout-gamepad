@@ -306,6 +306,7 @@ bool RouteWalker::start(Ctx &ctx) {
     wk::set_observer(ctx, o);
     observing_ = true;
     route_start_us_ = ctx.now_us;
+    trace_.begin(ctx);
     logf(ctx, FGP_LOG_INFO, "walk_route: %s (%zu legs), preset '%s', start tile %d",
          route_.name.c_str(), route_.legs.size(), preset_.c_str(), actual_start_tile_);
     return true;
@@ -321,6 +322,20 @@ void RouteWalker::finish(Ctx &ctx) {
     }
     last_ = wk::measure(ctx);
     have_last_ = true;
+    trace_.end(ctx);
+    if (leg_ < legs_.size() && leg_entered_) { /* ended early in this leg */
+        legs_[leg_].start_us = leg_start_us_;
+        legs_[leg_].end_us = ctx.now_us;
+    }
+    /* the legs of "restarts per 20 hexes" (report_json) */
+    std::vector<StickLeg> steady;
+    for (size_t i = 0; i < legs_.size(); ++i)
+        if (route_.legs[i].kind == RouteLeg::Kind::Stick &&
+            route_.legs[i].us >= kSteadyLegMs * 1000 && !legs_[i].skipped)
+            steady.push_back({legs_[i].start_us, legs_[i].end_us, legs_[i].hexes});
+    tstats_ = trace_.stats(steady);
+    for (const std::string &w : trace_.warnings())
+        warnings_.push_back("walk_route " + route_.name + ": " + w);
     /* defects are failures */
     const uint64_t bounds = last_.bounds_violations - base_.bounds_violations;
     if (bounds)
@@ -385,6 +400,7 @@ bool RouteWalker::tick(Ctx &ctx) {
     }
     ++polls_;
     sample(ctx);
+    trace_.sample(ctx);
     const uint64_t now = ctx.now_us;
     /* the walk needs the hex map, no screen and no combat (ap >= 0: the stick then chooses a
      * destination hex) */
@@ -415,6 +431,8 @@ bool RouteWalker::tick(Ctx &ctx) {
         if (!run_leg(ctx, now))
             return false;
         legs_[leg_].ms = double(now - leg_start_us_) / kUsPerMs;
+        legs_[leg_].start_us = leg_start_us_;
+        legs_[leg_].end_us = now;
         legs_[leg_].end_tile = ctx.host_state.player_tile;
         ++leg_;
         leg_entered_ = false;
@@ -758,6 +776,10 @@ char *RouteWalker::report_json(Ctx &ctx) const {
     cJSON_AddNumberToObject(sj, "all_hexes", double(m.hexes_entered - b.hexes_entered));
     cJSON_AddNumberToObject(sj, "all_restarts", double(m.restarts - b.restarts));
 
+    /* the motion and camera trace (T1.1) */
+    cJSON_AddItemToObject(j, "motion", motion_json(tstats_));
+    cJSON_AddItemToObject(j, "camera", camera_json(tstats_));
+
     /* hitches */
     const Dist fd = dist(frame_ms_);
     cJSON *hj = cJSON_AddObjectToObject(j, "hitches");
@@ -895,6 +917,44 @@ std::string RouteWalker::report_md(Ctx &ctx) const {
                   num("restarts", "per_20_hexes"), num("restarts", "restarts"),
                   num("restarts", "hexes"));
     s += buf;
+    {
+        const TraceStats::Motion &tm = tstats_.motion;
+        if (tm.available)
+            std::snprintf(buf, sizeof buf,
+                          "| Pose drops per 20 hexes (steady legs) | %g (%llu in %llu hexes, %llu "
+                          "after a re-issue: %g per 20 hexes; all legs %llu events, %llu frames; "
+                          "reissue %llu, path end %llu, other %llu; shown samples %llu of %llu) "
+                          "|\n",
+                          tm.pose_drops.per_20_hexes,
+                          static_cast<unsigned long long>(tm.pose_drops.steady_events),
+                          static_cast<unsigned long long>(tm.pose_drops.steady_hexes),
+                          static_cast<unsigned long long>(tm.pose_drops.steady_reissue),
+                          tm.pose_drops.reissue_per_20_hexes,
+                          static_cast<unsigned long long>(tm.pose_drops.events),
+                          static_cast<unsigned long long>(tm.pose_drops.frames),
+                          static_cast<unsigned long long>(tm.pose_drops.reissue),
+                          static_cast<unsigned long long>(tm.pose_drops.path_end),
+                          static_cast<unsigned long long>(tm.pose_drops.other),
+                          static_cast<unsigned long long>(tm.shown_samples),
+                          static_cast<unsigned long long>(tm.shown_samples + tm.unshown_samples));
+        else
+            std::snprintf(buf, sizeof buf,
+                          "| Pose drops per 20 hexes (steady legs) | n/a (the host does not answer "
+                          "player.pose) |\n");
+        s += buf;
+        const TraceStats::Camera &tc = tstats_.camera;
+        std::snprintf(buf, sizeof buf,
+                      "| Camera steps per frame 0/1/2/3+ | %llu / %llu / %llu / %llu (multi-step "
+                      "%llu, centres %llu, foreign %llu) |\n",
+                      static_cast<unsigned long long>(tc.step_histogram[0]),
+                      static_cast<unsigned long long>(tc.step_histogram[1]),
+                      static_cast<unsigned long long>(tc.step_histogram[2]),
+                      static_cast<unsigned long long>(tc.step_histogram[3]),
+                      static_cast<unsigned long long>(tc.multi_step),
+                      static_cast<unsigned long long>(tc.centers),
+                      static_cast<unsigned long long>(tc.foreign));
+        s += buf;
+    }
     std::snprintf(buf, sizeof buf, "| Frame hitches (> 2x median %.1f ms) | %g, worst %.1f ms |\n",
                   num("hitches", "median_ms"), num("hitches", "count"), num("hitches", "worst_ms"));
     s += buf;
