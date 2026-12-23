@@ -1117,7 +1117,7 @@ Tier: MVP. No focus graph; the overlay shows only the skip prompt.
 |---|---|---|
 | Action wheel, shortcuts wheel | §2.4, §2.5 | MVP |
 | Controller settings (from Options, Y) | Wrapping focus list of adjusters and toggles; sub-pages for bindings, sticks, comfort, badges | MVP: a minimal page (glyph family, swap confirm/cancel, hold time, exploration control, rumble). T2: full remapping |
-| Controls help | One page per context, generated from the live binding data, so it cannot go stale | MVP |
+| Controls help | One section per context (contexts with identical tables share one, e.g. "Menus and screens"), generated from the live binding data, so it cannot go stale; glyphs and names are the physical inputs, so remaps and Southpaw show up. Ways in: Controller settings → "Controls help..." (Menu → Options → Y); any binding to `libscreen.open:help` (none by default); harness `open_screen help`. It lands on the section of the context it was opened from (through Options: the last play context) | MVP, built (T3.4) |
 | Nearby list | §4.3 | T3 |
 | Key palette | §3.9 | T2 |
 

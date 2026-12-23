@@ -1404,6 +1404,11 @@ void validate_snapshot(const Screen &s, const UiState &ui, int window_index, Que
             for (const Resolved &o : res) {
                 if (o.node == r.node || o.disabled || !rects_overlap(b, o.rect))
                     continue;
+                /* a node on exactly the same rect is an alternative shown in its place (the
+                   library pages stack one section at a time), not a neighbour */
+                if (o.rect.x == r.rect.x && o.rect.y == r.rect.y && o.rect.w == r.rect.w &&
+                    o.rect.h == r.rect.h)
+                    continue;
                 c.add(Check::BadgeOverlap, node_path(n, ".glyph"),
                       fmt("the '%s' badge of '%s' (anchor %s, %dx%d at %d,%d) covers '%s' in %s",
                           n.glyph.always.c_str(), n.id.c_str(), anchor_name(a), gw, gh, b.x, b.y,

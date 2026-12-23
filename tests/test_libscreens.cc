@@ -11,12 +11,15 @@
 #include "config/embedded.h"
 #include "focus/module.h"
 #include "focus/runtime.h"
+#include "focus/ui.h"
 #include "focus/validate.h"
 #include "tuning/tunables.h"
+#include "widgets/help.h"
 #include "widgets/libscreens.h"
 
 #include "cJSON.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <fstream>
@@ -78,7 +81,7 @@ std::string embedded_text(const char *path) {
 
 } // namespace
 
-TEST_CASE("libscreens: both pages compile and pass the static validator with the shipped data") {
+TEST_CASE("libscreens: every page compiles and passes the static validator with the shipped data") {
     Rig r;
     r.tick();
     const focus::GraphSet *set = focus::graphs(*r.ctx);
@@ -88,7 +91,7 @@ TEST_CASE("libscreens: both pages compile and pass the static validator with the
     std::string c = embedded_text("contexts.json"), b = embedded_text("bindings/default.json");
     REQUIRE(focus::load_contexts(&bd, c.data(), c.size(), "contexts.json", &rep));
     REQUIRE(focus::load_bindings(&bd, b.data(), b.size(), "bindings/default.json", &rep));
-    for (const char *id : {"lib_controller", "lib_tuning"}) {
+    for (const char *id : {"lib_controller", "lib_tuning", "lib_help"}) {
         const focus::Screen *s = set->find(id);
         REQUIRE_MESSAGE(s, id);
         focus::validate_screen(*s, &bd, &rep);
@@ -528,4 +531,321 @@ TEST_CASE("libscreens: a bound that names another tunable steps on its static ra
     CHECK(tval(r, "walk.run_off") == doctest::Approx(0.30));
     REQUIRE(libscreens::query_value(*r.ctx, "v_walk_run_off", &p1));
     CHECK(p1 < p0);
+}
+
+/* ---- Controls help (T3.4) ---------------------------------------------------------------- */
+
+namespace {
+
+/* Ticks until the help page has landed (its frame is up and the entry request applied). */
+void settle(Rig &r) {
+    for (int i = 0; i < 6; ++i)
+        r.tick();
+}
+
+std::string help_field(Rig &r, const char *key) {
+    const std::string js = state_json(r);
+    const size_t h = js.find("\"help\":{\"section\"");
+    if (h == std::string::npos)
+        return "";
+    const std::string k = std::string("\"") + key + "\":\"";
+    const size_t p = js.find(k, h);
+    if (p == std::string::npos)
+        return "";
+    const size_t a = p + k.size();
+    return js.substr(a, js.find('"', a) - a);
+}
+
+void in_world(Rig &r) {
+    r.fh.state.player_tile = 120;
+    r.tick();
+    r.tick();
+    REQUIRE(r.top() == "world.walk");
+}
+
+} // namespace
+
+TEST_CASE("libscreens: help lands on the section of the context it was opened from") {
+    SUBCASE("world.walk") {
+        Rig r;
+        in_world(r);
+        open_page(r, "help");
+        settle(r);
+        CHECK(screen(r) == "lib_help");
+        CHECK(focused(r) == "h_world_walk");
+        CHECK(help_field(r, "section") == "world_walk");
+    }
+    SUBCASE("combat.turn") {
+        Rig r;
+        r.fh.state.player_tile = 120;
+        r.set_conditions({"combat", "player_turn"});
+        r.tick();
+        r.tick();
+        REQUIRE(r.top() == "combat.turn");
+        open_page(r, "help");
+        settle(r);
+        CHECK(focused(r) == "h_combat_turn");
+    }
+    SUBCASE("inventory, through a binding of libscreen.open:help") {
+        Rig r(
+            {R"({"bindings":{"contexts":{"inventory":{"inputs":{"view":"libscreen.open:help"}}}}})"});
+        r.set_conditions({"inventory"});
+        r.tick();
+        r.tick();
+        REQUIRE(r.top() == "inventory");
+        r.click(FGP_BTN_BACK);
+        settle(r);
+        CHECK(libscreens::top_page(*r.ctx) == "help");
+        CHECK(focused(r) == "h_inventory");
+    }
+    SUBCASE("Options, Controller settings, Controls help: the last play context") {
+        Rig r;
+        in_world(r);
+        r.set_conditions({"options"});
+        r.tick();
+        REQUIRE(r.top() == "options");
+        r.click(FGP_BTN_NORTH);
+        r.tick();
+        REQUIRE(screen(r) == "lib_controller");
+        REQUIRE(focus::request_focus(*r.ctx, "b_settings_help", -1));
+        r.tick();
+        REQUIRE(focused(r) == "b_settings_help");
+        r.click(FGP_BTN_SOUTH);
+        settle(r);
+        CHECK(libscreens::top_page(*r.ctx) == "help");
+        CHECK(focused(r) == "h_world_walk");
+        CHECK(help_field(r, "origin") == "world.walk");
+    }
+    SUBCASE("over a menu screen with no play before: its own section") {
+        Rig r;
+        r.fh.screen_tag = "charselect";
+        r.tick();
+        REQUIRE(r.top() == "charselect");
+        open_page(r, "help");
+        settle(r);
+        CHECK(focused(r) == "h_mainmenu");
+    }
+}
+
+TEST_CASE("libscreens: help LB/RB and left/right change section; up/down ring; B closes back to "
+          "Controller settings") {
+    Rig r;
+    in_world(r);
+    open_page(r, "controller");
+    REQUIRE(focus::request_focus(*r.ctx, "b_settings_help", -1));
+    r.tick();
+    r.click(FGP_BTN_SOUTH);
+    settle(r);
+    REQUIRE(focused(r) == "h_world_walk");
+    const fgp::help::Table t = fgp::help::build(*r.ctx);
+    REQUIRE(t.sections.size() > 3);
+    REQUIRE(t.sections[0].id == "world_walk");
+    const std::string second = t.sections[1].id, last = t.sections.back().id;
+    const std::string first_row = "r_world_walk_" + t.sections[0].rows[0].id;
+    const std::string last_row = "r_world_walk_" + t.sections[0].rows.back().id;
+    /* left/right on the header */
+    r.click(FGP_BTN_DPAD_RIGHT);
+    CHECK(focused(r) == "h_" + second);
+    r.click(FGP_BTN_DPAD_LEFT);
+    CHECK(focused(r) == "h_world_walk");
+    r.click(FGP_BTN_DPAD_LEFT); /* wraps */
+    CHECK(focused(r) == "h_" + last);
+    r.click(FGP_BTN_DPAD_RIGHT);
+    CHECK(focused(r) == "h_world_walk");
+    /* down: the rows, then Close, then the header again */
+    r.click(FGP_BTN_DPAD_DOWN);
+    CHECK(focused(r) == first_row);
+    CHECK(help_field(r, "row") == t.sections[0].rows[0].text);
+    /* left/right on a row change section too */
+    r.click(FGP_BTN_DPAD_RIGHT);
+    CHECK(focused(r) == "h_" + second);
+    r.click(FGP_BTN_DPAD_LEFT);
+    CHECK(focused(r) == "h_world_walk");
+    r.click(FGP_BTN_DPAD_UP);
+    CHECK(focused(r) == "b_world_walk_back");
+    r.click(FGP_BTN_DPAD_UP);
+    CHECK(focused(r) == last_row);
+    r.click(FGP_BTN_DPAD_DOWN);
+    r.click(FGP_BTN_DPAD_DOWN);
+    CHECK(focused(r) == "h_world_walk");
+    /* A on a row does nothing */
+    r.click(FGP_BTN_DPAD_DOWN);
+    r.click(FGP_BTN_SOUTH);
+    CHECK(focused(r) == first_row);
+    CHECK(libscreens::top_page(*r.ctx) == "help");
+    /* LB/RB: the regions (the next section, where focus was last on it) */
+    r.click(FGP_BTN_RSHOULDER);
+    CHECK(focused(r) == "h_" + second); /* visited by left/right above */
+    r.click(FGP_BTN_LSHOULDER);
+    CHECK(focused(r) == first_row);
+    /* B closes back to Controller settings, on its button */
+    r.click(FGP_BTN_EAST);
+    r.tick();
+    CHECK(libscreens::top_page(*r.ctx) == "controller");
+    CHECK(focused(r) == "b_settings_help");
+}
+
+TEST_CASE("libscreens: help page rebuilds after Button layout = southpaw is applied on Done") {
+    Rig r({}, true, "/user");
+    in_world(r);
+    open_page(r, "help");
+    settle(r);
+    REQUIRE(focus::request_focus(*r.ctx, "r_world_walk_rb", -1));
+    r.tick();
+    CHECK(help_field(r, "glyph") == "rb");
+    const std::string row_before = help_field(r, "row");
+    r.click(FGP_BTN_EAST);
+    r.tick();
+    REQUIRE_FALSE(libscreens::any_open(*r.ctx));
+
+    open_page(r, "controller");
+    REQUIRE(focus::request_focus(*r.ctx, "c_layout", -1));
+    r.tick();
+    r.click(FGP_BTN_DPAD_RIGHT); /* default -> southpaw */
+    REQUIRE(focus::request_focus(*r.ctx, "b_settings_back", -1));
+    r.tick();
+    const uint32_t g0 = focus::graph_generation(*r.ctx);
+    r.click(FGP_BTN_SOUTH); /* Done applies the layout */
+    r.tick();
+    REQUIRE(std::string(fgp::bindings::preset(*r.ctx)) == "southpaw");
+    CHECK(focus::graph_generation(*r.ctx) > g0);
+
+    open_page(r, "help");
+    settle(r);
+    REQUIRE(focus::request_focus(*r.ctx, "r_world_walk_rb", -1));
+    r.tick();
+    CHECK(help_field(r, "row") == row_before); /* same action */
+    CHECK(help_field(r, "glyph") == "lb");     /* pressed with the other bumper */
+    CHECK(help_field(r, "input") == "LB");
+}
+
+TEST_CASE("libscreens: a variant change rebuilds the help graph without a config change") {
+    Rig r;
+    in_world(r);
+    open_page(r, "help");
+    settle(r);
+    const focus::GraphSet *set = focus::graphs(*r.ctx);
+    REQUIRE(set);
+    const focus::Screen *s = set->find("lib_help");
+    REQUIRE(s);
+    auto has = [](const focus::Screen *scr, const char *node) {
+        for (const focus::Node &n : scr->nodes)
+            if (n.id == node)
+                return true;
+        return false;
+    };
+    CHECK(has(s, "h_world_look"));
+    const uint32_t g0 = focus::graph_generation(*r.ctx);
+    const uint32_t cfg = fgp::config::generation(*r.ctx);
+    /* toggle camera: camera.look is bound nowhere, so the world.look section goes */
+    REQUIRE(fgp_tunable_set(r.ctx, "hold.camera_mode", 1) == FGP_OK);
+    r.tick();
+    r.tick();
+    r.tick();
+    CHECK(fgp::config::generation(*r.ctx) == cfg);
+    CHECK(focus::graph_generation(*r.ctx) > g0);
+    s = focus::graphs(*r.ctx)->find("lib_help");
+    REQUIRE(s);
+    CHECK_FALSE(has(s, "h_world_look"));
+    CHECK(screen(r) == "lib_help");
+}
+
+TEST_CASE("libscreens: help with a pending layout change shows the status line") {
+    Rig r;
+    in_world(r);
+    open_page(r, "controller");
+    REQUIRE(focus::request_focus(*r.ctx, "c_layout", -1));
+    r.tick();
+    r.click(FGP_BTN_DPAD_RIGHT);
+    REQUIRE(focus::request_focus(*r.ctx, "b_settings_help", -1));
+    r.tick();
+    r.click(FGP_BTN_SOUTH);
+    settle(r);
+    REQUIRE(libscreens::top_page(*r.ctx) == "help");
+    CHECK(state_json(r).find("Layout change applies on Done; this page shows the current one") !=
+          std::string::npos);
+    CHECK(std::string(fgp::bindings::preset(*r.ctx)) == "default");
+}
+
+TEST_CASE("libscreens: the help page fits a 640x480 screen and draws glyphs") {
+    Rig r;
+    r.fh.state.screen_w = 640;
+    r.fh.state.screen_h = 480;
+    in_world(r);
+    open_page(r, "help");
+    settle(r);
+    r.click(FGP_BTN_DPAD_DOWN); /* pad mode */
+    const fgp_draw_list *dl = fgp_get_draw_list(r.ctx);
+    int first_fill = 0;
+    while (first_fill < dl->cmd_count && dl->cmds[first_fill].op != FGP_DRAW_RECT_FILL)
+        ++first_fill;
+    REQUIRE(first_fill < dl->cmd_count);
+    const fgp_rect panel = dl->cmds[first_fill].rect;
+    CHECK(panel.y >= 0);
+    CHECK(panel.y + panel.h <= 480);
+    /* text (font cells) and button glyphs (the atlas): two images, all inside the panel */
+    std::vector<int> images;
+    for (int i = first_fill; i < dl->cmd_count; ++i) {
+        const fgp_draw_cmd &c = dl->cmds[i];
+        if (c.op != FGP_DRAW_GLYPH)
+            continue;
+        if (std::find(images.begin(), images.end(), c.image_id) == images.end())
+            images.push_back(c.image_id);
+        CHECK(c.rect.y >= panel.y);
+        CHECK(c.rect.y + c.rect.h <= panel.y + panel.h);
+        CHECK(c.rect.x + c.rect.w <= panel.x + panel.w);
+    }
+    CHECK(images.size() >= 2);
+    /* every section's panel stays inside the screen with large badges too */
+    REQUIRE(fgp_tunable_set(r.ctx, "overlay.large_badges", 1) == FGP_OK);
+    r.tick();
+    r.tick();
+    dl = fgp_get_draw_list(r.ctx);
+    first_fill = 0;
+    while (first_fill < dl->cmd_count && dl->cmds[first_fill].op != FGP_DRAW_RECT_FILL)
+        ++first_fill;
+    REQUIRE(first_fill < dl->cmd_count);
+    CHECK(dl->cmds[first_fill].rect.y + dl->cmds[first_fill].rect.h <= 480);
+}
+
+TEST_CASE("libscreens: every open page passes the live validator at 640x480") {
+    for (const std::string &page : libscreens::page_ids()) {
+        Rig r;
+        r.fh.state.screen_w = 640;
+        r.fh.state.screen_h = 480;
+        in_world(r);
+        open_page(r, page.c_str());
+        settle(r);
+        focus::UiState ui;
+        REQUIRE(focus::enumerate_ui(*r.ctx, &ui));
+        const focus::Screen *s = focus::graphs(*r.ctx)->find(("lib_" + page).c_str());
+        REQUIRE(s);
+        focus::Report rep;
+        focus::validate_snapshot(*s, ui, -1, nullptr, nullptr, "live", &rep);
+        INFO(page << ": " << rep.text());
+        /* the per-section Close buttons share one rect and all wear B: not an overlap */
+        CHECK(rep.errors() == 0);
+    }
+}
+
+TEST_CASE("libscreens: a help section with more than 16 rows is split into parts") {
+    /* three paddles bound in the world: Exploring has 17 rows */
+    Rig r({R"({"bindings":{"contexts":{"world":{"inputs":{
+             "paddle_l4":"camera.center","paddle_r4":"target.next","paddle_l5":"target.prev"}}}}})"});
+    in_world(r);
+    open_page(r, "help");
+    settle(r);
+    CHECK(focused(r) == "h_world_walk_1");
+    const std::string js = state_json(r);
+    CHECK(js.find("\"rows\":16") != std::string::npos);
+    r.click(FGP_BTN_DPAD_RIGHT);
+    CHECK(focused(r) == "h_world_walk_2");
+    r.click(FGP_BTN_DPAD_DOWN);
+    CHECK(focused(r) == "r_world_walk_2_stick_rs");
+    CHECK(help_field(r, "input") == "Right stick");
+    REQUIRE(focus::request_focus(*r.ctx, "r_world_walk_1_paddle_l4", -1));
+    r.tick();
+    CHECK(help_field(r, "glyph").empty()); /* no art: the name is drawn */
+    CHECK(help_field(r, "input") == "Paddle L4");
+    CHECK(help_field(r, "row") == "Centre on you");
 }

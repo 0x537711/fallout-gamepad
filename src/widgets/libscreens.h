@@ -4,7 +4,7 @@
 
 /*
  * Library-drawn screens (architecture §3.14, §3.15; UX §4.22, §7, §8.2): Controller settings
- * (minimal MVP page) and the Tuning page. Task T01.
+ * (minimal MVP page), the Tuning page (task T01) and Controls help (task T3.4).
  *
  * They are ordinary focus graphs driven by the focus runtime, checked by the validator and
  * walked by walk_graph, exactly like engine screens. What makes them "library" screens:
@@ -33,8 +33,22 @@
  * Entry points:
  *   in game    Options, Y (binding "libscreen.open:controller" in the `options` context;
  *              the S-xx options graph may use the tertiary activation lib:open:controller
- *              instead), then "Tuning..." on Controller settings.
- *   harness    `open_screen controller|tuning` (harness/script.h).
+ *              instead), then "Tuning..." or "Controls help..." on Controller settings. Any
+ *              binding to "libscreen.open:help" opens help directly (none by default).
+ *   harness    `open_screen controller|tuning|help` (harness/script.h).
+ *
+ * Controls help (page `help`, UX §4.22): the table of widgets/help.h, one section (region) per
+ * help section, split into parts of kHelpRowsPerPart rows. Each: a header (left/right and
+ * LB/RB: another section), one info row per binding row (left/right also change section; A does
+ * nothing), Close (B). A row draws the physical input's glyph (or its name), the text, and the
+ * focused row's detail on the description line. The model follows config, bindings and tunables
+ * generations; a rebuild with other node ids bumps sources_generation(), so the focus module
+ * recompiles (a session preset or a Tuning-page variant change). Entry: opened from a context,
+ * it lands on that context's section; from a help.via_menu context (Options) or from another
+ * page, on the last play context (the last base context outside `ui` while no page was open);
+ * else the first section. Opened while a Button layout / swap change is pending it says so on
+ * the status line (it shows the current layout). State JSON adds `help`: section, contexts,
+ * rows, origin, last_play, and for a focused row: row (text), glyph, input, detail.
  *
  * Tuning page (§3.15): one section (region) per tunable group, plus "presets" first. Rows
  * are adjusters (left/right one step, LT/RT ten steps; A flips a bool or cycles an enum; X
@@ -46,8 +60,9 @@
  *
  * Controller settings (minimal, UX §4.22): glyph family and style, button badges, large badges
  * (G02), hold time, rumble strength, button layout (binding preset), swap
- * confirm/cancel, Tuning..., Done (it wears B). Its values apply live and are saved when the page
- * closes: its own tunables into the user tuning file, layout and swap into the user settings file.
+ * confirm/cancel, Tuning..., Controls help..., Done (it wears B). Its values apply live and are
+ * saved when the page closes: its own tunables into the user tuning file, layout and swap into the
+ * user settings file.
  */
 #ifndef FGP_WIDGETS_LIBSCREENS_H
 #define FGP_WIDGETS_LIBSCREENS_H
@@ -68,6 +83,11 @@ constexpr int32_t kWindowBase = 0x46470100; /* "FG" + page index; engine windows
 /** Page ids, in no particular order. */
 const std::vector<std::string> &page_ids();
 
+/** Changes when a page model was rebuilt with other nodes than before (Controls help after a
+ *  preset, layer or variant change). The focus module recompiles its graphs when it differs.
+ *  Rebuilds a stale Controls help model first. */
+uint32_t sources_generation(Ctx &ctx);
+
 /** Screen documents of every library page for `profile`, added to `src` (the focus-graph
  *  compiler and fgp-validate call this). Needs the tunables registry of `ctx`. */
 void add_sources(Ctx &ctx, focus::SourceSet &src, const std::string &profile);
@@ -84,7 +104,7 @@ bool any_open(Ctx &ctx);
 /** The top page id, or "" when none is open. */
 std::string top_page(Ctx &ctx);
 
-/** Open a page on top ("controller", "tuning"). false for an unknown page. */
+/** Open a page on top ("controller", "tuning", "help"). false for an unknown page. */
 bool open(Ctx &ctx, const char *page);
 
 /** Close every page (no saving). */

@@ -2,7 +2,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-/* Library-drawn screens: Controller settings and the Tuning page. See libscreens.h. */
+/* Library-drawn screens: Controller settings, the Tuning page and Controls help. See
+   libscreens.h. */
 
 #include "widgets/libscreens.h"
 
@@ -17,6 +18,7 @@
 #include "pointer/arbiter.h"
 #include "tuning/report.h"
 #include "tuning/tunables.h"
+#include "widgets/help.h"
 
 #include "cJSON.h"
 
@@ -39,7 +41,13 @@ namespace {
 const char kVar[] = "libscreen";
 const char kPageController[] = "controller";
 const char kPageTuning[] = "tuning";
+const char kPageHelp[] = "help";
 constexpr int32_t kCodeBase = 1000;
+
+/* Look (not feel): a Controls help section with more rows than this is split into parts,
+   "<title> (1/2)", so a part fits the panel at 640x480. The shipped data's largest table has
+   about 14 rows. */
+constexpr int kHelpRowsPerPart = 16;
 
 /* Tunable groups in the order of architecture §3.15; groups not listed follow in declaration
    order. */
@@ -60,7 +68,7 @@ constexpr uint32_t kDim = 0x4A844AFFu;
 constexpr uint32_t kAmber = 0xFFB000FFu;
 constexpr uint32_t kBarBg = 0x1C301CFFu;
 
-enum class ItemKind { Header, Value, Button };
+enum class ItemKind { Header, Value, Button, Row };
 enum class ValKind { None, Tunable, PresetA, PresetB, Layout, Swap };
 
 struct Item {
@@ -71,6 +79,7 @@ struct Item {
     int section = -1;
     int slot = 0; /* values: row within the section; buttons: column */
     int tunable = -1;
+    int hsec = -1, hrow = -1; /* help rows: section and row of Model::help */
 };
 
 struct Section {
@@ -85,6 +94,11 @@ struct Model {
     std::vector<Section> secs;
     int max_values = 0, max_buttons = 0, button_cols = 0;
     int entry = -1;
+    /* Controls help: the table, the help section of each model section, the glyph height */
+    help::Table help;
+    std::vector<int> part_of;
+    int glyph_h = 0;
+    int lead_px = 0, lead_chars = 0; /* widest row glyph (px), longest name drawn instead */
     int find(const std::string &node) const {
         for (size_t i = 0; i < items.size(); ++i)
             if (items[i].node == node)
@@ -94,16 +108,7 @@ struct Model {
 };
 
 std::string sanitize(const std::string &s) {
-    std::string out;
-    for (char c : s) {
-        if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9'))
-            out += c;
-        else if (c >= 'A' && c <= 'Z')
-            out += static_cast<char>(c - 'A' + 'a');
-        else
-            out += '_';
-    }
-    return out;
+    return help::sanitize(s);
 }
 
 int add_item(Model &m, Item it) {
@@ -128,14 +133,15 @@ int add_value(Model &m, int sec, ValKind vk, const std::string &node, const std:
     return i;
 }
 
+/* The node id is b_<section>_<verb up to the first ':'> unless `node` names one. */
 void add_button(Model &m, int sec, const std::string &verb, const std::string &label,
-                const std::string &help) {
+                const std::string &help, const std::string &node = std::string()) {
     Section &s = m.secs[static_cast<size_t>(sec)];
     Item it;
     it.kind = ItemKind::Button;
     it.section = sec;
     std::string v = verb.substr(0, verb.find(':'));
-    it.node = "b_" + s.id + "_" + sanitize(v);
+    it.node = node.empty() ? "b_" + s.id + "_" + sanitize(v) : node;
     it.verb = verb;
     it.label = label;
     it.help = help;
@@ -237,14 +243,70 @@ void build_controller(Ctx &ctx, Model &m) {
     add_value(m, sec, ValKind::Swap, "c_swap", "Swap confirm/cancel", -1,
               "Positional A/B swap (UX §7 Remapping). Applies on Done");
     add_button(m, sec, "open:tuning", "Tuning...", "Every feel value, by group");
+    /* explicit id: the derived one (b_settings_open) is Tuning...'s, which scripts rely on */
+    add_button(m, sec, "open:help", "Controls help...", "What every button does, screen by screen",
+               "b_settings_help");
     add_button(m, sec, "back", "Done", "Close and save these settings");
     m.entry = m.secs[0].values.empty() ? m.secs[0].buttons[0] : m.secs[0].values[0];
+}
+
+/* Controls help (UX §4.22): one section per help section (split into parts of
+   kHelpRowsPerPart rows), each a header, its rows (info nodes) and Close. */
+void build_help(Ctx &ctx, Model &m) {
+    m.title = "CONTROLS HELP";
+    m.help = help::build(ctx);
+    int gw = 0, gh = 0;
+    if (overlay::hud::glyph_size(ctx, "a", &gw, &gh))
+        m.glyph_h = gh;
+    const char kHeaderHelp[] = "Left/right or LB/RB: another section";
+    for (size_t k = 0; k < m.help.sections.size(); ++k) {
+        const help::Section &hs = m.help.sections[k];
+        const int n = static_cast<int>(hs.rows.size());
+        const int parts = std::max(1, (n + kHelpRowsPerPart - 1) / kHelpRowsPerPart);
+        for (int p = 0; p < parts; ++p) {
+            std::string id = hs.id, title = hs.title;
+            if (parts > 1) {
+                id += "_" + std::to_string(p + 1);
+                title += " (" + std::to_string(p + 1) + "/" + std::to_string(parts) + ")";
+            }
+            const int sec = add_section(m, id, title, true);
+            m.items[static_cast<size_t>(m.secs[static_cast<size_t>(sec)].header)].help =
+                kHeaderHelp;
+            m.part_of.push_back(static_cast<int>(k));
+            for (int r = p * kHelpRowsPerPart; r < std::min(n, (p + 1) * kHelpRowsPerPart); ++r) {
+                const help::Row &row = hs.rows[static_cast<size_t>(r)];
+                int rw = 0, rh = 0;
+                if (!row.glyph.empty() && overlay::hud::glyph_size(ctx, row.glyph, &rw, &rh))
+                    m.lead_px = std::max(m.lead_px, rw);
+                else
+                    m.lead_chars = std::max(m.lead_chars, static_cast<int>(row.input_text.size()));
+                Item it;
+                it.kind = ItemKind::Row;
+                it.node = "r_" + id + "_" + row.id;
+                it.label = row.text;
+                it.help = row.detail;
+                it.section = sec;
+                it.hsec = static_cast<int>(k);
+                it.hrow = r;
+                it.slot = static_cast<int>(m.secs[static_cast<size_t>(sec)].values.size());
+                const int i = add_item(m, it);
+                m.secs[static_cast<size_t>(sec)].values.push_back(i);
+            }
+            add_button(m, sec, "back", "Close", "Close Controls help");
+        }
+    }
+    if (m.secs.empty()) { /* nothing bound anywhere: still a page that closes */
+        const int sec = add_section(m, "none", "No bound inputs", true);
+        m.part_of.push_back(-1);
+        add_button(m, sec, "back", "Close", "Close Controls help");
+    }
+    m.entry = m.secs[0].header;
 }
 
 /* ---- per-context state ------------------------------------------------------------------- */
 
 struct Cached {
-    uint32_t gen = 0;
+    uint32_t gen = 0, bind_gen = 0, tun_gen = 0;
     std::unique_ptr<Model> model;
 };
 
@@ -260,6 +322,11 @@ struct State {
        live A/B swap would turn the next press on the page into the other button. */
     std::string pend_layout; /* empty = unchanged */
     int pend_swap = -1;      /* -1 unchanged, else 0/1 */
+    /* Controls help entry: the context it was opened for, the last play context (base context
+       outside ui while no page was open), and a pending focus request on its section */
+    int help_origin = -1, last_play = -1;
+    int help_land = 0;    /* ticks left to retry the request, 0 = none pending */
+    uint32_t src_gen = 1; /* bumped when a rebuilt page has other nodes (sources_generation) */
 };
 
 State *st_of(Ctx &ctx);
@@ -270,7 +337,11 @@ const Model *model(Ctx &ctx, const std::string &page) {
         return nullptr;
     Cached &c = st->models[page];
     const uint32_t gen = config::generation(ctx);
-    if (!c.model || c.gen != gen) {
+    /* Controls help also follows the binding tables and the tunables (variants, hold times) */
+    const bool is_help = page == kPageHelp;
+    const uint32_t bgen = is_help ? bindings::generation(ctx) : 0;
+    const uint32_t tgen = is_help ? tunables::generation(ctx) : 0;
+    if (!c.model || c.gen != gen || c.bind_gen != bgen || c.tun_gen != tgen) {
         std::unique_ptr<Model> m(new (std::nothrow) Model());
         if (!m)
             return nullptr;
@@ -279,6 +350,8 @@ const Model *model(Ctx &ctx, const std::string &page) {
             build_tuning(ctx, *m);
         else if (page == kPageController)
             build_controller(ctx, *m);
+        else if (is_help)
+            build_help(ctx, *m);
         else
             return nullptr;
         for (const Section &s : m->secs) {
@@ -290,8 +363,18 @@ const Model *model(Ctx &ctx, const std::string &page) {
                 m->button_cols = std::max(m->button_cols, static_cast<int>(it.label.size()) + 2);
         if (m->entry < 0 && !m->items.empty())
             m->entry = 0;
+        /* other node ids than the graph compiled from the old model: recompile it */
+        if (c.model) {
+            bool same = c.model->items.size() == m->items.size();
+            for (size_t i = 0; same && i < m->items.size(); ++i)
+                same = c.model->items[i].node == m->items[i].node;
+            if (!same)
+                ++st->src_gen;
+        }
         c.model = std::move(m);
         c.gen = gen;
+        c.bind_gen = bgen;
+        c.tun_gen = tgen;
     }
     return c.model.get();
 }
@@ -718,10 +801,11 @@ void close_top(Ctx &ctx) {
 
 struct Layout {
     int s = 1, cw = 6, ch = 10, rh = 14, pad = 12;
+    int vrh = 14; /* value / help row height (help rows fit a glyph) */
     fgp_rect panel{0, 0, 0, 0};
     int x0 = 0, x1 = 0;
-    int y_title = 0, y_header = 0, y_rows = 0, y_buttons = 0, y_desc = 0, y_status = 0;
-    int c_val = 0, c_bar = 0, bar_w = 0, c_range = 0;
+    int y_title = 0, y_header = 0, y_also = 0, y_rows = 0, y_buttons = 0, y_desc = 0, y_status = 0;
+    int c_val = 0, c_bar = 0, bar_w = 0, c_range = 0, c_text = 0;
     std::vector<fgp_rect> rect; /* per item */
 };
 
@@ -739,16 +823,25 @@ Layout layout(const Model &m, int sw, int sh) {
     const int cols = 100;
     const int w = std::min(sw - 16, cols * L.cw + 2 * L.pad);
     const bool headers = !m.secs.empty() && m.secs[0].header >= 0;
-    const int rows = 1 + (headers ? 1 : 0) + m.max_values + m.max_buttons + 2 + 1;
-    const int h = rows * L.rh + 5 * 3 * L.s + L.pad;
+    const bool help = m.page == kPageHelp;
+    const int fixed = 1 + (headers ? 1 : 0) + (help ? 1 : 0) + m.max_buttons + 2 + 1;
+    const int gap = 3 * L.s;
+    L.vrh = L.rh;
+    if (help && m.max_values > 0) {
+        /* a row fits its glyph, unless that would push the panel off the screen (large
+           badges at 480 lines): then the glyphs overlap a little */
+        const int room = (sh - 8 - fixed * L.rh - 5 * gap - L.pad) / m.max_values;
+        L.vrh = std::max(L.rh, std::min(m.glyph_h + 2 * L.s, room));
+    }
+    const int h = fixed * L.rh + m.max_values * L.vrh + 5 * gap + L.pad;
     L.panel = {(sw - w) / 2, std::max(0, (sh - h) / 2), w, h};
     L.x0 = L.panel.x + L.pad;
     L.x1 = L.panel.x + L.panel.w - L.pad;
-    const int gap = 3 * L.s;
     L.y_title = L.panel.y + L.pad / 2;
     L.y_header = L.y_title + L.rh + gap;
-    L.y_rows = (headers ? L.y_header + L.rh : L.y_title + L.rh) + gap;
-    L.y_buttons = L.y_rows + m.max_values * L.rh + gap;
+    L.y_also = L.y_header + L.rh;
+    L.y_rows = (headers ? L.y_header + L.rh : L.y_title + L.rh) + (help ? L.rh : 0) + gap;
+    L.y_buttons = L.y_rows + m.max_values * L.vrh + gap;
     L.y_desc = L.y_buttons + m.max_buttons * L.rh + gap;
     L.y_status = L.y_desc + 2 * L.rh;
     const int inner = L.x1 - L.x0;
@@ -756,13 +849,15 @@ Layout layout(const Model &m, int sw, int sh) {
     L.c_bar = L.x0 + inner * 56 / 100;
     L.bar_w = inner * 15 / 100;
     L.c_range = L.x0 + inner * 74 / 100;
+    /* help: the text column starts after the widest glyph or input name of the page */
+    L.c_text = L.x0 + L.cw + std::max(m.lead_px, m.lead_chars * L.cw) + 2 * L.cw;
     L.rect.assign(m.items.size(), fgp_rect{0, 0, 0, 0});
     for (const Section &sec : m.secs) {
         if (sec.header >= 0)
             L.rect[static_cast<size_t>(sec.header)] = {L.x0, L.y_header, inner, L.rh};
         for (int i : sec.values)
             L.rect[static_cast<size_t>(i)] = {
-                L.x0, L.y_rows + m.items[static_cast<size_t>(i)].slot * L.rh, inner, L.rh};
+                L.x0, L.y_rows + m.items[static_cast<size_t>(i)].slot * L.vrh, inner, L.vrh};
         for (int i : sec.buttons)
             L.rect[static_cast<size_t>(i)] = {
                 L.x0, L.y_buttons + m.items[static_cast<size_t>(i)].slot * L.rh,
@@ -771,7 +866,8 @@ Layout layout(const Model &m, int sw, int sh) {
     return L;
 }
 
-/* The built-in font is ASCII: the section sign becomes "S", other UTF-8 sequences one "?". */
+/* The built-in font is ASCII: the section sign becomes "S", the middle dot "|", other UTF-8
+   sequences one "?". */
 std::string ascii(const std::string &in) {
     std::string s;
     for (size_t i = 0; i < in.size(); ++i) {
@@ -781,9 +877,8 @@ std::string ascii(const std::string &in) {
             continue;
         }
         size_t len = c >= 0xF0 ? 4 : c >= 0xE0 ? 3 : 2;
-        s += (c == 0xC2 && i + 1 < in.size() && static_cast<unsigned char>(in[i + 1]) == 0xA7)
-                 ? "S"
-                 : "?";
+        const unsigned char c2 = i + 1 < in.size() ? static_cast<unsigned char>(in[i + 1]) : 0;
+        s += c == 0xC2 && c2 == 0xA7 ? "S" : c == 0xC2 && c2 == 0xB7 ? "|" : "?";
         i += len - 1;
     }
     return s;
@@ -847,14 +942,56 @@ void draw(Ctx &ctx) {
         int w = static_cast<int>(right.size()) * L.cw;
         dl.text(sp, L.x1 - w, text_y(L, L.y_title), right.c_str(), kText, L.s);
     }
+    const bool help = m.page == kPageHelp;
+    if (help) {
+        const std::string right = std::string("preset: ") + bindings::preset(ctx);
+        const int w = static_cast<int>(right.size()) * L.cw;
+        dl.text(sp, L.x1 - w, text_y(L, L.y_title), right.c_str(), kText, L.s);
+    }
     if (sec.header >= 0) {
-        char buf[128];
-        std::snprintf(buf, sizeof buf, "<  %s  >", sec.title.c_str());
-        dl.text(sp, L.x0 + L.cw, text_y(L, L.y_header), buf, kAmber, L.s);
-        std::snprintf(buf, sizeof buf, "group %d / %d", shown + 1, static_cast<int>(m.secs.size()));
-        dl.text(sp, L.c_val, text_y(L, L.y_header), buf, kDim, L.s);
+        char buf[160];
+        if (help) {
+            std::snprintf(buf, sizeof buf, "<  %s  >", ascii(sec.title).c_str());
+            dl.text(sp, L.x0 + L.cw, text_y(L, L.y_header),
+                    fit(buf, L.c_range - L.x0 - 2 * L.cw, L.cw).c_str(), kAmber, L.s);
+        } else {
+            std::snprintf(buf, sizeof buf, "<  %s  >", sec.title.c_str());
+            dl.text(sp, L.x0 + L.cw, text_y(L, L.y_header), buf, kAmber, L.s);
+        }
+        std::snprintf(buf, sizeof buf, "%s %d / %d", help ? "section" : "group", shown + 1,
+                      static_cast<int>(m.secs.size()));
+        dl.text(sp, help ? L.c_range : L.c_val, text_y(L, L.y_header), buf, kDim, L.s);
+    }
+    if (help) {
+        const int k = m.part_of[static_cast<size_t>(shown)];
+        if (k >= 0)
+            dl.text(
+                sp, L.x0 + L.cw, text_y(L, L.y_also),
+                fit(m.help.sections[static_cast<size_t>(k)].also, L.x1 - L.x0 - L.cw, L.cw).c_str(),
+                kDim, L.s);
     }
     for (int i : sec.values) {
+        if (help) {
+            const Item &it = m.items[static_cast<size_t>(i)];
+            const fgp_rect &r = L.rect[static_cast<size_t>(i)];
+            const help::Row &row =
+                m.help.sections[static_cast<size_t>(it.hsec)].rows[static_cast<size_t>(it.hrow)];
+            const int ty = r.y + (r.h - L.ch) / 2;
+            int gw = 0, gh = 0;
+            int drawn = 0;
+            if (!row.glyph.empty() && overlay::hud::glyph_size(ctx, row.glyph, &gw, &gh))
+                drawn = overlay::hud::draw_glyph(ctx, row.glyph, r.x + L.cw, r.y + (r.h - gh) / 2,
+                                                 i == t.focused);
+            if (!drawn)
+                dl.text(sp, r.x + L.cw, ty,
+                        fit(row.input_text, L.c_text - r.x - 2 * L.cw, L.cw).c_str(), kText, L.s);
+            std::string text = row.text;
+            if (row.dim)
+                text += " " + m.help.dim_word;
+            dl.text(sp, L.c_text, ty, fit(text, L.x1 - L.c_text, L.cw).c_str(),
+                    row.dim ? kDim : kText, L.s);
+            continue;
+        }
         const Item &it = m.items[static_cast<size_t>(i)];
         const fgp_rect &r = L.rect[static_cast<size_t>(i)];
         ValueView v = view(ctx, it);
@@ -886,7 +1023,12 @@ void draw(Ctx &ctx) {
     if (t.focused >= 0) {
         const Item &it = m.items[static_cast<size_t>(t.focused)];
         std::string l1 = it.help, l2;
-        if (it.kind == ItemKind::Value) {
+        if (it.kind == ItemKind::Row) {
+            const help::Row &row =
+                m.help.sections[static_cast<size_t>(it.hsec)].rows[static_cast<size_t>(it.hrow)];
+            l1 = row.input_text + ": " + row.text;
+            l2 = row.detail;
+        } else if (it.kind == ItemKind::Value) {
             ValueView v = view(ctx, it);
             l2 = v.detail;
         }
@@ -967,6 +1109,28 @@ cJSON *graph(const Model &m) {
         }
         for (int i : s.values) {
             const Item &it = m.items[static_cast<size_t>(i)];
+            if (it.kind == ItemKind::Row) {
+                /* a help row: nothing to do on it; left/right change section as on the header */
+                const Section &prev = m.secs[static_cast<size_t>((si + nsec - 1) % nsec)];
+                const Section &next = m.secs[static_cast<size_t>((si + 1) % nsec)];
+                cJSON *n = cJSON_AddObjectToObject(nodes, it.node.c_str());
+                cJSON_AddStringToObject(n, "type", "info");
+                cJSON_AddStringToObject(n, "label", it.label.c_str());
+                cJSON *bind = cJSON_AddObjectToObject(n, "bind");
+                cJSON_AddNumberToObject(cJSON_AddObjectToObject(bind, "element"), "code_up",
+                                        it.code);
+                const int k = ring_pos(i);
+                cJSON_AddItemToObject(n, "edges",
+                                      edges(above(k), below(k),
+                                            nsec > 1 ? node_of(prev.header) : "edge",
+                                            nsec > 1 ? node_of(next.header) : "edge"));
+                cJSON *g = cJSON_AddObjectToObject(n, "glyph");
+                cJSON_AddStringToObject(g, "anchor", "none");
+                cJSON_AddStringToObject(g, "reason",
+                                        "a help row only shows a binding: it draws that "
+                                        "input's glyph itself and does nothing on A");
+                continue;
+            }
             cJSON *n = cJSON_AddObjectToObject(nodes, it.node.c_str());
             cJSON_AddStringToObject(n, "type", "adjuster");
             cJSON_AddStringToObject(n, "label", it.label.c_str());
@@ -1036,8 +1200,53 @@ bool ls_init(Ctx &ctx, void **state) {
     return true;
 }
 
+/* True when the chain from context `c` up contains `ui` (a menu screen, not play). */
+bool under_ui(Ctx &ctx, int c) {
+    for (int n = 0; c >= 0 && n <= context::count(ctx); ++n) {
+        const context::Def *d = context::def(ctx, c);
+        if (!d)
+            break;
+        if (d->id == "ui")
+            return true;
+        c = d->parent_index;
+    }
+    return false;
+}
+
+/* Land Controls help on the section of help_origin (once, when its frame is up). */
+void help_land(Ctx &ctx, State &st) {
+    if (!st.help_land || st.stack.empty() || st.stack.back() != kPageHelp)
+        return;
+    const Model *m = model(ctx, kPageHelp);
+    if (!m || m->secs.empty()) {
+        st.help_land = 0;
+        return;
+    }
+    const int k = help::section_of(m->help, st.help_origin);
+    size_t sec = 0;
+    for (size_t i = 0; k >= 0 && i < m->part_of.size(); ++i)
+        if (m->part_of[i] == k) {
+            sec = i;
+            break;
+        }
+    const int h = m->secs[sec].header;
+    focus::FocusInfo fi;
+    const bool on_page = focus::current(ctx, &fi) && fi.screen && fi.screen->id == "lib_help";
+    if (on_page && h >= 0 &&
+        focus::request_focus(ctx, m->items[static_cast<size_t>(h)].node.c_str(), -1)) {
+        st.help_land = 0;
+        return;
+    }
+    --st.help_land; /* the frame is not up yet: retry for a while */
+}
+
 void ls_tick(Ctx &ctx, void *p, uint64_t) {
     State &st = *static_cast<State *>(p);
+    if (st.stack.empty()) {
+        const int b = context::base(ctx);
+        if (b >= 0 && !under_ui(ctx, b))
+            st.last_play = b;
+    }
     for (const bindings::ActionEvent &e : bindings::actions(ctx)) {
         if (e.action->kind != bindings::ActKind::Named ||
             (e.phase != bindings::Phase::Press && e.phase != bindings::Phase::Tap))
@@ -1047,6 +1256,7 @@ void ls_tick(Ctx &ctx, void *p, uint64_t) {
         if (n.compare(0, sizeof kOpen - 1, kOpen) == 0)
             open(ctx, n.c_str() + sizeof kOpen - 1);
     }
+    help_land(ctx, st);
     if (!st.stack.empty())
         draw(ctx);
 }
@@ -1074,6 +1284,36 @@ void ls_dump(Ctx &ctx, void *p, cJSON *obj) {
             it->second < static_cast<int>(t.m->secs.size()))
             cJSON_AddStringToObject(obj, "section",
                                     t.m->secs[static_cast<size_t>(it->second)].id.c_str());
+        if (t.m->page == kPageHelp) {
+            cJSON *h = cJSON_AddObjectToObject(obj, "help");
+            const int shown = it != st.shown.end() ? it->second : 0;
+            if (shown >= 0 && shown < static_cast<int>(t.m->secs.size())) {
+                const Section &sec = t.m->secs[static_cast<size_t>(shown)];
+                cJSON_AddStringToObject(h, "section", sec.id.c_str());
+                const int k = t.m->part_of[static_cast<size_t>(shown)];
+                cJSON *cs = cJSON_AddArrayToObject(h, "contexts");
+                if (k >= 0)
+                    for (const std::string &c :
+                         t.m->help.sections[static_cast<size_t>(k)].context_ids)
+                        cJSON_AddItemToArray(cs, cJSON_CreateString(c.c_str()));
+                cJSON_AddNumberToObject(h, "rows", static_cast<double>(sec.values.size()));
+            }
+            cJSON_AddStringToObject(h, "origin", context::id_of(ctx, st.help_origin));
+            cJSON_AddStringToObject(h, "last_play", context::id_of(ctx, st.last_play));
+            cJSON_AddNumberToObject(h, "signature_lo",
+                                    static_cast<double>(t.m->help.signature & 0xFFFFFFFFu));
+            const Item *fr = t.focused >= 0 ? &t.m->items[static_cast<size_t>(t.focused)] : nullptr;
+            if (fr && fr->kind == ItemKind::Row) {
+                const help::Row &row = t.m->help.sections[static_cast<size_t>(fr->hsec)]
+                                           .rows[static_cast<size_t>(fr->hrow)];
+                cJSON_AddStringToObject(h, "row", row.text.c_str());
+                cJSON_AddStringToObject(h, "glyph", row.glyph.c_str());
+                cJSON_AddStringToObject(h, "input", row.input_text.c_str());
+                cJSON_AddStringToObject(h, "detail", row.detail.c_str());
+            } else {
+                cJSON_AddStringToObject(h, "row", "");
+            }
+        }
         if (t.focused >= 0) {
             const Item &item = t.m->items[static_cast<size_t>(t.focused)];
             cJSON_AddStringToObject(obj, "item", item.node.c_str());
@@ -1121,8 +1361,16 @@ State *st_of(Ctx &ctx) {
 } // namespace
 
 const std::vector<std::string> &page_ids() {
-    static const std::vector<std::string> kIds = {kPageController, kPageTuning};
+    static const std::vector<std::string> kIds = {kPageController, kPageTuning, kPageHelp};
     return kIds;
+}
+
+uint32_t sources_generation(Ctx &ctx) {
+    State *st = st_of(ctx);
+    if (!st)
+        return 0;
+    model(ctx, kPageHelp); /* rebuilt here when the bindings or tunables changed */
+    return st->src_gen;
 }
 
 std::string screen_json(Ctx &ctx, const std::string &page) {
@@ -1203,6 +1451,18 @@ bool open(Ctx &ctx, const char *page) {
     }
     if (!st->stack.empty() && st->stack.back() == page)
         return true;
+    if (!std::strcmp(page, kPageHelp)) {
+        /* Entry section: the context help was opened for; through a menu (help.via_menu) or
+           from another page, the last play context; neither known: the first section. */
+        const Model *m = model(ctx, kPageHelp);
+        const int b = context::base(ctx);
+        const bool via_menu = m && std::find(m->help.via_menu.begin(), m->help.via_menu.end(),
+                                             context::id_of(ctx, b)) != m->help.via_menu.end();
+        st->help_origin = st->stack.empty() && b >= 0 && !via_menu ? b : st->last_play;
+        st->help_land = 60;
+        if (!st->pend_layout.empty() || st->pend_swap >= 0)
+            set_status(ctx, "Layout change applies on Done; this page shows the current one");
+    }
     /* a page already open further down: back to it */
     auto it = std::find(st->stack.begin(), st->stack.end(), page);
     if (it != st->stack.end())

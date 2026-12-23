@@ -54,7 +54,7 @@ if(Python3_Interpreter_FOUND)
            ${PROJECT_SOURCE_DIR}/tools/check-data-schemas.py ${PROJECT_SOURCE_DIR}/data
            tunables:tunables.json "preset:presets/*.json"
            contexts:contexts.json "bindings:bindings/*.json" hex:profiles/hex.json
-           "wheel:wheels/*.json")
+           "wheel:wheels/*.json" help:help.json)
   set_tests_properties(data-schemas PROPERTIES SKIP_RETURN_CODE 77)
 endif()
 

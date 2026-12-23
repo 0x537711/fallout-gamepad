@@ -89,7 +89,9 @@ codes. It is what you bind against, and the validator uses it to check coverage.
 - **`context`.** Use the context id whose rule in `data/contexts.json` matches your screen tag or
   condition. If no rule matches, the base context becomes `fallback`: X, Y, LB and RB then
   belong to the fallback ladder and your graph's X/Y/LB/RB do nothing. Adding a rule is a data
-  change to `contexts.json`; keep it to one line.
+  change to `contexts.json`; keep it to one line. A context with a rule (or an overlay whose
+  `pushed_by` action is bound) gets its own Controls help section unless its table equals another
+  one's; name it with `help.contexts.<id>.title` in your data (else the page shows the id).
 - **`match`.** The fields are `screen_tag`, `window_tag`, `window_size`, `modal`, `conditions`
   and `has_element`. The top-most window that matches gets the graph. A popup is its own screen
   with `"modal": true` and its own `window_tag`. It is pushed over the parent, and the parent

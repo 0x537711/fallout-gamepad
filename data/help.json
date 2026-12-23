@@ -1,0 +1,357 @@
+{
+  "$schema": "schema/help.schema.json",
+  "version": 1,
+  "about": "Words of the Controls help page (UX §4.22, widgets/help.h): labels for actions, stick roles, gesture slots and inputs, the input groups that share one row, the context titles, hidden contexts and the screens help is opened through (via_menu: help opened from there shows the last play context). Every layer's \"help\" object is merged key by key, so a mod or user layer can relabel or translate any string (the built-in page font is ASCII for now). On menu screens X and Y mean what the screen's own badge words say. Data: CC0.",
+  "help": {
+    "actions": {
+      "nav.up": "Up",
+      "nav.down": "Down",
+      "nav.left": "Left",
+      "nav.right": "Right",
+      "nav.up,nav.down,nav.left,nav.right": "Move focus",
+      "nav.left,nav.right": "Focus left / right",
+      "nav.up,nav.down": "Focus up / down",
+      "nav.activate": "Choose",
+      "nav.back": "Back",
+      "nav.secondary": "Second action (see the badge)",
+      "nav.tertiary": "Third action (see the badge)",
+      "nav.region_prev": "Previous area",
+      "nav.region_next": "Next area",
+      "nav.page_up": "Page up",
+      "nav.page_down": "Page down",
+      "nav.scroll_up": "Scroll up",
+      "nav.scroll_down": "Scroll down",
+      "nav.scroll_up,nav.scroll_down": "Scroll the text",
+      "nav.commit": "Confirm the screen (Done, Offer)",
+      "nav.hold_menu": "Item menu",
+      "log.focus": "Message log",
+      "world.move": "Walk",
+      "world.interact": "Use or talk",
+      "world.cancel": "Stop, or cancel",
+      "world.look": "Look at it",
+      "dest.move": "Move the destination hex",
+      "camera.look": "Look around",
+      "camera.look_toggle": "Look around (press again to stop)",
+      "camera.center": "Centre on you",
+      "target.prev": "Previous thing",
+      "target.next": "Next thing",
+      "target.prev,target.next": "Previous / next thing",
+      "select.browse": "Browse things",
+      "select.cancel": "Stop browsing",
+      "select.page_prev": "Previous group",
+      "select.page_next": "Next group",
+      "select.page_prev,select.page_next": "Previous / next group",
+      "attack.fire": "Attack",
+      "attack.aimed": "Aimed shot",
+      "radial.open:object": "Action wheel",
+      "radial.open:shortcuts": "Shortcuts wheel",
+      "radial.open:item": "Item wheel",
+      "radial.pick": "Pick",
+      "radial.close": "Close the wheel",
+      "targeting.confirm": "Confirm the target",
+      "targeting.cancel": "Cancel",
+      "combat.end": "End turn",
+      "combat.end_turn_ask": "End turn (asks first)",
+      "worldmap.activate": "Enter the place, or travel",
+      "worldmap.cancel": "Stop travelling",
+      "worldmap.town": "Town map",
+      "worldmap.place_prev": "Previous place",
+      "worldmap.place_next": "Next place",
+      "worldmap.place_prev,worldmap.place_next": "Previous / next place",
+      "osk.type": "Type the key",
+      "osk.backspace": "Backspace",
+      "osk.space": "Space",
+      "osk.shift": "Shift",
+      "osk.caret_left": "Caret left",
+      "osk.caret_right": "Caret right",
+      "osk.done": "Done",
+      "osk.close": "Close the keyboard",
+      "fallback.digit": "Number keys",
+      "fallback.right_click": "Right click",
+      "movie.skip:key:escape": "Skip (press twice)",
+      "libscreen.open:controller": "Controller settings",
+      "libscreen.open:tuning": "Tuning",
+      "libscreen.open:help": "Controls help",
+      "host:swap_hands": "Swap hands",
+      "host:attack_mode": "Attack mode",
+      "host:sneak": "Sneak",
+      "host:reload": "Reload",
+      "host:combat_button": "Enter combat",
+      "host:use_active_item": "Use the item in hand",
+      "host:inventory": "Inventory",
+      "host:options": "Options",
+      "host:end_turn": "End turn",
+      "host:end_combat": "End combat",
+      "key:escape": "Escape",
+      "key:return": "Enter"
+    },
+    "roles": {
+      "walk": "Walk",
+      "dest": "Move the destination hex",
+      "select": "Browse things",
+      "pan": "Pan the view",
+      "scroll": "Scroll",
+      "wheel": "Steer the wheel",
+      "steer_party": "Steer the party"
+    },
+    "slots": {
+      "press": "",
+      "tap": "Tap",
+      "hold": "Hold",
+      "hold_confirm": "Hold",
+      "wheel": "Hold",
+      "held": "Hold"
+    },
+    "inputs": {
+      "a": "A",
+      "b": "B",
+      "x": "X",
+      "y": "Y",
+      "view": "View",
+      "guide": "Guide",
+      "menu": "Menu",
+      "l3": "L3",
+      "r3": "R3",
+      "lb": "LB",
+      "rb": "RB",
+      "dpad_up": "D-pad up",
+      "dpad_down": "D-pad down",
+      "dpad_left": "D-pad left",
+      "dpad_right": "D-pad right",
+      "misc1": "Misc",
+      "paddle_l4": "Paddle L4",
+      "paddle_r4": "Paddle R4",
+      "paddle_l5": "Paddle L5",
+      "paddle_r5": "Paddle R5",
+      "touchpad": "Touchpad",
+      "lt": "LT",
+      "rt": "RT",
+      "ls_up": "Left stick up",
+      "ls_down": "Left stick down",
+      "ls_left": "Left stick left",
+      "ls_right": "Left stick right",
+      "rs_up": "Right stick up",
+      "rs_down": "Right stick down",
+      "rs_left": "Right stick left",
+      "rs_right": "Right stick right",
+      "ls_click": "L3",
+      "rs_click": "R3",
+      "dpad": "D-pad",
+      "dpad_lr": "D-pad left/right",
+      "dpad_ud": "D-pad up/down",
+      "ls": "Left stick",
+      "rs": "Right stick"
+    },
+    "words": {
+      "hold": "hold {ms} ms ({key})",
+      "repeat": "repeats while held",
+      "steers": "{stick} steers",
+      "either": "either stick steers",
+      "toggle": "stays open; {a} picks",
+      "also": "Also: ",
+      "dim": "(not in this game)"
+    },
+    "groups": [
+      {
+        "id": "dpad",
+        "inputs": [
+          "dpad_up",
+          "dpad_down",
+          "dpad_left",
+          "dpad_right"
+        ],
+        "glyph": "dpad"
+      },
+      {
+        "id": "ls",
+        "inputs": [
+          "ls_up",
+          "ls_down",
+          "ls_left",
+          "ls_right"
+        ],
+        "glyph": "ls"
+      },
+      {
+        "id": "dpad_lr",
+        "inputs": [
+          "dpad_left",
+          "dpad_right"
+        ],
+        "glyph": "dpad_lr"
+      },
+      {
+        "id": "dpad_ud",
+        "inputs": [
+          "dpad_up",
+          "dpad_down"
+        ],
+        "glyph": "dpad_ud"
+      },
+      {
+        "id": "rs",
+        "inputs": [
+          "rs_up",
+          "rs_down"
+        ],
+        "glyph": "rs"
+      }
+    ],
+    "contexts": {
+      "global": {
+        "title": "Everywhere"
+      },
+      "world": {
+        "title": "Map view"
+      },
+      "world.walk": {
+        "title": "Exploring",
+        "actions": {
+          "attack.fire": "Use the item in hand",
+          "attack.aimed": "Nothing out of combat"
+        }
+      },
+      "combat.turn": {
+        "title": "Combat: your turn"
+      },
+      "combat.wait": {
+        "title": "Combat: another's turn"
+      },
+      "targeting.attack": {
+        "title": "Choosing a target to attack"
+      },
+      "targeting.use": {
+        "title": "Choosing a target for an item or skill"
+      },
+      "world.look": {
+        "title": "While {held} is held"
+      },
+      "world.select": {
+        "title": "While browsing things"
+      },
+      "radial.object": {
+        "title": "Action wheel open"
+      },
+      "radial.shortcuts": {
+        "title": "Shortcuts wheel open"
+      },
+      "radial.item": {
+        "title": "Item wheel open"
+      },
+      "ui": {
+        "title": "Menus and screens"
+      },
+      "mainmenu": {
+        "title": "Main menu"
+      },
+      "charselect": {
+        "title": "Character selection"
+      },
+      "editor": {
+        "title": "Character editor"
+      },
+      "perk": {
+        "title": "Perk choice"
+      },
+      "options": {
+        "title": "Options"
+      },
+      "prefs": {
+        "title": "Preferences"
+      },
+      "saveload": {
+        "title": "Save and load"
+      },
+      "dialog": {
+        "title": "Dialogue"
+      },
+      "review": {
+        "title": "Dialogue review"
+      },
+      "barter": {
+        "title": "Barter"
+      },
+      "inventory": {
+        "title": "Inventory"
+      },
+      "loot": {
+        "title": "Loot"
+      },
+      "counter": {
+        "title": "Quantity"
+      },
+      "itempicker": {
+        "title": "Use an item on"
+      },
+      "skilldex": {
+        "title": "Skilldex"
+      },
+      "calledshot": {
+        "title": "Aimed shot"
+      },
+      "pipboy": {
+        "title": "Pip-Boy"
+      },
+      "automap": {
+        "title": "Automap"
+      },
+      "worldmap": {
+        "title": "World map"
+      },
+      "townmap": {
+        "title": "Town map"
+      },
+      "elevator": {
+        "title": "Elevator"
+      },
+      "dbox": {
+        "title": "Message boxes"
+      },
+      "osk": {
+        "title": "On-screen keyboard"
+      },
+      "libscreen": {
+        "title": "Settings pages"
+      },
+      "movie": {
+        "title": "Movies",
+        "actions": {
+          "key:escape": "Skip"
+        }
+      },
+      "slides": {
+        "title": "Ending slides",
+        "actions": {
+          "key:escape": "Skip"
+        }
+      },
+      "death": {
+        "title": "Death screen",
+        "actions": {
+          "key:escape": "Continue"
+        }
+      },
+      "credits": {
+        "title": "Credits",
+        "actions": {
+          "key:escape": "Leave"
+        }
+      },
+      "fallback": {
+        "title": "Other screens",
+        "actions": {
+          "key:escape": "Escape (the game's own key)",
+          "key:return": "Enter (the game's own key)"
+        }
+      }
+    },
+    "hidden": [
+      "osk"
+    ],
+    "via_menu": [
+      "options",
+      "prefs",
+      "libscreen"
+    ]
+  }
+}

@@ -6,8 +6,9 @@
  * HUD (G02, redesigned in G02c by owner decision 2026-12-19; UX §6.1-6.4, architecture §3.16):
  * glyph badges next to what the player can act on, and toasts. There is no hint bar: no list
  * of button bindings anywhere, only glyphs on the focused thing and on buttons with a direct
- * shortcut. Module `hud` runs after every module that decides what is focused or bound this
- * tick and just before `overlay` publishes the draw list.
+ * shortcut. (The one exception is the Controls help page, which the player opens on purpose:
+ * widgets/help.h, libscreens page `help`.) Module `hud` runs after every module that decides what
+ * is focused or bound this tick and just before `overlay` publishes the draw list.
  *
  * GLYPHS. Every glyph is a binding input, mapped to the physical button the pad must press
  * (bindings::physical_input, so remaps and the confirm/cancel swap show the right button), drawn

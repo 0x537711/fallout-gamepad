@@ -144,6 +144,12 @@ const Binding *lookup_in(Ctx &ctx, int context_index, int input);
 
 /** Logical role of a stick in the active chain (never Inherit; Off when nothing says). */
 Role stick_role(Ctx &ctx, Stick logical);
+/** Logical role of a stick for the chain that starts at context `index` (as lookup_in). */
+Role stick_role_in(Ctx &ctx, int context_index, Stick logical);
+
+/** Changes at every (re)load of the binding tables: preset, layers, contexts or tunables
+ *  (variants). Consumers that cache something built from the tables compare it. */
+uint32_t generation(Ctx &ctx);
 /** The stick (after remapping) that has `role` now, from the merged device state. false (and
  *  0, 0) when no stick has the role. */
 bool stick(Ctx &ctx, Role role, float *x, float *y);
@@ -166,6 +172,14 @@ int physical_input(Ctx &ctx, int logical, bool *right_stick);
 
 /** true when the active bindings swap the sticks (swap_sticks, e.g. the southpaw preset). */
 bool sticks_swapped(Ctx &ctx);
+
+/** The physical input name a pad must press for logical `input`: the full inverse of the
+ *  remap and swap_sticks (frame_filter). Under swap_sticks the logical left-stick directions
+ *  come from the right stick ("rs_up", "rs_down", "rs_left", "rs_right"; these four are not
+ *  input names) and the logical right-stick up/down from the left stick ("ls_up", "ls_down");
+ *  L3 and R3 swap. *right_stick is set when the physical input is on the right stick. "" when
+ *  no physical input maps there. The Controls help page names inputs with it. */
+std::string physical_name(Ctx &ctx, int logical, bool *right_stick);
 
 /** Input index by name ("a", "dpad_up", "lt", "ls_left", ...) or -1. */
 int input_index(const char *name);

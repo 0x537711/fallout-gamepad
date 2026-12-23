@@ -585,6 +585,16 @@ int find(Ctx &ctx, const char *id) {
     return it == st->index.end() ? -1 : it->second;
 }
 
+bool resolvable(Ctx &ctx, int i) {
+    State *st = st_of(ctx);
+    if (!st)
+        return false;
+    for (const Rule &r : st->rules)
+        if (r.context == i)
+            return true;
+    return false;
+}
+
 const char *id_of(Ctx &ctx, int i) {
     const Def *d = def(ctx, i);
     return d ? d->id.c_str() : "";

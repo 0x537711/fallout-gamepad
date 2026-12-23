@@ -96,7 +96,8 @@ const char *const kVocabulary[] = {"nav.up",
                                    "fallback.digit",
                                    "fallback.right_click",
                                    "libscreen.open:controller",
-                                   "libscreen.open:tuning"};
+                                   "libscreen.open:tuning",
+                                   "libscreen.open:help"};
 
 struct CmdName {
     const char *name;
@@ -141,6 +142,7 @@ struct State {
     std::vector<Issue> issues;
     std::set<std::string> logged;
     uint32_t cfg_gen = 0, ctx_data_gen = 0, tun_gen = 0, chain_gen = 0;
+    uint32_t generation = 0; /* bumped by every load() */
     bool loaded = false;
     bool specs_dirty = true;
 
@@ -865,6 +867,7 @@ void load(Ctx &ctx, State &st) {
     log_issues(ctx, st);
     st.loaded = true;
     st.specs_dirty = true;
+    ++st.generation;
 }
 
 const Binding *find_binding(State &st, int32_t id) {
@@ -1410,6 +1413,19 @@ Role stick_role(Ctx &ctx, Stick s) {
     return Role::Off;
 }
 
+Role stick_role_in(Ctx &ctx, int context_index, Stick s) {
+    State *st = st_of(ctx);
+    if (!st || st->roles.empty() || context_index < 0 ||
+        size_t(context_index) * kSticks >= st->roles.size())
+        return Role::Off;
+    return role_in_chain(*st, ctx, context_index, int(s));
+}
+
+uint32_t generation(Ctx &ctx) {
+    State *st = st_of(ctx);
+    return st ? st->generation : 0;
+}
+
 bool stick(Ctx &ctx, Role role, float *x, float *y) {
     State *st = st_of(ctx);
     float ox = 0, oy = 0;
@@ -1491,6 +1507,41 @@ int physical_input(Ctx &ctx, int logical, bool *right_stick) {
 bool sticks_swapped(Ctx &ctx) {
     const State *st = st_of(ctx);
     return st && st->swap_sticks;
+}
+
+std::string physical_name(Ctx &ctx, int logical, bool *right_stick) {
+    State *st = st_of(ctx);
+    if (right_stick)
+        *right_stick = false;
+    if (logical < 0 || logical >= kInputs)
+        return std::string();
+    /* frame_filter: logical = remap[swap(physical)]. Undo the remap first, then the swap. */
+    int p = logical;
+    if (st && st->remapped) {
+        p = -1;
+        for (int i = 0; i < kInputs && p < 0; ++i)
+            if (st->remap[i] == logical)
+                p = i;
+        if (p < 0)
+            return std::string();
+    }
+    if (st && st->swap_sticks) {
+        static const char *const kRsDirs[] = {"rs_up", "rs_down", "rs_left", "rs_right"};
+        if (p >= gesture::kLsUp && p <= gesture::kLsRight) {
+            if (right_stick)
+                *right_stick = true;
+            return kRsDirs[p - gesture::kLsUp]; /* the right stick's direction */
+        }
+        if (p == gesture::kRsUp)
+            return gesture::input_name(gesture::kLsUp); /* the left stick's menu direction */
+        if (p == gesture::kRsDown)
+            return gesture::input_name(gesture::kLsDown);
+        if (p == FGP_BTN_LSTICK || p == FGP_BTN_RSTICK)
+            p = p == FGP_BTN_LSTICK ? FGP_BTN_RSTICK : FGP_BTN_LSTICK;
+    }
+    if (right_stick)
+        *right_stick = p == gesture::kRsUp || p == gesture::kRsDown;
+    return gesture::input_name(p);
 }
 
 void close_wheels(Ctx &ctx) {

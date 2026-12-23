@@ -78,7 +78,7 @@ jobs:
       - name: Data schemas
         run: |
           set -eu
-          set -- tunables:tunables.json "preset:presets/*.json" "wheel:wheels/*.json"
+          set -- tunables:tunables.json "preset:presets/*.json" "wheel:wheels/*.json" help:help.json
           if ls data/screens/*/*.json >/dev/null 2>&1; then set -- "$@" "screen:screens/*/*.json"; fi
           if ls snapshots/*/*.json >/dev/null 2>&1; then set -- "$@" "snapshot:$PWD/snapshots/*/*.json"; fi
           python3 tools/check-data-schemas.py data "$@"

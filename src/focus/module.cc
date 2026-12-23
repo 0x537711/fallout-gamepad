@@ -26,6 +26,7 @@ struct State {
     std::unique_ptr<const GraphSet> set;
     std::vector<Diag> diags;
     uint32_t config_generation = 0;
+    uint32_t lib_generation = 0; /* libscreens::sources_generation at the last compile */
     uint32_t generation = 0;
     std::vector<std::string> disabled; /* screen ids left out (set_screen_enabled) */
     bool dirty = false;                /* disabled changed: recompile at the next tick */
@@ -67,7 +68,8 @@ void compile(Ctx &ctx, State &st) {
                           cJSON_Duplicate(s, 1));
         }
     }
-    libscreens::add_sources(ctx, src, ctx.profile); /* Controller settings, Tuning page */
+    libscreens::add_sources(ctx, src, ctx.profile); /* Controller settings, Tuning, help */
+    st.lib_generation = libscreens::sources_generation(ctx);
     CompileOptions opt;
     opt.user = &ctx;
     opt.resolve_key = resolve_key_cb;
@@ -99,7 +101,10 @@ void fg_start(Ctx &ctx, void *state) {
 
 void fg_tick(Ctx &ctx, void *state, uint64_t) {
     State &st = *static_cast<State *>(state);
-    if (st.generation && (st.dirty || config::generation(ctx) != st.config_generation))
+    /* libscreens: Controls help is rebuilt from the bindings, which change without a config
+       change (session preset, a Tuning-page variant) */
+    if (st.generation && (st.dirty || config::generation(ctx) != st.config_generation ||
+                          libscreens::sources_generation(ctx) != st.lib_generation))
         compile(ctx, st);
 }
 

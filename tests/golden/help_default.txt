@@ -1,0 +1,183 @@
+== world_walk: Exploring
+   contexts: world.walk
+   dpad_lr [dpad_lr] D-pad left/right | Previous / next thing | repeats while held
+   a [a] A | Tap: Use or talk  ·  Hold: Action wheel | hold 300 ms (hold.action_wheel_ms); Left stick steers
+   b [b] B | Stop, or cancel
+   x [x] X | Reload
+   y [y] Y | Tap: Look at it  ·  Hold: Enter combat | hold 600 ms (hold.enter_combat_ms)
+   view [view] View | Tap: Inventory  ·  Hold: Message log | hold 300 ms (hold.face_ms)
+   menu [menu] Menu | Tap: Options  ·  Hold: Shortcuts wheel | hold 300 ms (hold.face_ms); either stick steers
+   rb [rb] RB | Hold: Action wheel | hold 300 ms (hold.face_ms); Right stick steers
+   dpad_up [dpad_up] D-pad up | Swap hands
+   dpad_down [dpad_down] D-pad down | Tap: Attack mode  ·  Hold: Sneak | hold 300 ms (hold.face_ms)
+   lt [lt] LT | Tap: Centre on you  ·  Hold: Look around | hold 300 ms (camera.tap_ms)
+   rt [rt] RT | Tap: Use the item in hand  ·  Hold: Nothing out of combat | hold 450 ms (hold.rt_ms)
+   stick_ls [ls] Left stick | Walk
+   stick_rs [rs] Right stick | Browse things
+== combat_turn: Combat: your turn
+   contexts: combat.turn
+   dpad_lr [dpad_lr] D-pad left/right | Previous / next thing | repeats while held
+   a [a] A | Tap: Use or talk  ·  Hold: Action wheel | hold 300 ms (hold.action_wheel_ms); Left stick steers
+   b [b] B | Stop, or cancel
+   x [x] X | Reload
+   y [y] Y | Tap: Look at it  ·  Hold: End turn | hold 400 ms (hold.end_turn_ms)
+   view [view] View | Tap: Inventory  ·  Hold: Message log | hold 300 ms (hold.face_ms)
+   menu [menu] Menu | Tap: Options  ·  Hold: Shortcuts wheel | hold 300 ms (hold.face_ms); either stick steers
+   rb [rb] RB | Hold: Action wheel | hold 300 ms (hold.face_ms); Right stick steers
+   dpad_up [dpad_up] D-pad up | Swap hands
+   dpad_down [dpad_down] D-pad down | Tap: Attack mode  ·  Hold: Sneak | hold 300 ms (hold.face_ms)
+   lt [lt] LT | Tap: Centre on you  ·  Hold: Look around | hold 300 ms (camera.tap_ms)
+   rt [rt] RT | Tap: Attack  ·  Hold: Aimed shot | hold 450 ms (hold.rt_ms)
+   stick_ls [ls] Left stick | Move the destination hex
+   stick_rs [rs] Right stick | Browse things
+== combat_wait: Combat: another's turn
+   contexts: combat.wait
+   dpad_lr [dpad_lr] D-pad left/right | Previous / next thing | repeats while held
+   y [y] Y | Tap: Look at it
+   menu [menu] Menu | Tap: Options  ·  Hold: Shortcuts wheel | hold 300 ms (hold.face_ms); either stick steers
+   lt [lt] LT | Tap: Centre on you  ·  Hold: Look around | hold 300 ms (camera.tap_ms)
+   stick_rs [rs] Right stick | Browse things
+== targeting_attack: Choosing a target to attack
+   contexts: targeting.attack
+   dpad_lr [dpad_lr] D-pad left/right | Previous / next thing | repeats while held
+   a [a] A | Confirm the target
+   b [b] B | Cancel
+   x [x] X | Reload
+   y [y] Y | Tap: Look at it  ·  Hold: Enter combat | hold 600 ms (hold.enter_combat_ms)
+   view [view] View | Tap: Inventory  ·  Hold: Message log | hold 300 ms (hold.face_ms)
+   menu [menu] Menu | Tap: Options  ·  Hold: Shortcuts wheel | hold 300 ms (hold.face_ms); either stick steers
+   dpad_up [dpad_up] D-pad up | Swap hands
+   dpad_down [dpad_down] D-pad down | Tap: Attack mode  ·  Hold: Sneak | hold 300 ms (hold.face_ms)
+   lt [lt] LT | Tap: Centre on you  ·  Hold: Look around | hold 300 ms (camera.tap_ms)
+   rt [rt] RT | Tap: Confirm the target  ·  Hold: Aimed shot | hold 450 ms (hold.rt_ms)
+   stick_rs [rs] Right stick | Browse things
+== targeting_use: Choosing a target for an item or skill
+   contexts: targeting.use
+   dpad_lr [dpad_lr] D-pad left/right | Previous / next thing | repeats while held
+   a [a] A | Confirm the target
+   b [b] B | Cancel
+   y [y] Y | Tap: Look at it  ·  Hold: Enter combat | hold 600 ms (hold.enter_combat_ms)
+   view [view] View | Tap: Inventory  ·  Hold: Message log | hold 300 ms (hold.face_ms)
+   menu [menu] Menu | Tap: Options  ·  Hold: Shortcuts wheel | hold 300 ms (hold.face_ms); either stick steers
+   dpad_up [dpad_up] D-pad up | Swap hands
+   dpad_down [dpad_down] D-pad down | Tap: Attack mode  ·  Hold: Sneak | hold 300 ms (hold.face_ms)
+   lt [lt] LT | Tap: Centre on you  ·  Hold: Look around | hold 300 ms (camera.tap_ms)
+   stick_rs [rs] Right stick | Browse things
+== world_look: While LT is held
+   contexts: world.look
+   stick_ls [ls] Left stick | Pan the view
+== radial_object: Action wheel open
+   contexts: radial.object
+   a [a] A | Pick
+   b [b] B | Close the wheel
+   stick_ls [ls] Left stick | Steer the wheel
+   stick_rs [rs] Right stick | Steer the wheel
+== radial_shortcuts: Shortcuts wheel open
+   contexts: radial.shortcuts
+   a [a] A | Pick
+   b [b] B | Close the wheel
+   stick_ls [ls] Left stick | Steer the wheel
+   stick_rs [rs] Right stick | Steer the wheel
+== radial_item: Item wheel open
+   contexts: radial.item
+   a [a] A | Pick
+   b [b] B | Close the wheel
+   stick_ls [ls] Left stick | Steer the wheel
+== mainmenu: Menus and screens
+   Also: Main menu, Character selection, Character editor, Perk choice, Preferences, Save and load, Dialogue review, Barter, Loot, Quantity, Use an item on, Skilldex, Aimed shot, Pip-Boy, Automap, Town map, Elevator, Message boxes, Settings pages
+   contexts: mainmenu charselect editor perk prefs saveload review barter loot counter itempicker skilldex calledshot pipboy automap townmap elevator dbox libscreen
+   dpad [dpad] D-pad | Move focus | repeats while held
+   ls [ls] Left stick | Move focus | repeats while held
+   a [a] A | Choose
+   b [b] B | Back
+   x [x] X | Second action (see the badge)
+   y [y] Y | Third action (see the badge)
+   menu [menu] Menu | Confirm the screen (Done, Offer)
+   lb [lb] LB | Previous area
+   rb [rb] RB | Next area
+   lt [lt] LT | Page up | repeats while held
+   rt [rt] RT | Page down | repeats while held
+   stick_rs [rs] Right stick | Scroll
+== options: Options
+   contexts: options
+   dpad [dpad] D-pad | Move focus | repeats while held
+   ls [ls] Left stick | Move focus | repeats while held
+   a [a] A | Choose
+   b [b] B | Back
+   x [x] X | Second action (see the badge)
+   y [y] Y | Controller settings
+   menu [menu] Menu | Confirm the screen (Done, Offer)
+   lb [lb] LB | Previous area
+   rb [rb] RB | Next area
+   lt [lt] LT | Page up | repeats while held
+   rt [rt] RT | Page down | repeats while held
+   stick_rs [rs] Right stick | Scroll
+== dialog: Dialogue
+   contexts: dialog
+   dpad [dpad] D-pad | Move focus | repeats while held
+   ls [ls] Left stick | Move focus | repeats while held
+   rs [rs] Right stick | Scroll the text | repeats while held
+   a [a] A | Choose
+   b [b] B | Back
+   x [x] X | Second action (see the badge)
+   y [y] Y | Third action (see the badge)
+   menu [menu] Menu | Confirm the screen (Done, Offer)
+   lb [lb] LB | Previous area
+   rb [rb] RB | Next area
+   lt [lt] LT | Page up | repeats while held
+   rt [rt] RT | Page down | repeats while held
+   stick_rs [rs] Right stick | Scroll
+== inventory: Inventory
+   contexts: inventory
+   dpad [dpad] D-pad | Move focus | repeats while held
+   ls [ls] Left stick | Move focus | repeats while held
+   a [a] A | Tap: Choose  ·  Hold: Item wheel | hold 300 ms (hold.action_wheel_ms); Left stick steers
+   b [b] B | Back
+   x [x] X | Second action (see the badge)
+   y [y] Y | Third action (see the badge)
+   menu [menu] Menu | Confirm the screen (Done, Offer)
+   lb [lb] LB | Previous area
+   rb [rb] RB | Next area
+   lt [lt] LT | Page up | repeats while held
+   rt [rt] RT | Page down | repeats while held
+   stick_rs [rs] Right stick | Scroll
+== worldmap: World map
+   contexts: worldmap
+   dpad_lr [dpad_lr] D-pad left/right | Previous / next place | repeats while held
+   dpad_ud [dpad_ud] D-pad up/down | Focus up / down | repeats while held
+   a [a] A | Enter the place, or travel
+   b [b] B | Stop travelling
+   x [x] X | Town map
+   lt [lt] LT | Tap: Centre on you  ·  Hold: Look around | hold 450 ms (hold.rt_ms)
+   stick_ls [ls] Left stick | Steer the party
+== movie: Movies
+   contexts: movie
+   b [b] B | Skip (press twice)
+   menu [menu] Menu | Skip (press twice)
+== slides: Ending slides
+   contexts: slides
+   b [b] B | Skip (press twice)
+   menu [menu] Menu | Skip (press twice)
+== death: Death screen
+   contexts: death
+   a [a] A | Continue
+   b [b] B | Continue
+   menu [menu] Menu | Continue
+== credits: Credits
+   contexts: credits
+   b [b] B | Leave
+   menu [menu] Menu | Leave
+== fallback: Other screens
+   contexts: fallback
+   dpad [dpad] D-pad | Move focus | repeats while held
+   ls [ls] Left stick | Move focus | repeats while held
+   a [a] A | Choose
+   b [b] B | Tap: Back  ·  Hold: Escape (the game's own key) | hold 1000 ms (guard.fallback_escape_ms)
+   x [x] X | Number keys
+   y [y] Y | Right click
+   menu [menu] Menu | Enter (the game's own key)
+   lb [lb] LB | Previous area
+   rb [rb] RB | Next area
+   lt [lt] LT | Page up | repeats while held
+   rt [rt] RT | Page down | repeats while held
+   stick_rs [rs] Right stick | Scroll

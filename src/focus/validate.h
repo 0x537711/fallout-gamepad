@@ -215,7 +215,9 @@ void validate_screen(const Screen &s, const BindingData *bd, Report *out);
  *  control; no element is bound twice; geometry sanity; nodes that resolve to nothing; every
  *  always-on badge, placed by its anchor at the largest face/shoulder glyph size (with the
  *  node's focus glyph beside it when it has a different one, as the hud draws it when
- *  focused), stays off every other node's rect (badge_overlap).
+ *  focused), stays off every other node's rect (badge_overlap; a node on the very same rect is
+ *  an alternative drawn in its place, as the library pages' per-section buttons, and is
+ *  skipped).
  *  Covered windows: the matched window plus every window a node resolved into. `query` may be
  *  null. `source` names the snapshot (or "live") in messages. */
 void validate_snapshot(const Screen &s, const UiState &ui, int window_index, QueryIntFn query,

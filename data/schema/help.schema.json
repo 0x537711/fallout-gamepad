@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/0x537711/fallout-gamepad/data/schema/help.schema.json",
+  "title": "fallout-gamepad Controls help words (data/help.json)",
+  "description": "Strings of the Controls help page (UX §4.22, widgets/help.h). The page itself is generated from the live bindings; this file only names things. Mod and user layers may carry a partial \"help\" object: it is merged key by key over this one (objects member by member, arrays replaced).",
+  "type": "object",
+  "required": ["help"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "const": 1 },
+    "about": { "type": "string" },
+    "help": { "$ref": "#/$defs/help" }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "strings": { "type": "object", "additionalProperties": { "type": "string" } },
+    "help": {
+      "type": "object",
+      "properties": {
+        "actions": {
+          "$ref": "#/$defs/strings",
+          "description": "Action text as written in the bindings (\"world.interact\", \"host:reload\", \"movie.skip:key:escape\") -> label. A group row looks up the comma-joined texts of its inputs (\"nav.up,nav.down,nav.left,nav.right\") first."
+        },
+        "roles": {
+          "$ref": "#/$defs/strings",
+          "description": "Stick role (walk, dest, select, pan, scroll, wheel, steer_party) -> label of the stick's row"
+        },
+        "slots": {
+          "type": "object",
+          "properties": {
+            "press": { "type": "string" },
+            "tap": { "type": "string" },
+            "hold": { "type": "string" },
+            "hold_confirm": { "type": "string" },
+            "wheel": { "type": "string" },
+            "held": { "type": "string" }
+          },
+          "additionalProperties": false,
+          "description": "Word before each gesture slot's label (\"Tap: ...\"); empty = the label alone"
+        },
+        "inputs": {
+          "$ref": "#/$defs/strings",
+          "description": "Physical input or glyph id (\"lb\", \"ls\", \"dpad_lr\", \"rs_left\") -> display name"
+        },
+        "words": {
+          "type": "object",
+          "properties": {
+            "hold": { "type": "string", "description": "Hold time; {ms} and {key} are replaced" },
+            "repeat": { "type": "string" },
+            "steers": { "type": "string", "description": "{stick} is the physical stick's name" },
+            "either": { "type": "string" },
+            "toggle": { "type": "string", "description": "{a} is the physical input of logical A" },
+            "also": { "type": "string", "description": "Prefix of a merged section's member list" },
+            "dim": { "type": "string", "description": "Suffix of a row whose actions the game lacks" }
+          },
+          "additionalProperties": false
+        },
+        "groups": {
+          "type": "array",
+          "description": "Inputs that share one row when all are bound alike, in this order",
+          "items": {
+            "type": "object",
+            "required": ["id", "inputs"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+              "inputs": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+              "glyph": { "type": "string", "description": "Atlas id; ls/rs follow swap_sticks" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "contexts": {
+          "type": "object",
+          "description": "Context id -> section title (\"{held}\" = the physical input that pushes the overlay) and context-specific labels, which also apply to the context's descendants",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "title": { "type": "string" },
+              "actions": { "$ref": "#/$defs/strings" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "hidden": { "type": "array", "items": { "type": "string" }, "description": "Context ids that get no section" },
+        "via_menu": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Contexts help is reached through (Options...): opened from one of them, the page lands on the last play context"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

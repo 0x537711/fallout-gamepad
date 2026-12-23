@@ -87,7 +87,8 @@
  *                             at a tile
  *   pin NAME                  pin the nearest candidate named NAME; state harness.pin.valid
  *                             follows query_object on its handle
- *   open_screen PAGE          open a library-drawn screen (controller | tuning; T01) on top,
+ *   open_screen PAGE          open a library-drawn screen (controller | tuning | help; T01,
+ *                             T3.4) on top,
  *                             the debug way in when the game's own entry (Options, Y) is not
  *                             reachable from the script
  *   graph off|on SCREEN       leave the focus graph of SCREEN (a screen id) out, or put it back:

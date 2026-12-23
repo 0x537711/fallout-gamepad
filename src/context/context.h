@@ -70,6 +70,8 @@ int count(Ctx &ctx);
 const Def *def(Ctx &ctx, int index);
 int find(Ctx &ctx, const char *id);
 const char *id_of(Ctx &ctx, int index); /* "" for an invalid index */
+/** True when some rule can resolve to context `index` (a base context the player can be in). */
+bool resolvable(Ctx &ctx, int index);
 
 /** Binding lookup order, innermost first (top overlay ... base ... root). */
 const std::vector<int> &chain(Ctx &ctx);

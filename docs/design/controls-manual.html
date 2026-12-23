@@ -676,7 +676,7 @@ const EXTRA={
   ['menu-badge.png','Fallout 2 main menu: amber focus frame on New Game and the A badge on its round button. Nothing else.'],
   ['dialog-badges.png','Dialogue: Review wears Y and Barter wears X all the time; the A badge sits beside the highlighted reply.'],
   ['menu-fo1in2-focus.png','Fallout 1 (Et Tu) main menu with the same frame, on its own layout.'],
-  ['page-controller-settings.png','Controller settings (Y in Options): glyph family and style, badges, large badges, hold time, rumble, button layout. The description of the highlighted row is at the bottom.','older build: the hint-bar row has been removed'],
+  ['page-controller-settings.png','Controller settings (Y in Options): glyph family and style, badges, large badges, hold time, rumble, button layout. The description of the highlighted row is at the bottom. Its Controls help... button opens a page that lists what every button does, screen by screen, built from your current layout (Southpaw and remaps included).','older build: the hint-bar row has been removed; the Controls help... button is newer than this shot'],
   ['page-tuning.png','The Tuning page (Controller settings, Tuning...): grouped values with their ranges; this group is "walk". Left / right changes the value.'],
   ['fallback-load-slot2.png','Unmapped-screen fallback: the Load screen. D-pad moves, A presses, B is Esc; the highlighted control wears the A badge.','older build: the hint bar in this shot has been removed (owner decision 2026-12-19)'],
   ['fallback-prefs-entry.png','Unmapped-screen fallback on Preferences: the highlight lands on a control and LB / RB reach every control.'],
@@ -691,7 +691,7 @@ const EXTRA={
  screens:()=>box('Screen by screen: what is special',`<table class="mini">
    <tr><td>Main menu</td><td>${kb('A')} selects. ${kb('B')} never quits the game.</td></tr>
    <tr><td>Character</td><td>${kb('LB')} / ${kb('RB')} jump between stats, traits, skills and buttons. ← → change a stat. ${kb('MENU')} Done. ${kb('B')} Cancel (asks first if you changed anything). When a skill cannot go higher or lower, the game's reason shows as a short message instead of a box to close.</td></tr>
-   <tr><td>Options</td><td>${kb('Y')} opens Controller settings. ${kb('B')} or ${kb('MENU')} is Done.</td></tr>
+   <tr><td>Options</td><td>${kb('Y')} opens Controller settings (its Controls help... lists every button, screen by screen). ${kb('B')} or ${kb('MENU')} is Done.</td></tr>
    <tr><td>Preferences</td><td>${kb('LB')} / ${kb('RB')} switch column, ← → change the value, ${kb('MENU')} Done.</td></tr>
    <tr><td>Save / Load</td><td>${kb('A')} on a slot. The description is filled in for you (place and date); ${kb('X')} edits it.</td></tr>
    <tr><td>Pip-Boy</td><td>${kb('Y')} jumps to the rest list. ${kb('LT')} / ${kb('RT')} are Back / More. ${kb('B')} goes up a level, then closes.</td></tr>

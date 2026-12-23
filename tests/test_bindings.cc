@@ -587,3 +587,83 @@ TEST_CASE("bindings: the state dump lists the active bindings") {
     CHECK(s.find("\"bindings\":{\"preset\":\"default\"") != std::string::npos);
     CHECK(s.find("\"nav.activate\"") != std::string::npos);
 }
+
+namespace {
+
+/* Press physical input `name` (a button, a trigger or a stick direction, "rs_left" included)
+   on the rig's pad, or release everything with an empty name. */
+void press_physical(Rig &r, const std::string &name) {
+    r.pad.buttons = 0;
+    for (float &a : r.pad.axes)
+        a = 0;
+    if (name.empty())
+        return;
+    struct Dir {
+        const char *name;
+        int axis;
+        float v;
+    };
+    static const Dir kDirs[] = {{"ls_up", FGP_AXIS_LY, -0.9f},   {"ls_down", FGP_AXIS_LY, 0.9f},
+                                {"ls_left", FGP_AXIS_LX, -0.9f}, {"ls_right", FGP_AXIS_LX, 0.9f},
+                                {"rs_up", FGP_AXIS_RY, -0.9f},   {"rs_down", FGP_AXIS_RY, 0.9f},
+                                {"rs_left", FGP_AXIS_RX, -0.9f}, {"rs_right", FGP_AXIS_RX, 0.9f},
+                                {"lt", FGP_AXIS_LT, 1.0f},       {"rt", FGP_AXIS_RT, 1.0f}};
+    for (const Dir &d : kDirs)
+        if (name == d.name) {
+            r.pad.axes[d.axis] = d.v;
+            return;
+        }
+    const int b = bd::input_index(name.c_str());
+    REQUIRE_MESSAGE((b >= 0 && b < FGP_BTN_COUNT), name);
+    r.pad.buttons = 1u << b;
+}
+
+} // namespace
+
+TEST_CASE("bindings: physical_name inverts remap and swap_sticks for every input") {
+    for (const char *preset : {"default", "southpaw"}) {
+        Rig r({std::string(R"({"bindings":{"preset":")") + preset + "\"}}"});
+        r.tick();
+        REQUIRE(std::string(bd::preset(*r.ctx)) == preset);
+        fgp::gesture::Engine *eng = fgp::gesture::engine(*r.ctx);
+        REQUIRE(eng);
+        for (int logical = 0; logical < fgp::gesture::kInputCount; ++logical) {
+            const std::string lname = fgp::gesture::input_name(logical);
+            bool right = false;
+            const std::string phys = bd::physical_name(*r.ctx, logical, &right);
+            INFO(preset << ": logical " << lname << " <- physical " << phys);
+            REQUIRE_FALSE(phys.empty());
+            CHECK(right == (phys.compare(0, 3, "rs_") == 0));
+            press_physical(r, phys);
+            r.tick();
+            r.tick();
+            CHECK(eng->down(logical));
+            press_physical(r, "");
+            r.tick();
+            r.tick();
+        }
+        /* the identity without a remap */
+        if (std::string(preset) == "default")
+            CHECK(bd::physical_name(*r.ctx, FGP_BTN_LSHOULDER, nullptr) == "lb");
+    }
+}
+
+TEST_CASE("bindings: generation changes on preset, layer and tunable reloads") {
+    Rig r;
+    r.tick();
+    const uint32_t g0 = bd::generation(*r.ctx);
+    CHECK(g0 > 0);
+    r.tick();
+    CHECK(bd::generation(*r.ctx) == g0); /* nothing changed: no reload */
+    REQUIRE(bd::set_preset(*r.ctx, "southpaw") == FGP_OK);
+    const uint32_t g1 = bd::generation(*r.ctx);
+    CHECK(g1 != g0);
+    const char doc[] = R"({"bindings":{"contexts":{"world":{"inputs":{"lb":"camera.center"}}}}})";
+    REQUIRE(fgp_load_data(r.ctx, doc, sizeof doc - 1, "layer") == FGP_OK);
+    r.tick();
+    const uint32_t g2 = bd::generation(*r.ctx);
+    CHECK(g2 != g1);
+    REQUIRE(fgp_tunable_set(r.ctx, "hold.radial_mode", 1) == FGP_OK);
+    r.tick();
+    CHECK(bd::generation(*r.ctx) != g2);
+}

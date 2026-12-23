@@ -1,0 +1,51 @@
+# fgps v1
+# T3.4: Controls help through the real way in, on the fixture save fo2/arroyo-temple
+# (harness-scripts/saves.md), loaded into slot 1:
+#   fo-dev-run -g fallout2 -L fo2/arroyo-temple -l 1 -x <this> -o <dir>
+# In game, tap Menu opens Options, Y opens Controller settings, "Controls help..." opens the help
+# page on the section of the last play context (exploring); B twice comes back to Options.
+profile fo2
+timeout 200s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+# slot 1, whatever slot data/savegame/slotdat.ini remembers: page 1, first slot
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until conditions=!load_game 60s
+wait 3s
+expect context=world.walk
+press menu
+wait_until context=options 15s
+step
+press y
+wait_until context=libscreen libscreens.top=controller focus=v_glyph 15s
+step
+focus b_settings_help
+step
+press a
+wait_until libscreens.top=help focus=h_world_walk 15s
+step
+expect libscreens.top=help libscreens.help.section=world_walk libscreens.help.origin=world.walk
+dump help-world
+press b
+wait_until libscreens.top=controller focus=b_settings_help 15s
+step
+press b
+wait_until context=options libscreens.depth=0 15s
+step
+dump help-back
+exit
