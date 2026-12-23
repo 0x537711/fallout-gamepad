@@ -832,10 +832,14 @@ std::string format(const Def &d, double v) {
     return fmt_value(d, v);
 }
 
-bool save_user_file(Ctx &ctx, const std::vector<int> *only, std::string *err) {
+bool save_user_file(Ctx &ctx, const std::vector<int> *only, std::string *err, SaveFail *why) {
+    if (why)
+        *why = SaveFail::None;
     State *st = fresh(ctx);
     if (!st) {
         *err = "no tunables module";
+        if (why)
+            *why = SaveFail::NoModule;
         return false;
     }
     cJSON *root = nullptr;
@@ -845,6 +849,8 @@ bool save_user_file(Ctx &ctx, const std::vector<int> *only, std::string *err) {
         root = config::parse_object(text.data(), text.size(), config::kUserTuningFile, &perr);
         if (!root) {
             *err = perr + " (not overwritten)";
+            if (why)
+                *why = SaveFail::Unparsable;
             return false;
         }
     } else {
@@ -880,12 +886,16 @@ bool save_user_file(Ctx &ctx, const std::vector<int> *only, std::string *err) {
     cJSON_Delete(root);
     if (!out) {
         *err = "out of memory";
+        if (why)
+            *why = SaveFail::OutOfMemory;
         return false;
     }
     std::string body = std::string(out) + "\n";
     cJSON_free(out);
     if (!config::write_user_file(ctx, config::kUserTuningFile, body)) {
         *err = std::string("the host could not write ") + config::kUserTuningFile;
+        if (why)
+            *why = SaveFail::Write;
         return false;
     }
     logf(ctx, FGP_LOG_INFO,

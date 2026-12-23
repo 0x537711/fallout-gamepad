@@ -13,6 +13,7 @@
 #include "focus/runtime.h"
 #include "input/bindings.h"
 #include "overlay/drawlist.h"
+#include "overlay/hud.h"
 #include "pointer/arbiter.h"
 #include "tuning/report.h"
 #include "tuning/tunables.h"
@@ -667,16 +668,39 @@ void save_controller(Ctx &ctx) {
         if (it.vk == ValKind::Tunable)
             only.push_back(it.tunable);
     std::string err;
-    bool ok = tunables::save_user_file(ctx, &only, &err);
+    tunables::SaveFail why = tunables::SaveFail::None;
+    const bool tuning_ok = tunables::save_user_file(ctx, &only, &err, &why);
     const std::string layout = cur_layout(ctx);
     const bool swap = cur_swap(ctx);
     st->pend_layout.clear();
     st->pend_swap = -1;
+    bool settings_ok = true;
     if (layout != bindings::preset(ctx) || swap != swap_on(ctx))
-        ok = apply_settings(ctx, layout, swap, true) && ok;
-    if (!ok)
-        logf(ctx, FGP_LOG_WARN, "libscreens: controller settings not saved%s%s",
-             err.empty() ? "" : ": ", err.c_str());
+        settings_ok = apply_settings(ctx, layout, swap, true);
+    if (tuning_ok && settings_ok)
+        return;
+    logf(ctx, FGP_LOG_WARN, "libscreens: controller settings not saved%s%s",
+         err.empty() ? "" : ": ", err.c_str());
+    /* The page has closed, so its status line can't say it: toast (ux-spec §6.3). The values
+     * stay applied for this session. No module means there was nothing to save. */
+    const bool tuning_unparsable = why == tunables::SaveFail::Unparsable;
+    const bool tuning_unwritten =
+        why == tunables::SaveFail::Write || why == tunables::SaveFail::OutOfMemory;
+    std::string text;
+    if (!settings_ok && tuning_unwritten)
+        text = std::string("can't write ") + config::kUserSettingsFile + ", " +
+               config::kUserTuningFile;
+    else if (!settings_ok && tuning_unparsable)
+        text = std::string("can't write ") + config::kUserSettingsFile + "; " +
+               config::kUserTuningFile + " has an error";
+    else if (!settings_ok)
+        text = std::string("can't write ") + config::kUserSettingsFile;
+    else if (tuning_unwritten)
+        text = std::string("can't write ") + config::kUserTuningFile;
+    else if (tuning_unparsable)
+        text = std::string(config::kUserTuningFile) + " has an error";
+    if (!text.empty())
+        overlay::hud::toast(ctx, "Settings not saved: " + text);
 }
 
 void close_top(Ctx &ctx) {

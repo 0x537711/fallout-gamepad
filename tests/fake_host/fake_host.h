@@ -116,6 +116,10 @@ public:
     std::map<std::string, FakeFile> files;
     int perform_result = 1; /* returned by perform() */
     bool capture_ok = true;
+    /* false: write_file records the path, stores nothing and returns 0; write_fail_path does
+       the same for that one path only */
+    bool write_ok = true;
+    std::string write_fail_path;
     std::string host_json = "{}";
 
     /* ---- recordings ---- */

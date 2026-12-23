@@ -337,10 +337,13 @@ fgp_host FakeHost::host() {
     };
     h.write_file = [](void *u, const char *path, const char *data, size_t len) -> int {
         FakeHost *f = self(u);
+        f->writes.push_back(path ? path : "");
+        if (!f->write_ok ||
+            (!f->write_fail_path.empty() && f->write_fail_path == (path ? path : "")))
+            return 0;
         FakeFile &ff = f->files[path ? path : ""];
         ff.data.assign(data, len);
         ff.mtime = ++f->mtime_clock_;
-        f->writes.push_back(path ? path : "");
         return 1;
     };
     h.file_mtime = [](void *u, const char *path) -> int64_t {

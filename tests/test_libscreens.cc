@@ -264,6 +264,133 @@ TEST_CASE("libscreens: Options Y opens Controller settings; Tuning and back; Don
     auto it = r.fh.files.find(fgp::config::kUserTuningFile);
     REQUIRE(it != r.fh.files.end());
     CHECK(it->second.data.find("hold.scale") != std::string::npos);
+    CHECK(count_events(r.events, "\"toast\"") == 0);
+}
+
+namespace {
+
+/* modules.hud.toast of the debug state JSON. */
+std::string hud_toast(Rig &r) {
+    cJSON *doc = cJSON_Parse(state_json(r).c_str());
+    REQUIRE(doc);
+    const cJSON *t = cJSON_GetObjectItemCaseSensitive(
+        cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(doc, "modules"), "hud"),
+        "toast");
+    std::string out = cJSON_IsString(t) ? t->valuestring : "<none>";
+    cJSON_Delete(doc);
+    return out;
+}
+
+/* Controller page open, hold time one step up; returns the new value. */
+double bump_hold(Rig &r) {
+    open_page(r, "controller");
+    REQUIRE(focus::request_focus(*r.ctx, "v_hold", -1));
+    r.tick();
+    const double h0 = tval(r, "hold.scale");
+    r.click(FGP_BTN_DPAD_RIGHT);
+    const double h1 = tval(r, "hold.scale");
+    REQUIRE(h1 > h0);
+    return h1;
+}
+
+void press_done(Rig &r) {
+    REQUIRE(focus::request_focus(*r.ctx, "b_settings_back", -1));
+    r.tick();
+    r.click(FGP_BTN_SOUTH);
+    r.tick();
+    REQUIRE_FALSE(libscreens::any_open(*r.ctx));
+}
+
+const std::string kTuningWriteToast =
+    std::string("Settings not saved: can't write ") + fgp::config::kUserTuningFile;
+
+} // namespace
+
+TEST_CASE("libscreens: Done with a failing tuning write toasts and keeps the session value") {
+    Rig r({}, true, "/user");
+    r.tick();
+    const double h1 = bump_hold(r);
+    r.fh.write_ok = false;
+    r.events.clear();
+    press_done(r);
+    CHECK(count_events(r.events, "\"event\":\"toast\"") == 1);
+    CHECK(count_events(r.events, kTuningWriteToast) == 1);
+    CHECK(hud_toast(r) == kTuningWriteToast);
+    CHECK(tval(r, "hold.scale") == doctest::Approx(h1));
+    CHECK(r.fh.files.count(fgp::config::kUserTuningFile) == 0);
+    CHECK(r.fh.files.count(fgp::config::kUserSettingsFile) == 0);
+    CHECK_FALSE(r.fh.writes.empty()); /* it did try */
+}
+
+TEST_CASE("libscreens: a failing settings write (layout change) toasts fallout-gamepad.json") {
+    Rig r({}, true, "/user");
+    r.tick();
+    const std::string before = fgp::bindings::preset(*r.ctx);
+    open_page(r, "controller");
+    REQUIRE(focus::request_focus(*r.ctx, "c_layout", -1));
+    r.tick();
+    r.click(FGP_BTN_DPAD_RIGHT);
+    r.tick();
+    r.fh.write_ok = false;
+    r.events.clear();
+    press_done(r);
+    /* the tuning write fails too (the fake host fails every write) */
+    const std::string both = std::string("Settings not saved: can't write ") +
+                             fgp::config::kUserSettingsFile + ", " + fgp::config::kUserTuningFile;
+    CHECK(count_events(r.events, "\"event\":\"toast\"") == 1);
+    CHECK(hud_toast(r) == both);
+    r.tick();
+    const std::string after = fgp::bindings::preset(*r.ctx);
+    CHECK(after != before); /* applied for the session */
+    CHECK(r.fh.files.count(fgp::config::kUserSettingsFile) == 0);
+}
+
+TEST_CASE("libscreens: a failing settings write alone toasts only fallout-gamepad.json") {
+    Rig r({}, true, "/user");
+    r.tick();
+    open_page(r, "controller");
+    REQUIRE(focus::request_focus(*r.ctx, "c_layout", -1));
+    r.tick();
+    r.click(FGP_BTN_DPAD_RIGHT);
+    r.tick();
+    r.fh.write_fail_path = fgp::config::kUserSettingsFile;
+    r.events.clear();
+    press_done(r);
+    CHECK(count_events(r.events, "\"event\":\"toast\"") == 1);
+    CHECK(hud_toast(r) ==
+          std::string("Settings not saved: can't write ") + fgp::config::kUserSettingsFile);
+    CHECK(r.fh.files.count(fgp::config::kUserTuningFile) == 1);
+    CHECK(r.fh.files.count(fgp::config::kUserSettingsFile) == 0);
+}
+
+TEST_CASE("libscreens: an unparsable tuning file is not overwritten and the toast says so") {
+    Rig r({}, true, "/user");
+    r.fh.set_file(fgp::config::kUserTuningFile, "{ broken", 1);
+    r.tick();
+    bump_hold(r);
+    r.events.clear();
+    press_done(r);
+    const std::string text =
+        std::string("Settings not saved: ") + fgp::config::kUserTuningFile + " has an error";
+    CHECK(count_events(r.events, "\"event\":\"toast\"") == 1);
+    CHECK(hud_toast(r) == text);
+    auto it = r.fh.files.find(fgp::config::kUserTuningFile);
+    REQUIRE(it != r.fh.files.end());
+    CHECK(it->second.data == "{ broken");
+}
+
+TEST_CASE("libscreens: the close verb saves and toasts on failure too") {
+    Rig r({}, true, "/user");
+    r.tick();
+    const double h1 = bump_hold(r);
+    r.fh.write_ok = false;
+    r.events.clear();
+    REQUIRE(libscreens::run(*r.ctx, "close"));
+    r.tick();
+    CHECK_FALSE(libscreens::any_open(*r.ctx));
+    CHECK(count_events(r.events, "\"event\":\"toast\"") == 1);
+    CHECK(hud_toast(r) == kTuningWriteToast);
+    CHECK(tval(r, "hold.scale") == doctest::Approx(h1));
 }
 
 TEST_CASE("libscreens: swap confirm/cancel and layout apply on Done, to the user settings layer") {

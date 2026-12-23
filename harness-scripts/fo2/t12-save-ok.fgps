@@ -1,0 +1,25 @@
+# fgps v1
+# T1.2: the writable counterpart of t12-save-fail.fgps: the same Done saves without a toast, and
+# fallout-gamepad-tuning.json appears in the user dir (check it parses after the run). Opens the
+# page over character selection, puts hold time one step up and presses B (Done). Run with a
+# writable user dir, or without FGP_USER_DIR to write the game dir (through its dev-run symlink):
+#   FGP_USER_DIR=/tmp/t12/rw tools/fo-dev-run -g fallout2 -x harness-scripts/fo2/t12-save-ok.fgps -o /tmp/t12/out-ok
+profile fo2
+timeout 150s
+wait_until screen=mainmenu 90s
+step
+key n
+wait_until screen=charselect 30s
+step
+open_screen controller
+wait_until context=libscreen focus=v_glyph 15s
+step
+expect libscreens.top=controller
+focus v_hold
+step
+press dpad_right
+step
+press b
+step
+expect "hud.toast!=Settings not saved: can't write fallout-gamepad-tuning.json"
+expect screen=charselect

@@ -1,0 +1,26 @@
+# fgps v1
+# T1.2: a Controller settings save that fails on Done toasts. Opens the page with open_screen
+# over character selection (like fo1in2/tuning.fgps), puts hold time one step up and presses B
+# (Done). Run with a read-only user dir, so the host can't write the tuning file:
+#   mkdir -p /tmp/t12/ro && chmod 0555 /tmp/t12/ro
+#   FGP_USER_DIR=/tmp/t12/ro tools/fo-dev-run -g fallout2 -x harness-scripts/fo2/t12-save-fail.fgps -o /tmp/t12/out
+# The writable counterpart is t12-save-ok.fgps.
+profile fo2
+timeout 150s
+wait_until screen=mainmenu 90s
+step
+key n
+wait_until screen=charselect 30s
+step
+open_screen controller
+wait_until context=libscreen focus=v_glyph 15s
+step
+expect libscreens.top=controller
+focus v_hold
+step
+press dpad_right
+step
+press b
+step
+expect "hud.toast=Settings not saved: can't write fallout-gamepad-tuning.json"
+expect screen=charselect

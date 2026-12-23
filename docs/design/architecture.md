@@ -980,6 +980,8 @@ The library always emits it with a 32×16 logical box centred on the tile centre
 - Layers, each overriding the previous: embedded defaults → profile → mod data (`fgp_load_data`) → user `fallout-gamepad.json` (bindings and settings diffs) → user `fallout-gamepad-tuning.json` (tunables, hot-reloaded).
 - Remapping is a user diff in MVP; the remap screen is T2.
 - Engine config: only `fallout2.cfg [gamepad] enabled`.
+- User files are written through the host's `write_file`. The fallout2-ce adapter writes them atomically: a temp file `<target>.tmp-<pid>` beside the target, synced, then renamed over it, with a symlink at the path resolved first (the link stays, its destination is replaced; `src/gamepad/gamepad_file.cc`). A crash mid-save leaves the old file or the new one, never a truncated one (T1.2).
+- A failed save on Controller settings Done (or the `close` verb) logs the full reason and toasts "Settings not saved: can't write <file>" (or "<file> has an error" when the tuning file doesn't parse and so isn't overwritten). The values stay applied for the session. The Tuning page's "Save to file" keeps its status line instead.
 
 **Telemetry** (UX §8.1), opt-in, local JSONL:
 

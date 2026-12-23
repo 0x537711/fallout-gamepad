@@ -6,8 +6,10 @@
 
 #include "doctest.h"
 
+#include "bind_rig.h"
 #include "config_host.h"
 
+#include "config/config.h"
 #include "core/ctx_internal.h"
 #include "overlay/drawlist.h"
 #include "tuning/tunables.h"
@@ -353,4 +355,36 @@ TEST_CASE("the overlay focus frame follows the overlay.* tunables") {
     CHECK(ov->frame.style.frame_rgba == 0xFFFFFFFFu);
     CHECK(ov->frame.style.frame_px == 3);
     fgp_destroy(ctx);
+}
+
+TEST_CASE("tunables: save_user_file reports why it failed") {
+    namespace tunables = fgp::tunables;
+    using tunables::SaveFail;
+    bindtest::Rig r({}, true, "/user");
+    r.tick();
+    std::string err;
+    SaveFail why = SaveFail::Write;
+
+    CHECK(tunables::save_user_file(*r.ctx, nullptr, &err, &why));
+    CHECK(why == SaveFail::None);
+    CHECK(r.fh.files.count(fgp::config::kUserTuningFile) == 1);
+
+    r.fh.files.erase(fgp::config::kUserTuningFile);
+    r.fh.write_ok = false;
+    err.clear();
+    CHECK_FALSE(tunables::save_user_file(*r.ctx, nullptr, &err, &why));
+    CHECK(why == SaveFail::Write);
+    CHECK(contains(err, fgp::config::kUserTuningFile));
+    CHECK(r.fh.files.count(fgp::config::kUserTuningFile) == 0);
+
+    r.fh.write_ok = true;
+    r.fh.set_file(fgp::config::kUserTuningFile, "{ broken", 1);
+    err.clear();
+    CHECK_FALSE(tunables::save_user_file(*r.ctx, nullptr, &err, &why));
+    CHECK(why == SaveFail::Unparsable);
+    CHECK(contains(err, "not overwritten"));
+    CHECK(r.fh.files[fgp::config::kUserTuningFile].data == "{ broken");
+
+    /* the reason is optional */
+    CHECK_FALSE(tunables::save_user_file(*r.ctx, nullptr, &err));
 }
