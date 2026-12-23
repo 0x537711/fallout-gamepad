@@ -14,6 +14,8 @@
     "pass": { "type": "boolean" },
     "set": { "enum": ["interactable", "targets"] },
     "candidates": { "type": "integer", "minimum": 0 },
+    "stepping_candidates": { "type": "integer", "minimum": 0, "description": "Members of the stepping set at the start (focus::step_set; cycle.empty_loot applied)" },
+    "empty_loot": { "enum": ["off", "demote", "skip"], "description": "cycle.empty_loot during the audit" },
     "automatic_focus": { "type": "string" },
     "still_s": { "type": "number", "minimum": 0 },
     "duration_s": { "type": "number", "minimum": 0 },
