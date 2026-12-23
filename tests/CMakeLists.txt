@@ -98,6 +98,7 @@ if(Python3_Interpreter_FOUND AND FGP_HARNESS)
            "trace-report:${CMAKE_CURRENT_BINARY_DIR}/route-results/trace/*.trace.json"
            "route:${PROJECT_SOURCE_DIR}/harness-scripts/routes/*/*.json"
            "route-report:${PROJECT_SOURCE_DIR}/docs/plan/handover/reports/walk/route-*.json"
+           "trace-report:${PROJECT_SOURCE_DIR}/docs/plan/handover/reports/walk/*.trace.json"
            "choose-audit:${PROJECT_SOURCE_DIR}/docs/plan/handover/reports/choose/choose-audit-*.json")
   set_tests_properties(route-schemas PROPERTIES FIXTURES_REQUIRED fgp_route_results
                        SKIP_RETURN_CODE 77)

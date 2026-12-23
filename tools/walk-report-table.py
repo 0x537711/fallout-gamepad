@@ -61,7 +61,7 @@ def main(paths):
     for r in rows:
         o = r["overshoot_hexes"]["all"]
         pr = r["path_requests"]
-        print(f'| {r["route"]} ({r["profile"]}) | {r["preset"]} | {"yes" if r["completed"] else "no"} '
+        print(f'| {r["route"]} ({r["profile"]}) | {r["preset"] or "default"} | {"yes" if r["completed"] else "no"} '
               f'| {r["defects"]["bounds_violations"]} | {r["defects"]["stuck"]} '
               f'| {r["exits"]["map_changes"] + r["exits"].get("left_map", 0)} | {dist(o)} (n={o["n"]}) '
               f'| {lat(r["latency_ms"]["from_rest"])} | {lat(r["latency_ms"]["turn"])} '

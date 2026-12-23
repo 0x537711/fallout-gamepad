@@ -62,6 +62,49 @@ Overshoot comes from the 26 releases that settle away from walls (n per run in t
 | shady-sands (fo1in2) | walk-medium | yes | 0 | 0 | 0 | 1 / 1 / 2 (n=28) | 33 / 133 | 83 / 267 | 92.3% of 195 | 7.45 | 0 (17) |
 | shady-sands (fo1in2) | walk-long | yes | 0 | 0 | 0 | 1 / 1 / 2 (n=30) | 34 / 151 | 67 / 283 | 100.0% of 139 | 4.98 | 0 (21) |
 
+## T1.1 trace
+
+The per-tick motion and camera trace (`src/harness/trace.h`, architecture §6.6) on the T3.1 gate
+maps, at the default tunables (no `-T`; the report's preset is null). Numbers only, no verdict.
+
+- **Build:** library `a59930b` (T1.1), engine fork `dev/motion-trace` `36461982` (on fork `main`
+  `05e8ec13`, built against that library). Run on 2026-12-24 in Xephyr through `fo-dev-run`,
+  muted, the two games at a time.
+- **Per run:** `route-<map>-default-run<N>.json` and `.md` (`data/schema/route-report.schema.json`,
+  sections `motion` and `camera`). The trace CSVs (`NAME.trace.csv`, one row per tick) are not
+  committed; the runs write them next to the report.
+- **To reproduce:** `fo-dev-run -g fallout2 -L fo2/arroyo-village -l 1 -t 900 -x
+  harness-scripts/fo2/r02-walk-arroyo-village.fgps -o <dir>` and `fo-dev-run -g fallout1in2 -L
+  fo1in2/junktown -l 1 -t 900 -x harness-scripts/fo1in2/r02-walk-junktown.fgps -o <dir>`.
+- **Columns:** "Pose drops per 20 hexes" is every standing-pose event on the steady legs; in
+  brackets the ones after an accepted re-issue (`motion.pose_drops.reissue_per_20_hexes`, the T3.1
+  gate metric). Camera steps: shown frames by camera motion in engine scroll steps.
+
+| Map | Preset | Completed | Bounds | Stuck | Map changes | Overshoot, hexes (min / median / max, n) | Latency from rest, ms (median / worst) | Latency on a turn, ms (median / worst) | Path requests accepted | Restarts per 20 hexes | Pose drops per 20 hexes | Camera steps per frame 0/1/2/3+ | Hitches (worst ms) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| arroyo-village (fo2) | default | yes | 0 | 0 | 0 | 1 / 1 / 2 (n=29) | 33 / 850 | 83 / 267 | 95.1% of 184 | 8.73 | 9.04 (re-issue 8.53) | 3830 / 121 / 0 / 1 | 0 (30.5) |
+| arroyo-village (fo2) | default | yes | 0 | 0 | 0 | 1 / 1 / 2 (n=29) | 33 / 333 | 67 / 250 | 95.9% of 197 | 9.05 | 9.35 (re-issue 8.96) | 3908 / 129 / 0 / 1 | 0 (25.1) |
+| arroyo-village (fo2) | default | yes | 0 | 0 | 0 | 1 / 1 / 2 (n=28) | 33 / 133 | 100 / 250 | 95.9% of 193 | 8.86 | 9.25 (re-issue 8.86) | 3881 / 126 / 0 / 1 | 0 (30.1) |
+| junktown (fo1in2) | default | yes | 0 | 0 | 0 | 1 / 1 / 2 (n=23) | 33 / 133 | 67 / 283 | 72.2% of 187 | 7.5 | 8 (re-issue 7.5) | 3853 / 110 / 0 / 0 | 0 (32) |
+| junktown (fo1in2) | default | yes | 0 | 0 | 0 | 1 / 1 / 2 (n=25) | 33 / 133 | 83 / 267 | 76.2% of 189 | 7.12 | 7.42 (re-issue 6.97) | 3871 / 120 / 0 / 0 | 0 (30) |
+| junktown (fo1in2) | default | yes | 0 | 0 | 0 | 1 / 1 / 2 (n=24) | 33 / 133 | 67 / 183 | 71.6% of 190 | 7.69 | 8.21 (re-issue 7.52) | 3872 / 112 / 0 / 0 | 0 (31.6) |
+
+Medians of the 3 runs, re-issue pose drops per 20 hexes on the steady legs: arroyo-village 8.86,
+junktown 7.5. Steady hexes per run: 197 / 201 / 201 and 120 / 132 / 117. Unshown samples: at most
+0.4% of a run. Defects: 0 (bounds, stuck) in all six. Cycle resets: 0 in all six (each re-issue
+showed a standing frame between the two walk cycles instead). Snap-backs: 120 / 132 / 132 and
+68 / 77 / 70.
+
+K01 camera trace (`harness-scripts/<profile>/k01-camera-trace.fgps`, both exit 0):
+
+| Save | Samples (shown) | Steps per frame 0/1/2/3+ | Multi-step | Centres | Against pan | After release | Return frames | Foreign | Parked ms |
+|---|---|---|---|---|---|---|---|---|---|
+| fo2/arroyo-temple | 291 (291) | 261 / 29 / 0 / 0 | 0 | 1 | 0 | 0 | 2 | 0 | 1500 |
+| fo1in2/vault13 | 292 (292) | 238 / 53 / 0 / 0 | 0 | 1 | 0 | 0 | 12 | 0 | 1500 |
+
+Reports: `k01-fo2-arroyo-temple.trace.json`, `k01-fo1in2-vault13.trace.json`
+(`data/schema/trace-report.schema.json`).
+
 ## Defects found and fixed in R02
 
 1. **Stuck while turning (Arroyo village).** Each re-issue restarted the hex in progress, so with
