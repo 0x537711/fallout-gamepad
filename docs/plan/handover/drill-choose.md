@@ -10,10 +10,10 @@ judges nothing (architecture §6.7, UX §8.4 layer 2).
 - A **red arrow flashing above one thing** (under it when there is no room above). The arrow stays
   on the thing. Nothing is drawn that follows a stick.
 - Focus the marked thing however you like (let the automatic focus find it, D-pad left/right,
-  hold LB and point) and press **A**. A is intercepted: the library issues no interact and the
+  push the right stick towards it) and press **A**. A is intercepted: the library issues no interact and the
   engine adapter is told `intercept_actions(1)`, so nothing happens in the game. A on the right
   thing ends the trial; A on anything else (or on nothing) is recorded as a wrong A and the trial
-  goes on. A while LB browses does nothing in the game and is not counted.
+  goes on. A while the right stick browses does nothing in the game and is not counted.
 - Between trials (0.7 s) any chosen focus is dropped, as B does, so each trial starts from the
   automatic focus.
 - Opening a screen (inventory, menu) stops the clock; it resumes when you are back on the map.
@@ -69,7 +69,7 @@ The `-o` directory (`FGP_DUMP_DIR`):
 Use a new `-o` directory per run: the files are overwritten. Definitions:
 
 - **method**: the focus source when A went down: `auto` (the automatic focus), `step` (D-pad),
-  `browse` (hold LB), `wheel`.
+  `browse` (the right stick), `wheel`.
 - **ms**: from the arrow appearing to that A. Time with a screen open is not counted.
 - **inputs**: button presses other than A. **highlight_changes**: times the outlined thing
   changed. **wrong_a**: A presses on another thing or on nothing. **retargets**: the marked thing

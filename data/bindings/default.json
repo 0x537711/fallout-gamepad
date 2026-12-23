@@ -130,8 +130,8 @@
     "fallback": {
       "doc": "UX §3.9 / §2.7 fallback row. nav.* are interpreted by the fallback ladder here.",
       "inputs": {
-        "x": { "press": "fallback.digit", "pending": true },
-        "y": { "press": "fallback.right_click", "pending": true },
+        "x": { "press": "fallback.digit" },
+        "y": { "press": "fallback.right_click" },
         "menu": "key:return",
         "b": { "tap": "nav.back", "hold": "key:escape", "threshold": "guard.fallback_escape_ms" }
       }
@@ -153,7 +153,7 @@
         "dpad_right": { "press": "target.next", "repeat": "nav" },
         "dpad_up": "host:swap_hands",
         "dpad_down": {
-          "tap": "host:attack_mode", "hold": "host:sneak", "pending": true,
+          "tap": "host:attack_mode", "hold": "host:sneak",
           "variants": { "tunable": "hold.sneak_mode", "skilldex": { "press": "host:attack_mode" } }
         },
         "a": {
@@ -161,13 +161,13 @@
           "variants": { "tunable": "hold.radial_mode", "toggle": { "tap": "world.interact", "wheel": "radial.open:object", "aim": "left", "threshold": "hold.action_wheel_ms", "toggle": true } }
         },
         "b": { "press": "world.cancel" },
-        "x": { "press": "host:reload", "pending": true },
-        "y": { "tap": "world.look", "hold_confirm": "host:combat_button", "confirm": "hold.enter_combat_ms", "pending": true },
+        "x": { "press": "host:reload" },
+        "y": { "tap": "world.look", "hold_confirm": "host:combat_button", "confirm": "hold.enter_combat_ms" },
         "rt": {
-          "tap": "host:use_active_item", "hold": "attack.aimed", "threshold": "hold.rt_ms", "pending": true,
+          "tap": "host:use_active_item", "hold": "attack.aimed", "threshold": "hold.rt_ms",
           "variants": { "tunable": "hold.aimed_shot_on_hold", "false": { "tap": "host:use_active_item" } }
         },
-        "view": { "tap": "host:inventory", "hold": "log.focus", "pending": true },
+        "view": { "tap": "host:inventory", "hold": "log.focus", "pending": true, "note": "tap works; hold log.focus is not built" },
         "menu": {
           "tap": "host:options", "wheel": "radial.open:shortcuts", "aim": "either",
           "variants": { "tunable": "hold.radial_mode", "toggle": { "tap": "host:options", "wheel": "radial.open:shortcuts", "aim": "either", "toggle": true } }

@@ -6,7 +6,7 @@
   "contexts": {
     "world": {
       "inputs": {
-        "x": { "tap": "radial.open:object", "hold": "host:reload", "pending": true }
+        "x": { "tap": "radial.open:object", "hold": "host:reload" }
       }
     }
   }
