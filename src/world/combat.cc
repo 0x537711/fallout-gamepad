@@ -174,7 +174,7 @@ bool attackable(const fgp_object &o) {
 void explore_rt(Ctx &ctx, State &s, bool aimed) {
     const focus::Info fi = focus::info(ctx);
     if (fi.browsing)
-        return; /* RT is ignored while LB browses */
+        return; /* RT is ignored while the right stick browses */
     if (aimed) {
         bump(ctx, "nothing"); /* plain exploration: hold RT does nothing */
         return;
@@ -193,7 +193,7 @@ void explore_rt(Ctx &ctx, State &s, bool aimed) {
 void attack(Ctx &ctx, State &s, bool aimed) {
     const focus::Info fi = focus::info(ctx);
     if (fi.browsing)
-        return; /* RT is ignored while LB browses */
+        return; /* RT is ignored while the right stick browses */
     fgp_handle t = focus::press_target(ctx);
     if (t == FGP_HANDLE_NONE) {
         /* no target: the first press only selects (UX §2.3 RT) */
@@ -255,7 +255,7 @@ void attack(Ctx &ctx, State &s, bool aimed) {
 void approach(Ctx &ctx, State &s) {
     const focus::Info fi = focus::info(ctx);
     if (fi.browsing)
-        return; /* ignored while LB browses, as RT */
+        return; /* ignored while the right stick browses, as RT */
     const fgp_handle t = focus::press_target(ctx);
     if (t == FGP_HANDLE_NONE || t == kGroundHandle) {
         bump(ctx, "nothing");
@@ -348,7 +348,7 @@ void update_panel(Ctx &ctx, State &s) {
     if (!s.active || tunables::get(ctx, "combat.panel", 1) == 0)
         return;
     const focus::Info fi = focus::info(ctx);
-    /* not while LB browses: browsing draws only the label and its badge (arch §3.7) */
+    /* not while the right stick browses: browsing draws only the label and its badge (arch §3.7) */
     if (fi.browsing || fi.shown == FGP_HANDLE_NONE || fi.shown == kGroundHandle ||
         !ctx.host.query_target)
         return;

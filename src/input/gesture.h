@@ -17,7 +17,7 @@
  *   HoldRelease  Wheels: Tap on release before the threshold; Open at the threshold; Release on
  *                the release after that, carrying the latched aim (what the stick pointed at).
  *                With Spec::toggle the release after Open reports nothing.
- *   HeldMode     LT camera, RB/LB held selection: Enter on down, Exit on release (with the
+ *   HeldMode     LT camera, LB loot, a held select.browse: Enter on down, Exit on release (with the
  *                latched aim). A release before the threshold with the mode unused (no aim
  *                engaged, no mark_used) also reports Tap, after Exit. Only one held mode can be
  *                active: a second held-mode input pressed meanwhile is ignored until released.

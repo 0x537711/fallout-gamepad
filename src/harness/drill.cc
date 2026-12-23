@@ -419,7 +419,7 @@ void d_tick(Ctx &ctx, void *p, uint64_t now_us) {
     const w::act::PressRecord pr = w::act::last_press(ctx);
     if (pr.count != d.press_seen) {
         d.press_seen = pr.count;
-        if (!fi.browsing) { /* A while LB browses does nothing in the game */
+        if (!fi.browsing) { /* A while the right stick browses does nothing in the game */
             if (pr.target == d.target) {
                 end_trial(ctx, d, method_of(fi.source));
                 return;

@@ -17,7 +17,7 @@
  *      Every trial starts from the automatic focus: a chosen focus is dropped (as B does) when
  *      the previous trial ends, during the gap.
  *   3. A on the arrow's thing ends the trial and records a row; A on anything else (or on
- *      nothing) counts as a wrong A and the trial goes on. A while LB browses does nothing in
+ *      nothing) counts as a wrong A and the trial goes on. A while browsing does nothing in
  *      the game and is not counted. After kGapUs the next trial starts.
  *
  * Row: set, block, trial, target (name, handle, hex distance), method (the focus source when A

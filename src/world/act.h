@@ -19,7 +19,7 @@
  *
  * Verb: while a target is valid, its verb (query_target) is kept, with "A <verb>" as `hint` in
  * the state JSON (the drawn "[A] <verb>" badge beside the name label is the hud's, which also
- * shows it while LB browses). None while LB browses here: A is ignored then.
+ * shows it while the right stick browses). None while browsing here: A is ignored then.
  *
  * Intercept (R03, the choose drill): while on, A and Y still count and still find their target
  * (last_press), but FGP_CMD_INTERACT and FGP_CMD_LOOK are not issued, so `perform` never runs for

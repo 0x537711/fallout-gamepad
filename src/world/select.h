@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /*
- * Browse on hold LB (architecture §3.7 "Browse", UX §4.3 "Browse (hold LB)"). The right stick
+ * Browse with the right stick (architecture §3.7 "Browse", UX §4.3; a bare push since v4.3). It
  * chooses a thing by direction from the character; the only feedback is the normal focus
  * highlight (the world focus module draws it, the hud puts "[A] <verb>" beside its label).
  * Nothing here draws.

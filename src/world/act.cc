@@ -121,7 +121,7 @@ void a_tick(Ctx &ctx, void *p, uint64_t) {
     s.hint.clear();
     s.verb.clear();
     s.name.clear();
-    /* While LB browses, A is ignored (architecture §3.7 Browse): no "A <verb>" then. */
+    /* While browsing, A is ignored (architecture §3.7 Browse): no "A <verb>" then. */
     const focus::Info fi = focus::info(ctx);
     s.target = on_map(ctx) && !fi.browsing && !wheel::is_open(ctx) ? fi.shown : FGP_HANDLE_NONE;
     if (s.target == combat::kGroundHandle ||

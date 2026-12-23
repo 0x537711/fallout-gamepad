@@ -18,7 +18,7 @@
  *   tap and/or hold [+ threshold]        TapHold
  *   hold_confirm [+ tap] [+ confirm]     HoldConfirm (progress ring)
  *   wheel [+ tap] [+ aim] [+ toggle]     HoldRelease (wheels)
- *   held [+ tap] [+ aim]                 HeldMode (LT camera, RB/LB held selection, View peek)
+ *   held [+ tap] [+ aim]                 HeldMode (LT camera, LB loot, a held select.browse)
  * plus "variants": {"tunable": "<enum or bool key>", "<value>": {entry}}: the toggle versions
  * of wheels, camera and end turn are variants selected by the hold.*_mode tunables.
  *

@@ -7,9 +7,9 @@
  * §4.4; task X01). Module `combat`, after `world_act`.
  *
  * The target is the world focus (focus.h): in combat.turn its set is `targets` (hostiles, other
- * critters, objects), stepped with the D-pad and browsed with hold LB, and the automatic focus
- * follows first_target() instead of the walking heuristics (focus.cc). The action wheel (hold A,
- * hold RB) opens on the same focus (widgets/wheel.h), never on the destination hex.
+ * critters, objects), stepped with the D-pad and browsed with the right stick, and the automatic
+ * focus follows first_target() instead of the walking heuristics (focus.cc). The action wheel (hold
+ * A, hold RB) opens on the same focus (widgets/wheel.h), never on the destination hex.
  *
  *   attack.fire   RT tap   FGP_CMD_ATTACK on the focused target (arg 0; phase COMBAT_TURN) when
  *                          it is a living critter. The engine's own attack runs (AP, ammo, range,

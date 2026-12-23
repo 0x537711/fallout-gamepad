@@ -12,8 +12,8 @@
  *           target.next_loot (the world.loot overlay, default hold LB in exploration) step
  *           cyc::Filter::Loot only, with their own frozen order ("Nothing to loot" when empty;
  *           in combat and targeting.use they bump "no_loot_here" and step nothing)
- *   browse  select.cc, the select.browse held mode (hold LB, right stick); the outline follows
- *           the stick while LB is held and the release chooses (or changes nothing)
+ *   browse  select.cc, a bare right-stick push (stick_browse; or a held select.browse a layer
+ *           binds); the outline follows the stick and its centring chooses (or changes nothing)
  * A stepped or browsed focus is chosen. It stays until another choice, B (world.cancel), the
  * thing is gone or off screen, or the player has walked focus.release_hexes since choosing and
  * the thing is beyond ambient.radius_hexes; then the automatic focus resumes.
@@ -28,7 +28,8 @@
  * outline is hidden and the focus kept.
  *
  * Invariants (tests and the choose-audit): the outlined thing is always the one press_target()
- * returns, except while LB is held (A is ignored then); with no input, focus never changes.
+ * returns, except while the right stick browses (A is ignored then); with no input, focus never
+ * changes.
  *
  * Interact (A01) asks press_target() on A: it applies the press guard (an automatic change
  * within ambient.press_guard_ms puts the focus, and the outline, back on the previous thing if
@@ -55,7 +56,7 @@ struct Info {
     fgp_handle handle = FGP_HANDLE_NONE; /* the focus */
     Source source = Source::None;
     bool chosen = false;
-    fgp_handle shown = FGP_HANDLE_NONE; /* outlined now (the browse highlight while LB is held) */
+    fgp_handle shown = FGP_HANDLE_NONE; /* outlined now (the browse highlight while browsing) */
     bool browsing = false;
     fgp_handle browse_highlight = FGP_HANDLE_NONE; /* what the stick points at (NONE: nothing) */
     int step_count = 0;                            /* the last step's "n / m" m (dump step.count) */
@@ -79,7 +80,7 @@ void choose(Ctx &ctx, fgp_handle h, Source source);
  *  trial from it). Does nothing when the focus is automatic. */
 void resume_auto(Ctx &ctx);
 
-/** Browse status while LB is held: "1-12 of 31", "Nothing that way", "Nothing here" ("" when
+/** Browse status while browsing: "1-12 of 31", "Nothing that way", "Nothing here" ("" when
  *  none). State JSON only; nothing draws it. */
 std::string browse_status(Ctx &ctx);
 
