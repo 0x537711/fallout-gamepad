@@ -1022,6 +1022,10 @@ The adapter lives at `src/gamepad/` in the fork (new files, MPL-2.0 headers):
 
 Hooks compile to no-ops when `FALLOUT_GAMEPAD=OFF`. The branch is based on `dev/run-in-background`.
 
+Player-visible glue text (dialog boxes, monitor messages) lives in the fork's
+`files/ce.dat/text/<lang>/game/gamepad.msg`, read through `gamepadAdapterText(id, english)`, so it
+follows the game's `language` setting like CE's own `ce.msg` (T2.5; the fork's `src/gamepad/README.md`, "Strings").
+
 | # | File | Place | Change | Lines |
 |---|---|---|---|---|
 | 1 | `CMakeLists.txt` | after `third_party/fpattern` | option, `add_subdirectory(third_party/fallout-gamepad)`, adapter sources, link | ~8 |
