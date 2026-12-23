@@ -31,6 +31,13 @@
  *              for 2 s the highlight never changes
  *   drawn      while browsing the draw list holds only the world focus module's label and hint
  *              line (counted on the draw list, not pixels)
+ *   loot_stepping  exploration scenes only (T3.3): with the button bound to the held
+ *              target.loot in world.walk held (default LB), D-pad right n times and, after a
+ *              settle, D-pad left n times, n = |focus::step_set(Filter::Loot)|: every visited
+ *              thing is_lootable, every lootable is visited exactly once per round, and
+ *              modules.world_focus.step.count == n after each click; then, released, the next
+ *              plain D-pad step counts the full stepping set (the frozen order was reset).
+ *              Skipped with a note in combat scenes, without lootables or without the binding
  * Data (reported, no pass mark): slice widths, share of candidates beyond the first page,
  * direction error (true angle vs the middle of the assigned slice), steps to reach each
  * candidate from the automatic focus.
@@ -39,8 +46,10 @@
  */
 
 #include "cJSON.h"
+#include "context/context.h"
 #include "core/ctx_internal.h"
 #include "fallout_gamepad/fallout_gamepad.h"
+#include "input/bindings.h"
 #include "overlay/hud.h"
 #include "tuning/tunables.h"
 #include "world/candidates.h"
@@ -261,11 +270,13 @@ struct Audit {
     bool browsing_seen = false;
 
     /* gate failures */
-    std::vector<std::string> fail_step, fail_point, fail_hl, fail_still, fail_drawn;
+    std::vector<std::string> fail_step, fail_point, fail_hl, fail_still, fail_drawn, fail_loot;
+    std::vector<std::string> notes;
     /* data */
     std::vector<double> widths, dir_err;
     std::map<fgp_handle, int> steps_to;
     int pages = 0, beyond_first = 0;
+    int loot_candidates = -1; /* |step_set(Filter::Loot)|; -1: the gate was skipped */
 
     ~Audit() {
         if (ctx)
@@ -462,6 +473,92 @@ void audit_stepping(Audit &a, const std::vector<fgp_handle> &want) {
     }
 }
 
+/* modules.world_focus.step (the dump the live harness reads) */
+void step_dump(Audit &a, int *count, std::string *filter) {
+    *count = -1;
+    filter->clear();
+    char *json = nullptr;
+    if (fgp_debug_state_json(a.ctx, &json) != FGP_OK || !json)
+        return;
+    cJSON *root = cJSON_Parse(json);
+    fgp_free(json);
+    const cJSON *m = cJSON_GetObjectItem(root, "modules");
+    const cJSON *wf = m ? cJSON_GetObjectItem(m, "world_focus") : nullptr;
+    const cJSON *st = wf ? cJSON_GetObjectItem(wf, "step") : nullptr;
+    const cJSON *c = st ? cJSON_GetObjectItem(st, "count") : nullptr;
+    const cJSON *f = st ? cJSON_GetObjectItem(st, "filter") : nullptr;
+    if (cJSON_IsNumber(c))
+        *count = c->valueint;
+    if (cJSON_IsString(f))
+        *filter = f->valuestring;
+    cJSON_Delete(root);
+}
+
+void audit_loot(Audit &a, size_t full_step) {
+    if (a.sc.combat) {
+        a.notes.push_back("loot_stepping: skipped (combat scene; the loot modifier is exploration "
+                          "only)");
+        return;
+    }
+    const int lb = fgp::bindings::physical_button_for_held(*a.ctx, "world.walk", "target.loot");
+    if (lb < 0) {
+        a.notes.push_back("loot_stepping: skipped (no input holds target.loot in world.walk)");
+        return;
+    }
+    a.settle();
+    const std::vector<fgp_handle> want = w::focus::step_set(*a.ctx, w::cyc::Filter::Loot);
+    const size_t n = want.size();
+    a.loot_candidates = int(n);
+    if (n == 0) {
+        a.notes.push_back("loot_stepping: skipped (nothing to loot in the scene)");
+        return;
+    }
+    std::map<fgp_handle, const fgp_object *> objs;
+    for (const fgp_object &o : a.sc.objs)
+        objs[o.handle] = &o;
+    for (int dir : {1, -1}) {
+        a.settle();
+        a.pad.buttons |= 1u << lb;
+        a.run(2);
+        if (fgp::context::id_of(*a.ctx, fgp::context::top(*a.ctx)) != std::string("world.loot"))
+            Audit::add(a.fail_loot, "holding the loot modifier did not push world.loot");
+        const char *side = dir > 0 ? "right" : "left";
+        std::vector<fgp_handle> seen;
+        for (size_t i = 0; i < n; ++i) {
+            a.click(dir > 0 ? FGP_BTN_DPAD_RIGHT : FGP_BTN_DPAD_LEFT);
+            const fgp_handle h = w::focus::info(*a.ctx).handle;
+            seen.push_back(h);
+            auto it = objs.find(h);
+            if (it == objs.end() || !w::is_lootable(*it->second))
+                Audit::add(a.fail_loot,
+                           std::string(side) + ": stepped to " + a.name(h) + ", not a lootable");
+            int count = 0;
+            std::string filter;
+            step_dump(a, &count, &filter);
+            if (count != int(n) || filter != "loot")
+                Audit::add(a.fail_loot, std::string(side) + ": step.count " +
+                                            std::to_string(count) + " (filter " + filter +
+                                            "), want " + std::to_string(n) + " (loot)");
+        }
+        std::multiset<fgp_handle> ms(seen.begin(), seen.end());
+        for (fgp_handle h : want)
+            if (ms.count(h) != 1)
+                Audit::add(a.fail_loot, std::string(side) + ": " + a.name(h) + " visited " +
+                                            std::to_string(ms.count(h)) + " times in one round");
+        /* released: the next plain step is a fresh round over the full stepping set */
+        a.pad.buttons &= ~(1u << lb);
+        a.run(2);
+        a.click(dir > 0 ? FGP_BTN_DPAD_RIGHT : FGP_BTN_DPAD_LEFT);
+        int count = 0;
+        std::string filter;
+        step_dump(a, &count, &filter);
+        if (count != int(full_step) || filter != "all")
+            Audit::add(a.fail_loot, std::string(side) + ": after the release step.count " +
+                                        std::to_string(count) + " (filter " + filter + "), want " +
+                                        std::to_string(full_step) + " (all)");
+    }
+}
+
 void audit_pointing(Audit &a, const std::vector<fgp_handle> &want,
                     const std::vector<fgp_handle> &step) {
     const w::sel::Params p = w::sel::params(*a.ctx);
@@ -629,6 +726,7 @@ int audit_one(const std::string &path, const std::string &preset, const std::vec
     audit_still(a);
     audit_stepping(a, ex.step);
     audit_pointing(a, want, ex.step);
+    audit_loot(a, ex.step.size());
     if (!want.empty() && !a.browsing_seen)
         Audit::add(a.fail_drawn, "browsing never started");
 
@@ -638,7 +736,7 @@ int audit_one(const std::string &path, const std::string &preset, const std::vec
         steps.push_back(it == a.steps_to.end() ? -1 : it->second);
     }
     const bool pass = a.fail_step.empty() && a.fail_point.empty() && a.fail_hl.empty() &&
-                      a.fail_still.empty() && a.fail_drawn.empty();
+                      a.fail_still.empty() && a.fail_drawn.empty() && a.fail_loot.empty();
 
     cJSON *r = cJSON_CreateObject();
     cJSON_AddStringToObject(r, "scene", path.c_str());
@@ -656,8 +754,13 @@ int audit_one(const std::string &path, const std::string &preset, const std::vec
     cJSON_AddItemToObject(g, "highlight", gate(a.fail_hl));
     cJSON_AddItemToObject(g, "still", gate(a.fail_still));
     cJSON_AddItemToObject(g, "drawn", gate(a.fail_drawn));
+    cJSON_AddItemToObject(g, "loot_stepping", gate(a.fail_loot));
+    cJSON *nj = cJSON_AddArrayToObject(r, "notes");
+    for (const std::string &n : a.notes)
+        cJSON_AddItemToArray(nj, cJSON_CreateString(n.c_str()));
     cJSON *d = cJSON_AddObjectToObject(r, "data");
     cJSON_AddNumberToObject(d, "pages", a.pages);
+    cJSON_AddNumberToObject(d, "loot_candidates", a.loot_candidates);
     cJSON_AddNumberToObject(d, "share_beyond_first_page",
                             want.empty() ? 0 : double(a.beyond_first) / double(want.size()));
     cJSON_AddNumberToObject(d, "slice_width_min_deg",
@@ -680,16 +783,16 @@ int audit_one(const std::string &path, const std::string &preset, const std::vec
         const struct {
             const char *n;
             const std::vector<std::string> *f;
-        } gs[] = {{"stepping", &a.fail_step},
-                  {"pointing", &a.fail_point},
-                  {"highlight", &a.fail_hl},
-                  {"still", &a.fail_still},
-                  {"drawn", &a.fail_drawn}};
+        } gs[] = {{"stepping", &a.fail_step}, {"pointing", &a.fail_point},
+                  {"highlight", &a.fail_hl},  {"still", &a.fail_still},
+                  {"drawn", &a.fail_drawn},   {"loot", &a.fail_loot}};
         for (const auto &x : gs) {
             std::printf("  %-9s %s\n", x.n, x.f->empty() ? "pass" : "FAIL");
             for (const std::string &m : *x.f)
                 std::printf("            - %s\n", m.c_str());
         }
+        for (const std::string &m : a.notes)
+            std::printf("  note      %s\n", m.c_str());
         std::printf("  data      slice min %.1f / median %.1f deg, direction error max %.1f / "
                     "median %.1f deg, steps max %.0f / median %.0f, beyond page 1: %d\n",
                     a.widths.empty() ? 0 : *std::min_element(a.widths.begin(), a.widths.end()),

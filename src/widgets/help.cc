@@ -307,6 +307,9 @@ std::string detail(Ctx &ctx, const Data &d, const bindings::Binding &b) {
     for (bindings::Slot s : {bindings::Slot::Hold, bindings::Slot::Confirm, bindings::Slot::Wheel,
                              bindings::Slot::Held})
         long_slot = long_slot || b.act[int(s)].kind != bindings::ActKind::None;
+    /* a held mode without a tap engages on the press (gesture.cc): no hold time to show */
+    if (k == gesture::Kind::HeldMode && !b.spec.tap)
+        long_slot = false;
     if (long_slot && (k == gesture::Kind::TapHold || k == gesture::Kind::HoldConfirm ||
                       k == gesture::Kind::HoldRelease || k == gesture::Kind::HeldMode)) {
         /* gesture.cc set_spec: threshold default hold.face_ms (triggers hold.rt_ms); the

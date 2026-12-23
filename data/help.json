@@ -36,6 +36,10 @@
       "target.prev": "Previous thing",
       "target.next": "Next thing",
       "target.prev,target.next": "Previous / next thing",
+      "target.loot": "Loot only",
+      "target.prev_loot": "Previous thing to loot",
+      "target.next_loot": "Next thing to loot",
+      "target.prev_loot,target.next_loot": "Previous / next thing to loot",
       "select.browse": "Browse things",
       "select.cancel": "Stop browsing",
       "select.page_prev": "Previous group",
@@ -225,6 +229,9 @@
       },
       "world.look": {
         "title": "While {held} is held"
+      },
+      "world.loot": {
+        "title": "While {held} is held (loot only)"
       },
       "world.select": {
         "title": "While browsing things"

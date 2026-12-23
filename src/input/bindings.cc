@@ -64,6 +64,9 @@ const char *const kVocabulary[] = {"nav.up",
                                    "camera.center",
                                    "target.prev",
                                    "target.next",
+                                   "target.loot",
+                                   "target.prev_loot",
+                                   "target.next_loot",
                                    "select.browse",
                                    "select.cancel",
                                    "select.page_prev",
@@ -1505,6 +1508,24 @@ int physical_input(Ctx &ctx, int logical, bool *right_stick) {
     for (int i = 0; i < kInputs; ++i)
         if (st->remap[i] == logical)
             return i;
+    return -1;
+}
+
+int physical_button_for_held(Ctx &ctx, const char *context_id, const char *action) {
+    const int c = context::find(ctx, context_id);
+    if (c < 0 || !action)
+        return -1;
+    for (int logical = 0; logical < FGP_BTN_COUNT; ++logical) {
+        const Binding *b = lookup_in(ctx, c, logical);
+        if (!b || b->none)
+            continue;
+        const Action &a = b->act[int(Slot::Held)];
+        if (a.kind != ActKind::Named || a.name != action)
+            continue;
+        const int phys = physical_input(ctx, logical, nullptr);
+        if (phys >= 0 && phys < FGP_BTN_COUNT)
+            return phys;
+    }
     return -1;
 }
 

@@ -270,16 +270,26 @@ TEST_CASE("bindings: world held modes and wheels push and pop overlays") {
     CHECK(r.top() == "world.walk");
     CHECK(contains(r.take_actions(), "camera.center/tap"));
 
-    /* the bare right stick browses; LB is free in the world */
+    /* the bare right stick browses; LB held (exploration): world.loot, D-pad steps lootables */
     CHECK(bd::stick_role(*r.ctx, bd::Stick::Right) == bd::Role::Select);
-    CHECK(bd::lookup(*r.ctx, FGP_BTN_LSHOULDER) == nullptr);
     r.down(FGP_BTN_LSHOULDER);
     r.tick();
-    CHECK(r.top() == "world.walk");
+    CHECK(r.top() == "world.loot");
+    CHECK(bd::stick_role(*r.ctx, bd::Stick::Left) == bd::Role::Walk);
+    CHECK(bd::stick_role(*r.ctx, bd::Stick::Right) == bd::Role::Select);
+    r.take_actions();
+    r.click(FGP_BTN_DPAD_RIGHT);
     auto acts = r.take_actions();
-    CHECK(acts.empty());
+    CHECK(contains(acts, "target.next_loot/press"));
+    CHECK(!contains(acts, "target.next/press"));
     r.up(FGP_BTN_LSHOULDER);
     r.tick();
+    CHECK(r.top() == "world.walk");
+    r.take_actions();
+    r.click(FGP_BTN_DPAD_RIGHT);
+    acts = r.take_actions();
+    CHECK(contains(acts, "target.next/press"));
+    CHECK(!contains(acts, "target.next_loot/press"));
 
     /* tap A: the default action */
     r.click(FGP_BTN_SOUTH);
@@ -373,6 +383,26 @@ TEST_CASE("bindings: world held modes and wheels push and pop overlays") {
     CHECK(r.top() == "world.walk");
     acts = r.take_actions();
     CHECK(contains(acts, "radial.close/press"));
+}
+
+TEST_CASE("bindings: the loot modifier is exploration only; combat keeps LB free") {
+    Rig r;
+    r.fh.state.player_tile = 120;
+    r.tick();
+    const bd::Binding *lb = bd::lookup(*r.ctx, FGP_BTN_LSHOULDER);
+    REQUIRE(lb);
+    CHECK(lb->spec.kind == g::Kind::HeldMode);
+    r.set_conditions({"combat", "player_turn"});
+    r.tick();
+    CHECK(r.top() == "combat.turn");
+    CHECK(bd::lookup(*r.ctx, FGP_BTN_LSHOULDER) == nullptr);
+    r.take_actions();
+    r.down(FGP_BTN_LSHOULDER);
+    r.tick();
+    CHECK(r.top() == "combat.turn");
+    CHECK(r.take_actions().empty());
+    r.up(FGP_BTN_LSHOULDER);
+    r.tick();
 }
 
 TEST_CASE("bindings: hold-to-confirm and tap/hold shapes come from the data") {
@@ -548,6 +578,13 @@ TEST_CASE("bindings: southpaw preset swaps sticks, bumpers and triggers") {
     r.tick();
     /* physical LB is the logical RB: the action wheel (aimed with the physical left stick) */
     CHECK(bd::lookup(*r.ctx, FGP_BTN_RSHOULDER) != nullptr);
+    /* physical RB is the logical LB: held, the loot modifier */
+    r.down(FGP_BTN_RSHOULDER);
+    r.tick();
+    CHECK(r.top() == "world.loot");
+    r.up(FGP_BTN_RSHOULDER);
+    r.tick();
+    CHECK(r.top() == "world.walk");
     /* in menus the physical right stick moves the focus */
     r.fh.screen_tag = "mainmenu";
     r.tick();

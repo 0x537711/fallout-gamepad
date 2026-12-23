@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/0x537711/fallout-gamepad/data/schema/choose-audit.schema.json",
   "title": "fallout-gamepad live choosing-things audit (choose_audit)",
-  "description": "Written by choose_audit (src/harness/audit.h, architecture §6.7, UX §8.4 layer 1) into the dump dir. Gates: stepping, pointing, highlight, still, drawn. Data has no pass mark.",
+  "description": "Written by choose_audit (src/harness/audit.h, architecture §6.7, UX §8.4 layer 1) into the dump dir. Gates: stepping, pointing, highlight, still, drawn, loot_stepping (T3.3: exploration only; a skip is a passing gate with a note; absent from reports older than T3.3). Data has no pass mark.",
   "type": "object",
   "required": ["format", "version", "live", "profile", "player_tile", "pass", "set", "candidates", "automatic_focus", "still_s", "duration_s", "names", "gates", "notes", "data"],
   "properties": {

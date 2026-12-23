@@ -1253,11 +1253,162 @@ TEST_CASE("world focus: cycle.empty_loot step_set and a filter change") {
     CHECK(state_json(r).find("\"order\":[\"0x2\",\"0x3\"]") != std::string::npos);
 }
 
+namespace {
+/* 2 full containers, 1 empty, 1 corpse with loot, 1 ground item, 1 living critter, 1 door */
+void loot_scene(WRig &r) {
+    r.add(thing(1, 0, 50, 1, "Villager", FGP_OBJ_CRITTER));
+    r.add(thing(2, 40, 70, 2, "Full chest", FGP_OBJ_CONTAINER, kAct | FGP_OF_HAS_LOOT));
+    r.add(thing(3, 90, 80, 3, "Empty box", FGP_OBJ_CONTAINER));
+    r.add(thing(4, 140, 90, 4, "Corpse", FGP_OBJ_CRITTER, kAct | FGP_OF_DEAD | FGP_OF_HAS_LOOT));
+    r.add(thing(5, 190, 100, 5, "Door", FGP_OBJ_DOOR));
+    r.add(thing(6, 240, 110, 6, "Knife"));
+    r.add(thing(7, 300, 120, 7, "Full crate", FGP_OBJ_CONTAINER, kAct | FGP_OF_HAS_LOOT));
+}
+
+int count_events(const WRig &r, const std::string &needle) {
+    int n = 0;
+    for (const std::string &ev : r.events)
+        n += ev.find(needle) != std::string::npos;
+    return n;
+}
+
+const std::string kWrapBump = "{\"event\":\"bump\",\"module\":\"world_focus\",\"why\":\"wrap\"}";
+} // namespace
+
+TEST_CASE("world focus: hold LB steps only lootables; label counts lootables") {
+    WRig r;
+    loot_scene(r);
+    r.tick();
+    r.tick();
+    REQUIRE(r.info().handle == 1); /* the automatic focus: the nearest, the villager */
+    CHECK(wf::step_set(*r.ctx, cyc::Filter::Loot) == std::vector<fgp_handle>{2, 4, 6, 7});
+    r.down(FGP_BTN_LSHOULDER);
+    r.tick();
+    REQUIRE(r.top() == "world.loot");
+    std::vector<fgp_handle> seen;
+    for (int i = 0; i < 4; ++i) {
+        r.click(FGP_BTN_DPAD_RIGHT);
+        seen.push_back(r.info().handle);
+        CHECK(r.info().source == wf::Source::Step);
+        check_outline_is_target(r);
+        const std::string js = state_json(r);
+        CHECK(js.find("\"pos\":" + std::to_string(i + 1) + ",\"count\":4") != std::string::npos);
+        CHECK(js.find("\"filter\":\"loot\"") != std::string::npos);
+    }
+    CHECK(seen == std::vector<fgp_handle>{2, 4, 6, 7});
+    CHECK(count_events(r, kWrapBump) == 0);
+    r.click(FGP_BTN_DPAD_RIGHT); /* wrap */
+    CHECK(r.info().handle == 2);
+    CHECK(count_events(r, kWrapBump) == 1);
+    r.click(FGP_BTN_DPAD_LEFT);
+    CHECK(r.info().handle == 7);
+    r.up(FGP_BTN_LSHOULDER);
+    r.tick();
+    CHECK(r.top() == "world.walk");
+    /* A acts on the stepped lootable as on any chosen focus */
+    CHECK(wf::press_target(*r.ctx) == 7);
+}
+
+TEST_CASE("world focus: releasing LB returns to the full set with a fresh order") {
+    WRig r;
+    loot_scene(r);
+    r.tick();
+    r.tick();
+    r.down(FGP_BTN_LSHOULDER);
+    r.tick();
+    r.click(FGP_BTN_DPAD_RIGHT);
+    r.click(FGP_BTN_DPAD_RIGHT);
+    REQUIRE(r.info().handle == 4);
+    r.up(FGP_BTN_LSHOULDER);
+    r.tick();
+    /* a plain step: the whole set, a fresh round from the current focus */
+    r.click(FGP_BTN_DPAD_RIGHT);
+    CHECK(r.info().handle == 5); /* the door, next after the corpse in the full order */
+    std::string js = state_json(r);
+    CHECK(js.find("\"filter\":\"all\"") != std::string::npos);
+    CHECK(js.find("\"count\":7") != std::string::npos);
+    /* LB again: a fresh loot round; the door is not in it, so the round starts at its first
+       lootable (cycle.cc), and the full order does not leak into it */
+    r.down(FGP_BTN_LSHOULDER);
+    r.tick();
+    r.click(FGP_BTN_DPAD_RIGHT);
+    CHECK(r.info().handle == 2);
+    js = state_json(r);
+    CHECK(js.find("\"filter\":\"loot\"") != std::string::npos);
+    CHECK(js.find("\"count\":4") != std::string::npos);
+    r.up(FGP_BTN_LSHOULDER);
+    r.tick();
+}
+
+TEST_CASE("world focus: nothing to loot bumps and toasts") {
+    WRig r;
+    r.add(thing(1, 0, 50, 1, "Villager", FGP_OBJ_CRITTER));
+    r.add(thing(2, 90, 80, 3, "Empty box", FGP_OBJ_CONTAINER));
+    r.add(thing(3, 190, 100, 5, "Door", FGP_OBJ_DOOR));
+    r.tick();
+    r.tick();
+    REQUIRE(r.info().handle == 1);
+    r.down(FGP_BTN_LSHOULDER);
+    r.tick();
+    r.click(FGP_BTN_DPAD_RIGHT);
+    CHECK(r.info().handle == 1); /* nothing chosen, the focus unchanged */
+    CHECK(r.info().source == wf::Source::Auto);
+    CHECK(count_events(r, "\"why\":\"nothing\"") == 1);
+    CHECK(count_events(r, "Nothing to loot") == 1);
+    CHECK(count_events(r, "Nothing nearby") == 0);
+    r.up(FGP_BTN_LSHOULDER);
+    r.tick();
+    /* the plain D-pad still steps the whole set */
+    r.click(FGP_BTN_DPAD_RIGHT);
+    CHECK(r.info().handle == 2);
+}
+
+TEST_CASE("world focus: with the right stick pointing, loot steps page like target steps") {
+    WRig r;
+    REQUIRE(fgp_tunable_set(r.ctx, "select.max_slots", 12) == FGP_OK);
+    for (int i = 0; i < 20; ++i)
+        r.add(thing(fgp_handle(i + 1), i * 18.0, 40 + 10 * i, 1 + i, "thing"));
+    r.tick();
+    r.tick();
+    const fgp_handle before = r.info().handle;
+    r.down(FGP_BTN_LSHOULDER);
+    r.tick();
+    REQUIRE(r.top() == "world.loot");
+    r.point(14 * 18.0);
+    r.tick();
+    CHECK(wf::browse_status(*r.ctx).find("1-12 of 20") != std::string::npos);
+    r.click(FGP_BTN_DPAD_RIGHT);
+    CHECK(wf::browse_status(*r.ctx).find("13-20 of 20") != std::string::npos);
+    r.click(FGP_BTN_DPAD_LEFT);
+    CHECK(wf::browse_status(*r.ctx).find("1-12 of 20") != std::string::npos);
+    CHECK(r.info().handle == before); /* paged, not stepped */
+    r.stick_r(0, 0);
+    r.tick();
+    r.up(FGP_BTN_LSHOULDER);
+    r.tick();
+}
+
+TEST_CASE("world focus: loot steps bound in combat step nothing") {
+    WRig r({R"({"bindings":{"contexts":{"combat.turn":{"inputs":{
+        "dpad_left":{"press":"target.prev_loot"}}}}}})"});
+    loot_scene(r);
+    r.set_conditions({"combat", "player_turn"});
+    r.fh.state.ap = 8;
+    r.tick();
+    r.tick();
+    REQUIRE(r.top() == "combat.turn");
+    const fgp_handle before = r.info().handle;
+    r.click(FGP_BTN_DPAD_LEFT);
+    CHECK(r.info().handle == before);
+    CHECK(count_events(r, "\"why\":\"no_loot_here\"") == 1);
+}
+
 TEST_CASE("stick clicks: R3 is ignored while LB or LT hold the right stick or a wheel is open") {
     /* R3 is bindable only where the right stick is idle: a layer that gives it no bare job and
        binds the held browse on LB (the defaults browse on the bare stick, so R3 is refused) */
     WRig r({R"({"bindings":{"contexts":{"world":{"sticks":{"rs":"off"},"inputs":{
-        "r3":"host:inventory","lb":{"held":"select.browse","aim":"right"}}}}}})"});
+        "r3":"host:inventory","lb":{"held":"select.browse","aim":"right"}}},
+        "world.walk":{"inputs":{"lb":{"held":"select.browse","aim":"right"}}}}}})"});
     r.add(thing(1, 0, 60, 2, "Pot"));
     r.tick();
     r.tick();

@@ -221,7 +221,7 @@ On Nintendo-layout pads confirm stays on the bottom button and glyphs show that 
 | Hold-to-confirm | A progress ring fills beside the glyph; the action fires when it completes. Releasing early cancels and does nothing. | End turn 400 ms; end combat 400 ms; enter combat 600 ms |
 | Action wheel (hold A, hold RB) | Opens at the hold threshold (A: `hold.action_wheel_ms`; a shorter press is tap A, the default action. RB: tap RB does nothing). Hold A: the **left** stick steers and the character stops walking. Hold RB: the **right** stick steers. Releasing the button over a highlighted wedge picks it; releasing with the stick centred closes the wheel and does nothing (§2.4) | Hold 300 ms; wedge deadzone 0.5; highlight latches 120 ms after the stick drops below it, so letting go of stick and button together still picks |
 | Shortcuts wheel (hold Menu) | Opens at the hold threshold. Steered with either stick. Releasing Menu over a highlighted wedge picks it. Released with nothing highlighted, it stays open so the right thumb can move from Menu to the right stick; then A picks and B closes (§2.5) | As above |
-| Browse (right stick) | A push past `select.engage` starts it; the right stick chooses a thing by direction; letting the stick centre keeps the highlighted thing (or the one within `select.latch_ms`); B while pointing changes nothing (§4.3). One browse per push. LB has no meaning in the world. | §4.3 config |
+| Browse (right stick) | A push past `select.engage` starts it; the right stick chooses a thing by direction; letting the stick centre keeps the highlighted thing (or the one within `select.latch_ms`); B while pointing changes nothing (§4.3). One browse per push. Held LB (exploration) only filters the D-pad steps to lootables (§4.3); browsing ignores it. | §4.3 config |
 | RT hold | Longer than face buttons, because triggers are naturally pulled and held. | 450 ms |
 | LT hold / tap | Held: camera mode, from the moment the trigger engages; the left stick pans, and after the release it walks again only once it has been centred. Released within the tap time without panning: recentre. | Tap < 300 ms |
 
@@ -248,7 +248,7 @@ Exploration and combat share one table on purpose: combat can start at any momen
 |---|---|---|---|---|
 | LS | analog | `world.move` / `dest.move` | Walk/run. While hold A has the action wheel open: steers the wheel; while LT is held: pans the camera. The character does not walk in either case | Move the destination hex among the hexes the character can reach (§4.4); steers the wheel while hold A has it open; pans while LT is held |
 | RS | analog | stick role `select` | **Browse:** choose a thing by direction from the character, over everything on screen (the reach is a tunable). The thing lying that way on screen lights up (the nearest when several lie the same way); let the stick centre to keep it; B while pointing changes nothing (§4.3) | Same, over every target |
-| LB | — | — | **Nothing** (free since v4.3) | Nothing |
+| LB + D-pad ← / → | held mode | `target.loot` → `target.prev_loot` / `target.next_loot` | **Loot only** (T3.3, owner question): while LB is held the D-pad steps only through the lootables (containers and corpses with loot, ground items) in their own stable order; the "n / m" label counts lootables only; with none, a bump and "Nothing to loot" (§4.3). The sticks keep their jobs | Nothing (LB is bound in `world.walk` only) |
 | RB + RS | hold, wheel | `radial.open:object` | **Action wheel** for the focused thing, steered with the right stick; releasing RB picks the highlighted verb, releasing with the stick centred does nothing (§2.4). With no focus: the wheel for yourself | Same |
 | RB | tap | — | Nothing (see the note below) | Nothing |
 | LT + LS | held mode | `camera.look` | Look around: LS pans the camera, every interactable is outlined and named. The character does not walk while LT is held; RS still browses | Same (the destination hex does not move while LT is held) |
@@ -274,7 +274,7 @@ Exploration and combat share one table on purpose: combat can start at any momen
 Notes:
 
 - **What changed for the D-pad and View in v3.** D-pad ←/→ now step through things, so swap hands and attack mode moved to D-pad ↑/↓. Inventory, the most used screen, moved to View; Skilldex and the Automap are on the shortcuts wheel (Skilldex is also the action wheel's "Use skill on…"). These homes were decided by the owner (§9, B).
-- **Bumpers in the world and in menus.** In the world LB does nothing (free since v4.3) and RB holds the action wheel; neither has a tap meaning. On screens they keep the universal menu meaning, previous / next tab or region (§2.6). The two never meet, because a screen always replaces the world context while it is open.
+- **Bumpers in the world and in menus.** In the world hold LB is loot-only stepping in exploration (T3.3; nothing in combat) and RB holds the action wheel; neither has a tap meaning. On screens they keep the universal menu meaning, previous / next tab or region (§2.6). The two never meet, because a screen always replaces the world context while it is open.
 - **Tap RB does nothing.** It could have repeated tap A's default action, but then every hold of RB let go a little too early would act on the focus, which is exactly the accident the wheel exists to avoid. Tap A already does the default action.
 - **Not the player's turn** (`combat.wait`): only the camera (hold LT, tap LT), choosing a thing (D-pad ←/→, the right stick), Y tap (look) and Menu respond. The action wheel does not open (nothing could be done with it). A toast says "Enemy turn".
 - **Attack mode toast.** A mode change is silent in the original. Here it always shows a toast beside the item button, because firing a burst by mistake is costly.
@@ -418,6 +418,7 @@ These hold on every screen unless its section in §4 says otherwise.
 | `targeting.attack` | `world` | Exploration after RT with a weapon (§4.4). The left stick does nothing |
 | `targeting.use` | `world` | The game is waiting for a target for an item or skill (§4.5). The left stick does nothing |
 | `world.look` | the active world context | LT is held: the left stick pans (v4.3); everything else is inherited |
+| `world.loot` | the active world context | The loot modifier is held (`target.loot`, default LB, bound in `world.walk` only): D-pad ←/→ step only through lootables (§4.3); everything else is inherited |
 | `world.select` | the active world context | A layer-bound held `select.browse` is held (not bound by default since v4.3: the bare right stick browses in the world contexts): the right stick chooses a thing; face buttons and RB are ignored except B |
 | `radial.object`, `radial.shortcuts` | `global` | A wheel is open (the action wheel from hold A or hold RB; the shortcuts wheel from hold Menu) |
 | `radial.item` | `ui` | The inventory's item wheel is open (hold A, §4.10); everything but the left stick, A and B is blocked, and the focus screen stays live underneath |
@@ -659,6 +660,7 @@ Regions in LB/RB order: SPECIAL → Level → Folder → Status → Skills → F
 |---|---|---|
 | Automatic | None; it follows walking | The starting point: the thing the character is heading for is focused without any input |
 | Step | D-pad ← / → | Previous / next thing. Needs no aim and reaches **every** thing on screen |
+| Loot only | Hold LB, D-pad ← / → (exploration) | Previous / next lootable: containers and corpses with loot, ground items |
 | Browse | Push the right stick | Everything on screen, by direction from the character |
 
 Acting on the focus is separate: tap A for the default action, hold A or hold RB for the action wheel (§2.4).
@@ -678,6 +680,7 @@ A thing chosen by stepping or by browsing is the **chosen focus**: the automatic
 | Repeat | Holding the direction repeats (§2.2, navigation repeat) |
 | Feedback | The normal highlight moves. While stepping, the name label also shows the place in the list ("3 / 7") |
 | What it never does | Act. Stepping only moves the focus (§1.1, rules 2 and 3) |
+| Loot only (hold LB) | Exploration only (T3.3). While LB is held (`world.loot`), D-pad ←/→ (`target.prev_loot` / `target.next_loot`) step through the lootables only: containers and corpses with loot (`FGP_OF_HAS_LOOT`) and ground items; locked containers with loot count (owner question). Same rules as plain stepping (start, stable order, wrap, repeat, "n / m" over the lootables). Switching between plain and loot stepping starts a fresh order, so releasing LB and pressing the D-pad is a fresh full round from the current focus. With no lootable: a bump and "Nothing to loot". While the right stick points they page, like plain steps. The right stick still browses everything. The chosen thing is an ordinary chosen focus: A, the wheels and B work as usual, and A on it is the same interact as a mouse click. Bound in `world.walk` only, so combat and targeting keep LB free; a user binding that reaches them steps nothing (bump `no_loot_here`) |
 | Empty containers | `cycle.empty_loot`: *off* (default) steps them as any other thing; *demote* puts empty containers (and corpses with nothing on them, should one ever be a candidate) last, in combat after the other objects and before Ground; *skip* leaves them out, except one the right stick cannot reach (straight behind a nearer thing, or beyond the browse radius), which stays last so nothing becomes unreachable. Pointing with the right stick still reaches the others in every mode, and the use-on set (§4.5) is never filtered. The setting tells a pad player whether a closed container is empty, which a mouse player does not learn before opening it (owner question) |
 
 **Browse (the right stick).** Since v4.3 (owner, 2026-12-21) a bare push of the right stick browses; no button is held. **No wheel, ring, markers or panel are drawn.** The thing that corresponds to the stick's direction is highlighted in the world with the normal focus highlight, and moving the stick moves the highlight from thing to thing. There is one browse mode (owner decision): v3's separate "near" (RB) and "screen" (LB) selections are merged into it.
@@ -1717,10 +1720,15 @@ The coordinator ruled on the five substantive ones in this spec's favour; they a
 
 ## Revision history
 
+**T3.3 (2026-12-24), loot-only stepping on hold LB (exploration)**
+
+- LB, free since v4.3, gets a default again: held in exploration it pushes the `world.loot` overlay, where D-pad ←/→ step only through the lootables (§2.3, §4.3). Proposed default, owner question: the button, whether the right stick should filter too, combat, the label wording ("n / m" or "n / m Loot") and whether locked containers count.
+- The choose-audit (offline and live) gains the `loot_stepping` gate.
+
 **v4.3 (2026-12-21), sticks swap jobs under LT; the bare right stick browses**
 
 - Owner request: "make LS move the camera instead of RS. Also, RS should not need any combo button to browse the targetables." Hold LT now pans with the **left** stick (`world.look` gives LS the `pan` role); the character does not walk (nor the combat destination move) while LT is held, and after LT is released the left stick walks again only once it has centred (camera.cc `leave_look` gates it).
-- The right stick has the `select` role in `world`, `combat.turn`, `combat.wait` and both targeting contexts: a bare push browses (world/focus.cc `stick_browse`), letting it centre chooses, B while pointing cancels, the D-pad pages while it points, and RB/Menu held take the stick for their wheel. The default LB binding (`select.browse`) is removed, so **LB is free in the world**; the `world.select` overlay and `select.browse` stay for layers that bind it.
+- The right stick has the `select` role in `world`, `combat.turn`, `combat.wait` and both targeting contexts: a bare push browses (world/focus.cc `stick_browse`), letting it centre chooses, B while pointing cancels, the D-pad pages while it points, and RB/Menu held take the stick for their wheel. The default LB binding (`select.browse`) is removed, so **LB is free in the world** (until T3.3 gave held LB loot-only stepping in exploration); the `world.select` overlay and `select.browse` stay for layers that bind it.
 - Consequence for stick clicks: R3 can no longer be bound in the world with the default roles (§2.2, §5.4).
 - The choose-audit (offline and live) and the world harness scripts drive browsing by the bare stick; the centred-release gate is now "B while pointing changes nothing".
 

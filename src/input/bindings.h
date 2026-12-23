@@ -170,6 +170,11 @@ const std::vector<Issue> &issues(Ctx &ctx);
  *  presses through the device, and the HUD's glyphs. */
 int physical_input(Ctx &ctx, int logical, bool *right_stick);
 
+/** The physical pad button whose binding in context `context_id` (with inheritance) holds the
+ *  held mode `action` (a "held" slot), or -1 when no button does. The choose-audit's
+ *  loot-stepping gate finds the loot modifier (target.loot in world.walk) with it. */
+int physical_button_for_held(Ctx &ctx, const char *context_id, const char *action);
+
 /** true when the active bindings swap the sticks (swap_sticks, e.g. the southpaw preset). */
 bool sticks_swapped(Ctx &ctx);
 

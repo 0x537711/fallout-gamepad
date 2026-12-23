@@ -252,9 +252,10 @@ TEST_CASE("help: hidden and unreachable contexts") {
             CHECK_MESSAGE(section_with(t, id) != nullptr, id);
     }
     {
-        /* a layer that binds select.browse brings world.select back */
-        Rig r(
-            {R"({"bindings":{"contexts":{"world":{"inputs":{"lb":{"held":"select.browse"}}}}}})"});
+        /* a layer that binds select.browse brings world.select back (in world.walk, where the
+           default loot modifier would override a binding in world) */
+        Rig r({R"({"bindings":{"contexts":{"world.walk":{"inputs":{
+            "lb":{"held":"select.browse"}}}}}})"});
         r.tick();
         const help::Table t = help::build(*r.ctx);
         const help::Section *s = section_with(t, "world.select");

@@ -829,9 +829,9 @@ TEST_CASE("libscreens: every open page passes the live validator at 640x480") {
 }
 
 TEST_CASE("libscreens: a help section with more than 16 rows is split into parts") {
-    /* three paddles bound in the world: Exploring has 17 rows */
+    /* two paddles bound in the world: Exploring has 17 rows (with hold LB, T3.3) */
     Rig r({R"({"bindings":{"contexts":{"world":{"inputs":{
-             "paddle_l4":"camera.center","paddle_r4":"target.next","paddle_l5":"target.prev"}}}}})"});
+             "paddle_l4":"camera.center","paddle_r4":"target.next"}}}}})"});
     in_world(r);
     open_page(r, "help");
     settle(r);

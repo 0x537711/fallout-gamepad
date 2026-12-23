@@ -6,7 +6,9 @@
 
 #include "harness/audit.h"
 
+#include "context/context.h"
 #include "device/script.h"
+#include "input/bindings.h"
 #include "overlay/hud.h"
 #include "tuning/tunables.h"
 #include "world/candidates.h"
@@ -210,6 +212,15 @@ void LiveAudit::plan(Ctx &ctx) {
         });
     }
 
+    /* loot stepping (T3.3), exploration only: the loot modifier held, right then left */
+    if (!combat_)
+        for (int dir : {1, -1}) {
+            push(settle());
+            push(loot_step(dir));
+        }
+    else
+        add(notes_, "loot_stepping: skipped (combat; the loot modifier is exploration only)");
+
     /* pointing: a sweep per page (each page step inserts the next), then the pointed choices */
     push(settle());
     push(page_step(0));
@@ -248,6 +259,129 @@ void LiveAudit::plan(Ctx &ctx) {
         insert(settle());
         return true;
     });
+}
+
+/* One loot-stepping round (see audit.h). Phases in counter_: 1 the modifier is held and settles,
+ * then odd: press the D-pad, even: wait for it and record; then the release and one plain step. */
+LiveAudit::Step LiveAudit::loot_step(int dir) {
+    return [this, dir](Ctx &c) {
+        why_ = "choose_audit: loot stepping";
+        const char *side = dir > 0 ? "right" : "left";
+        const fgp_button pad = dir > 0 ? FGP_BTN_DPAD_RIGHT : FGP_BTN_DPAD_LEFT;
+        if (counter_ == 0) {
+            loot_btn_ = bindings::physical_button_for_held(c, "world.walk", "target.loot");
+            if (loot_btn_ < 0) {
+                if (dir > 0)
+                    add(notes_, "loot_stepping: skipped (no input holds target.loot in "
+                                "world.walk)");
+                return true;
+            }
+            round_set_ = w::focus::step_set(c, w::cyc::Filter::Loot);
+            for (const fgp_object &o : w::candidates(c, w::Set::Interactable))
+                names_[o.handle] = o.name;
+            if (dir > 0)
+                loot_candidates_ = int(round_set_.size());
+            if (round_set_.empty()) {
+                if (dir > 0)
+                    add(notes_, "loot_stepping: skipped (nothing to loot)");
+                return true;
+            }
+            seen_.clear();
+            loot_n_ = int(round_set_.size());
+            device::script::hold(c, fgp_button(loot_btn_), kHoldLongUs);
+            mark_poll_ = polls_;
+            counter_ = 1;
+            return false;
+        }
+        const int n = loot_n_; /* round_set_ becomes the full set after the release */
+        if (counter_ == 1) {
+            if (polls_ - mark_poll_ < uint32_t(kAuditInputPolls))
+                return false;
+            if (std::string(context::id_of(c, context::top(c))) != "world.loot")
+                add(fail_loot_, std::string(side) +
+                                    ": holding the loot modifier did not push "
+                                    "world.loot (top " +
+                                    context::id_of(c, context::top(c)) + ")");
+            counter_ = 2;
+        }
+        if (counter_ < 2 + 2 * n) {
+            /* the held modifier is one pending entry for the whole round */
+            if (counter_ % 2 == 0) {
+                device::script::press(c, pad);
+                mark_poll_ = polls_;
+                ++counter_;
+                return false;
+            }
+            if (device::script::pending(c) > 1) {
+                mark_poll_ = polls_;
+                return false;
+            }
+            if (polls_ - mark_poll_ < uint32_t(kAuditInputPolls))
+                return false;
+            const w::focus::Info i = w::focus::info(c);
+            seen_.push_back(i.handle);
+            const std::vector<fgp_handle> now = w::focus::step_set(c, w::cyc::Filter::Loot);
+            if (std::find(now.begin(), now.end(), i.handle) == now.end() &&
+                std::find(round_set_.begin(), round_set_.end(), i.handle) == round_set_.end())
+                add(fail_loot_,
+                    std::string(side) + ": stepped to " + name(i.handle) + ", not a lootable");
+            if (i.step_filter != w::cyc::Filter::Loot)
+                add(fail_loot_, std::string(side) + ": the step used filter " +
+                                    w::cyc::filter_name(i.step_filter));
+            else if (i.step_count != n && now.size() == round_set_.size())
+                add(fail_loot_, std::string(side) + ": step.count " + std::to_string(i.step_count) +
+                                    ", want " + std::to_string(n));
+            ++counter_;
+            if (counter_ < 2 + 2 * n)
+                return false;
+            /* evaluate the round, as the stepping gate does */
+            const std::vector<fgp_handle> end = w::focus::step_set(c, w::cyc::Filter::Loot);
+            bool shrank = false;
+            for (fgp_handle h : round_set_)
+                shrank |= std::find(end.begin(), end.end(), h) == end.end();
+            for (fgp_handle h : round_set_) {
+                if (std::find(end.begin(), end.end(), h) == end.end()) {
+                    add(notes_, std::string("loot_stepping ") + side + ": " + name(h) +
+                                    " left the set during the round");
+                    continue;
+                }
+                const long k = std::count(seen_.begin(), seen_.end(), h);
+                if (k == 0 || (k > 1 && !shrank))
+                    add(fail_loot_, std::string(side) + ": " + name(h) + " visited " +
+                                        std::to_string(k) + " times in one round");
+            }
+            /* release the modifier */
+            device::script::clear(c);
+            mark_poll_ = polls_;
+            return false;
+        }
+        const int release = 2 + 2 * n;
+        if (counter_ == release) {
+            if (polls_ - mark_poll_ < uint32_t(kAuditInputPolls))
+                return false;
+            round_set_ = step_set_now(c); /* the full stepping set the plain step must count */
+            device::script::press(c, pad);
+            mark_poll_ = polls_;
+            ++counter_;
+            return false;
+        }
+        if (device::script::pending(c) > 0) {
+            mark_poll_ = polls_;
+            return false;
+        }
+        if (polls_ - mark_poll_ < uint32_t(kAuditInputPolls))
+            return false;
+        const w::focus::Info i = w::focus::info(c);
+        const int full = int(step_set_now(c).size());
+        if (i.step_filter != w::cyc::Filter::All)
+            add(fail_loot_, std::string(side) + ": after the release the step used filter " +
+                                w::cyc::filter_name(i.step_filter));
+        else if (i.step_count != int(round_set_.size()) && full == int(round_set_.size()))
+            add(fail_loot_, std::string(side) + ": after the release step.count " +
+                                std::to_string(i.step_count) + ", want the full set's " +
+                                std::to_string(round_set_.size()));
+        return true;
+    };
 }
 
 /* One browse page: the right stick pushed (a bare push starts browsing), page presses, the 360
@@ -560,6 +694,7 @@ bool LiveAudit::tick(Ctx &ctx) {
     collect("highlight", fail_hl_);
     collect("still", fail_still_);
     collect("drawn", fail_drawn_);
+    collect("loot_stepping", fail_loot_);
     return true;
 }
 
@@ -570,7 +705,7 @@ char *LiveAudit::report_json(Ctx &ctx) const {
         steps.push_back(it == steps_to_.end() ? -1 : it->second);
     }
     const bool pass = fail_step_.empty() && fail_point_.empty() && fail_hl_.empty() &&
-                      fail_still_.empty() && fail_drawn_.empty();
+                      fail_still_.empty() && fail_drawn_.empty() && fail_loot_.empty();
     cJSON *r = cJSON_CreateObject();
     cJSON_AddStringToObject(r, "format", "fgp-choose-audit");
     cJSON_AddNumberToObject(r, "version", 1);
@@ -595,11 +730,13 @@ char *LiveAudit::report_json(Ctx &ctx) const {
     cJSON_AddItemToObject(g, "highlight", gate(fail_hl_));
     cJSON_AddItemToObject(g, "still", gate(fail_still_));
     cJSON_AddItemToObject(g, "drawn", gate(fail_drawn_));
+    cJSON_AddItemToObject(g, "loot_stepping", gate(fail_loot_));
     cJSON *nj = cJSON_AddArrayToObject(r, "notes");
     for (const std::string &n : notes_)
         cJSON_AddItemToArray(nj, cJSON_CreateString(n.c_str()));
     cJSON *d = cJSON_AddObjectToObject(r, "data");
     cJSON_AddNumberToObject(d, "pages", pages_);
+    cJSON_AddNumberToObject(d, "loot_candidates", loot_candidates_);
     cJSON_AddNumberToObject(d, "share_beyond_first_page",
                             scope_total_ ? double(beyond_first_) / double(scope_total_) : 0);
     cJSON_AddNumberToObject(d, "slice_width_min_deg",
@@ -625,10 +762,11 @@ std::string LiveAudit::summary_line() const {
     char buf[256];
     std::snprintf(buf, sizeof buf,
                   "choose_audit: %zu candidates, %d page(s); stepping %s, pointing %s, highlight "
-                  "%s, still %s, drawn %s",
+                  "%s, still %s, drawn %s, loot_stepping %s",
                   want_point_.size(), pages_, fail_step_.empty() ? "pass" : "FAIL",
                   fail_point_.empty() ? "pass" : "FAIL", fail_hl_.empty() ? "pass" : "FAIL",
-                  fail_still_.empty() ? "pass" : "FAIL", fail_drawn_.empty() ? "pass" : "FAIL");
+                  fail_still_.empty() ? "pass" : "FAIL", fail_drawn_.empty() ? "pass" : "FAIL",
+                  fail_loot_.empty() ? "pass" : "FAIL");
     return buf;
 }
 

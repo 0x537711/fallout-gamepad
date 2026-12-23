@@ -8,7 +8,10 @@
  *
  * Exactly one focused thing at a time, set three ways:
  *   auto    ambient.cc, follows walking (never replaces a chosen focus)
- *   step    cycle.cc, target.prev / target.next (D-pad left/right)
+ *   step    cycle.cc, target.prev / target.next (D-pad left/right); target.prev_loot /
+ *           target.next_loot (the world.loot overlay, default hold LB in exploration) step
+ *           cyc::Filter::Loot only, with their own frozen order ("Nothing to loot" when empty;
+ *           in combat and targeting.use they bump "no_loot_here" and step nothing)
  *   browse  select.cc, the select.browse held mode (hold LB, right stick); the outline follows
  *           the stick while LB is held and the release chooses (or changes nothing)
  * A stepped or browsed focus is chosen. It stays until another choice, B (world.cancel), the
@@ -55,6 +58,8 @@ struct Info {
     fgp_handle shown = FGP_HANDLE_NONE; /* outlined now (the browse highlight while LB is held) */
     bool browsing = false;
     fgp_handle browse_highlight = FGP_HANDLE_NONE; /* what the stick points at (NONE: nothing) */
+    int step_count = 0;                            /* the last step's "n / m" m (dump step.count) */
+    cyc::Filter step_filter = cyc::Filter::All; /* the filter of the frozen order (step.filter) */
 };
 
 Info info(Ctx &ctx);

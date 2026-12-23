@@ -275,6 +275,12 @@ void stepping_set(Ctx &ctx, State &s, const cyc::Params &p, cyc::Filter f,
 }
 
 void on_step(Ctx &ctx, State &s, int dir, cyc::Filter f) {
+    if (f == cyc::Filter::Loot && (s.use || s.combat)) {
+        /* loot stepping is an exploration feature (world.loot is bound in world.walk only);
+           a user binding that reaches combat or targeting.use steps nothing */
+        bump(ctx, s, "no_loot_here");
+        return;
+    }
     const cyc::Params p = cyc::params(ctx);
     if (f != s.step_filter) {
         /* another filter: the frozen order was built from another set */
@@ -293,7 +299,7 @@ void on_step(Ctx &ctx, State &s, int dir, cyc::Filter f) {
     ++s.steps;
     if (r.handle == FGP_HANDLE_NONE) {
         bump(ctx, s, "nothing");
-        toast(ctx, "Nothing nearby");
+        toast(ctx, f == cyc::Filter::Loot ? "Nothing to loot" : "Nothing nearby");
         return;
     }
     if (r.wrapped) {
@@ -404,20 +410,24 @@ void handle_actions(Ctx &ctx, State &s) {
             continue;
         const std::string &id = e.action->name;
         const bool trig = e.phase == bindings::Phase::Press || e.phase == bindings::Phase::Repeat;
-        if ((id == "target.next" || id == "target.prev") && trig && s.stick_browse &&
-            s.browser.active()) {
+        /* target.next/prev step the whole set; the _loot pair (world.loot, hold LB) the lootables
+         */
+        const bool next = id == "target.next" || id == "target.next_loot";
+        const bool step = next || id == "target.prev" || id == "target.prev_loot";
+        const cyc::Filter filter = id == "target.next_loot" || id == "target.prev_loot"
+                                       ? cyc::Filter::Loot
+                                       : cyc::Filter::All;
+        if (step && trig && s.stick_browse && s.browser.active()) {
             /* while the right stick points, D-pad left/right page the groups of things */
-            if (!s.browser.page(id == "target.next" ? 1 : -1))
+            if (!s.browser.page(next ? 1 : -1))
                 bump(ctx, s, "one_page");
         } else if (id == "world.cancel" && trig && s.stick_browse && s.browser.active()) {
             /* B while pointing: nothing is chosen, the focus never changed */
             s.browser.cancel();
             s.stick_browse = false;
             s.rs_wait_neutral = true;
-        } else if (id == "target.next" && trig && !s.browser.active()) {
-            on_step(ctx, s, 1, cyc::Filter::All);
-        } else if (id == "target.prev" && trig && !s.browser.active()) {
-            on_step(ctx, s, -1, cyc::Filter::All);
+        } else if (step && trig && !s.browser.active()) {
+            on_step(ctx, s, next ? 1 : -1, filter);
         } else if (id == "select.browse") {
             if (e.phase == bindings::Phase::Enter)
                 on_browse_enter(ctx, s);
@@ -772,6 +782,8 @@ Info info(Ctx &ctx) {
     i.shown = s->shown;
     i.browsing = s->browser.active();
     i.browse_highlight = s->browser.highlighted();
+    i.step_count = s->step_count;
+    i.step_filter = s->step_filter;
     return i;
 }
 

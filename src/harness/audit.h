@@ -23,10 +23,15 @@
  * be in the stepping set (cycle.empty_loot) highlight  every poll outside
  * browsing: the things outlined FGP_HL_FOCUS (by the library) among the candidates are exactly the
  * focus, and it is what an A press acts on drawn      every poll while browsing: the draw list
- * holds only the world focus label and hint Data (no pass mark): slice widths, share beyond page 1,
- * direction error, steps to reach. The set is `interactable` (`targets` in combat, the module's
- * rule). A gate failure is a script failure; the report goes to NAME.json in the dump dir (default
- * choose-audit-<NN>).
+ * holds only the world focus label and hint loot_stepping  exploration only (T3.3): the button
+ * holding target.loot in world.walk (default LB) held, D-pad right n times and (after a settle)
+ * left n times, n = |focus::step_set(Filter::Loot)| at the round's start: every visited thing is a
+ * lootable, each lootable present for the whole round is visited once, step.count == n after each
+ * press; released, the next plain step counts the full stepping set (skipped with a note in
+ * combat, without lootables or without the binding) Data (no pass mark): slice widths, share beyond
+ * page 1, direction error, steps to reach. The set is `interactable` (`targets` in combat, the
+ * module's rule). A gate failure is a script failure; the report goes to NAME.json in the dump dir
+ * (default choose-audit-<NN>).
  */
 #ifndef FGP_HARNESS_AUDIT_H
 #define FGP_HARNESS_AUDIT_H
@@ -78,6 +83,7 @@ private:
     Step page_step(int pi);
     Step choose_step(fgp_handle h);
     Step settle();
+    Step loot_step(int dir);
 
     std::string report_, why_;
     uint64_t still_us_;
@@ -108,7 +114,11 @@ private:
     int page_count_ = 0;
 
     /* gates */
-    std::vector<std::string> fail_step_, fail_point_, fail_hl_, fail_still_, fail_drawn_;
+    std::vector<std::string> fail_step_, fail_point_, fail_hl_, fail_still_, fail_drawn_,
+        fail_loot_;
+    int loot_btn_ = -1;        /* the physical loot modifier (-1: none bound) */
+    int loot_n_ = 0;           /* the loot round's length (its set at the round's start) */
+    int loot_candidates_ = -1; /* |step_set(Filter::Loot)| at the first round; -1 skipped */
     std::vector<std::string> notes_;
     std::vector<std::string> failures_all_;
     bool browsing_seen_ = false;

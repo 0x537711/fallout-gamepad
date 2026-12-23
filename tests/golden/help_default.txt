@@ -7,6 +7,7 @@
    y [y] Y | Tap: Look at it  ·  Hold: Enter combat | hold 600 ms (hold.enter_combat_ms)
    view [view] View | Tap: Inventory  ·  Hold: Message log | hold 300 ms (hold.face_ms)
    menu [menu] Menu | Tap: Options  ·  Hold: Shortcuts wheel | hold 300 ms (hold.face_ms); either stick steers
+   lb [lb] LB | Hold: Loot only
    rb [rb] RB | Hold: Action wheel | hold 300 ms (hold.face_ms); Right stick steers
    dpad_up [dpad_up] D-pad up | Swap hands
    dpad_down [dpad_down] D-pad down | Tap: Attack mode  ·  Hold: Sneak | hold 300 ms (hold.face_ms)
@@ -66,6 +67,9 @@
 == world_look: While LT is held
    contexts: world.look
    stick_ls [ls] Left stick | Pan the view
+== world_loot: While LB is held (loot only)
+   contexts: world.loot
+   dpad_lr [dpad_lr] D-pad left/right | Previous / next thing to loot | repeats while held
 == radial_object: Action wheel open
    contexts: radial.object
    a [a] A | Pick

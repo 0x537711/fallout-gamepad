@@ -329,7 +329,8 @@ const WORLDREST=(cost)=>[
   {i:['VIEW'],g:'hold',t:'0.3 s',a:'Scroll back through the message window.',tags:['t2'],l:'Message log ·later'},
   {i:['MENU'],g:'tap',a:'Options menu. The game pauses.',l:'Options (pause)'},
   {i:['MENU'],g:'radial',t:'0.3 s',a:'Shortcuts wheel.',d:'Inventory, Skilldex, Pip-Boy, Automap, Rest, Quick save, Quick load, Character.'+(cost?' Entries not allowed in combat are dimmed.':'')+' Drawn on the Wheels tab.',l:'Shortcuts wheel'},
-  {i:['LB'],g:'none',a:'Free: does nothing in the world.',d:'Browsing no longer needs it. On screens it is still previous tab / area.',l:'free'},
+  cost?{i:['LB'],g:'none',a:'Nothing in combat.',d:'Loot-only stepping is for exploring. On screens it is still previous tab / area.',l:'(nothing in combat)'}
+      :{i:['LB','DL','DR'],g:'mode',a:'Hold: {DL} / {DR} step through things to loot only.',d:'While {LB} is down the D-pad steps only through containers and bodies with something in them and items on the ground; the "3 / 5" beside the name counts just those. With nothing to loot you get a short "Nothing to loot". Let go of {LB} and the D-pad steps through everything again, starting afresh from what is highlighted. Exploration only. On screens it is still previous tab / area.',tags:['play'],l:{LB:'hold: loot-only stepping',DPAD:'with {LB}: loot only'}},
   {i:['L3','R3'],g:'none',a:'Stick clicks do nothing.',d:'Rule: a stick is never clicked while it is steering something. In the world both sticks always steer something (the left walks, or pans while {LT} is held; the right browses, or steers the wheel while {RB} is held), so neither click can be given a job there.',l:'click: not used'}
 ];
 const WHEELROWS=(combat)=>[
@@ -341,7 +342,7 @@ const WHEELROWS=(combat)=>[
 const CTX=[
 {id:'explore',name:'Exploration',sub:'Walking around, finding things, using them.',rows:[
   {i:['LS'],g:'move',a:'Walk. Push further to run.',d:'A light push walks; past about three-quarters it runs, or always, if the option follows the game\'s Running preference. Let go and you stop on the next hex. The camera follows you. Whatever you walk up to is highlighted by itself.',tags:['play'],l:'Walk / run'},
-  ...SELECT('thing','Steps through everything you can interact with, nearest first, starting from what is highlighted now. It needs no aim and reaches everything.','It reaches everything on screen. With more than twelve things, {DL} / {DR} while holding shows the next twelve.'),
+  ...SELECT('thing','Steps through everything you can interact with, nearest first, starting from what is highlighted now. It needs no aim and reaches everything. Hold {LB} to step through things to loot only.','It reaches everything on screen. With more than twelve things, {DL} / {DR} while holding shows the next twelve.'),
   ...CAMERA('Centre the camera on yourself.','Centre camera'),
   {i:['A'],g:'tap',a:'Do the obvious thing to what is highlighted.',d:'Talk, use, open, pick up, search, leave the map. [A] and the verb beside the name always say which.',l:'Talk / use / open / pick up'},
   ...WHEELROWS(false),
@@ -386,7 +387,7 @@ const CTX=[
   {i:['A'],g:'hold',t:'0.3 s',a:'Item wheel on the highlighted item or slot; the left stick picks a wedge, letting go of {A} does it.',d:'Up Use, right Unload, down Drop, left Look: the game\'s own item menu for that item, so only what that menu offers is lit (Drop on a stack asks how many). Up-left Wear (armour), down-left Item 1, down-right Item 2; on a slot, up-right Take off. Let go with the stick centred to close it with nothing done.',l:'Item wheel'},
   {i:['X'],g:'press',a:'List: put in Item 1 (armour: wear). Slot: take off.',d:'In Item 1 it is equipped, loads the weapon held there (ammo) or goes into the bag held there.',l:'Item 1 / Take off'},
   {i:['Y'],g:'press',a:'List: put in Item 2.',l:'Item 2'},
-  {i:['LB','RB'],g:'press',a:'Jump between areas: Items → Slots → Done.',d:'On screens the bumpers always mean previous / next area or tab. In the world {LB} is free and {RB} opens the action wheel.',l:{LB:'Previous area',RB:'Next area'}},
+  {i:['LB','RB'],g:'press',a:'Jump between areas: Items → Slots → Done.',d:'On screens the bumpers always mean previous / next area or tab. In the world, held, {LB} steps through things to loot (exploring) and {RB} opens the action wheel.',l:{LB:'Previous area',RB:'Next area'}},
   {i:['RS'],g:'move',a:'Scroll the list.',l:'Scroll list'},
   {i:['LT','RT'],g:'press',a:'Page the list up / down.',l:{LT:'Page up',RT:'Page down'}},
   {i:['B'],g:'press',a:'Back: close the item wheel, else leave the bag, else Done.',l:'Back / Done'}
@@ -443,7 +444,7 @@ const CTX=[
   {i:['B'],g:'press',a:'Back one level. Never more than one.',l:'Back one level'},
   {i:['X'],g:'press',a:'Second action or item menu, where the screen has one.',l:'Second action / menu'},
   {i:['Y'],g:'press',a:'Information or Examine.',l:'Info / examine'},
-  {i:['LB','RB'],g:'press',a:'Previous / next tab or area of the screen.',d:'In the world {LB} is free and {RB} opens the action wheel; on a screen the bumpers always mean this.',l:{LB:'Previous tab / area',RB:'Next tab / area'}},
+  {i:['LB','RB'],g:'press',a:'Previous / next tab or area of the screen.',d:'In the world, held, {LB} steps through things to loot (exploring) and {RB} opens the action wheel; on a screen the bumpers always mean this.',l:{LB:'Previous tab / area',RB:'Next tab / area'}},
   {i:['LT','RT'],g:'press',a:'Page a list or text up / down. Bigger steps on numbers.',l:{LT:'Page up / big step down',RT:'Page down / big step up'}},
   {i:['RS'],g:'move',a:'Scroll the list or text smoothly.',l:'Scroll'},
   {i:['MENU'],g:'press',a:'The screen\'s Done / Accept button, where it has one.',l:'Done / Accept'},
