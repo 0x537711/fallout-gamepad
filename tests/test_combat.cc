@@ -58,7 +58,7 @@ struct CombatRig {
     uint64_t combat_bit = 0, turn_bit = 0;
     int32_t phase = FGP_PHASE_COMBAT_TURN; /* the safe point the rig runs */
 
-    CombatRig() {
+    explicit CombatRig(const std::vector<std::string> &docs = {}) {
         w.place(w.tile(20, 20));
         w.combat_ap = true;
         w.state.ap = 10;
@@ -89,6 +89,9 @@ struct CombatRig {
                 turn_bit = uint64_t(1) << bit;
             ++bit;
         }
+        for (size_t i = 0; i < docs.size(); ++i)
+            REQUIRE(fgp_load_data(ctx, docs[i].data(), docs[i].size(),
+                                  ("test-doc-" + std::to_string(i)).c_str()) == FGP_OK);
         fgp_set_event_sink(
             ctx, [](void *u, const char *j) { static_cast<CombatRig *>(u)->events.push_back(j); },
             this);
@@ -171,7 +174,49 @@ struct CombatRig {
         set_turn(true, true);
         run(150);
     }
+    std::string json() {
+        char *j = nullptr;
+        REQUIRE(fgp_debug_state_json(ctx, &j) == FGP_OK);
+        REQUIRE(j);
+        const std::string s(j);
+        fgp_free(j);
+        return s;
+    }
+    fgp_test::FakeObject &fobj(fgp_handle h) {
+        for (fgp_test::FakeObject &f : w.objects)
+            if (f.obj.handle == h)
+                return f;
+        FAIL("no object");
+        return w.objects.front();
+    }
+    /* the rat (handle 1, tile 101) out of reach of a melee mode: 3 hexes, 3 AP */
+    void rat_out_of_reach(int ap_have = 9) {
+        fgp_test::FakeObject &f = fobj(1);
+        f.target.in_range = 0;
+        f.target.hit_chance = -1;
+        f.target.ap_cost = 3;
+        f.target.ap_have = ap_have;
+        const int32_t tile = f.obj.tile;
+        w.int_queries_arg[{"combat.approach.steps", tile}] = 3;
+        w.int_queries_arg[{"combat.approach.ap", tile}] = 3;
+        w.int_queries_arg[{"combat.approach.landing_steps", tile}] = 3;
+        w.int_queries["combat.melee_mode"] = 1;
+    }
+    void give_approach(fgp_handle h) {
+        fgp_radial_item ap;
+        std::memset(&ap, 0, sizeof ap);
+        ap.slot = FGP_RADIAL_APPROACH;
+        std::snprintf(ap.label, sizeof ap.label, "Approach");
+        ap.icon = -1;
+        ap.command = 101;
+        ap.enabled = 1;
+        fobj(h).actions.push_back(ap);
+    }
 };
+
+/* a test layer binding combat.approach (unbound by default) to LB in combat.turn */
+const char kApproachOnLb[] =
+    R"({"bindings":{"contexts":{"combat.turn":{"inputs":{"lb":"combat.approach"}}}}})";
 
 } // namespace
 
@@ -560,4 +605,155 @@ TEST_CASE("world focus: combat demote keeps hostiles first and Ground last") {
         };
         CHECK(got == want[mode]);
     }
+}
+
+TEST_CASE("combat: panel text with a reach") {
+    fgp_target_info ti;
+    std::memset(&ti, 0, sizeof ti);
+    ti.hit_chance = -1;
+    ti.ap_cost = 3;
+    ti.ap_have = 9;
+    ti.in_range = 0;
+    cb::Reach r;
+    r.steps = 3;
+    r.ap = 3;
+    r.landing_steps = 3;
+    r.melee = true;
+    CHECK(cb::panel_text(ti, r) == "Reach 3 + attack 3 = 6 AP");
+    ti.ap_have = 5;
+    CHECK(cb::panel_text(ti, r) == "Reach 3 + attack 3 = 6 AP  1 AP short");
+    ti.blocked = 1;
+    CHECK(cb::panel_text(ti, r) == "Reach 3 + attack 3 = 6 AP  1 AP short  blocked");
+    ti.blocked = 0;
+    ti.ap_have = 9;
+    /* free move can make the walk cost 0 AP: still a reach */
+    r.ap = 0;
+    CHECK(cb::panel_text(ti, r) == "Reach 0 + attack 3 = 3 AP");
+    r.ap = 3;
+    r.melee = false;
+    CHECK(cb::panel_text(ti, r) == cb::panel_text(ti));
+    r.melee = true;
+    r.steps = 0;
+    CHECK(cb::panel_text(ti, r) == cb::panel_text(ti));
+    r.steps = -1;
+    CHECK(cb::panel_text(ti, r) == "3 AP  out of range");
+    CHECK(cb::panel_text(ti, cb::Reach()) == cb::panel_text(ti));
+}
+
+TEST_CASE("combat: an out-of-range melee target shows reach + attack") {
+    CombatRig r;
+    r.rat_out_of_reach();
+    r.start_turn();
+    REQUIRE(r.focus() == 1);
+    std::string j = r.json();
+    CHECK(j.find("\"panel\":\"Reach 3 + attack 3 = 6 AP\"") != std::string::npos);
+    CHECK(j.find("\"reach\":{\"steps\":3,\"ap\":3,\"landing_steps\":3,\"melee\":true}") !=
+          std::string::npos);
+    /* a ranged mode: the old text */
+    r.w.int_queries["combat.melee_mode"] = 0;
+    r.run(32);
+    CHECK(r.json().find("\"panel\":\"3 AP  out of range\"") != std::string::npos);
+    /* in range: no reach */
+    r.w.int_queries["combat.melee_mode"] = 1;
+    r.fobj(1).target.in_range = 1;
+    r.fobj(1).target.hit_chance = 80;
+    r.run(32);
+    j = r.json();
+    CHECK(j.find("\"panel\":\"80%  3 AP\"") != std::string::npos);
+    CHECK(j.find("\"reach\":{\"steps\":-1") != std::string::npos);
+    /* no melee_mode answer: not melee */
+    r.fobj(1).target.in_range = 0;
+    r.w.int_queries.erase("combat.melee_mode");
+    r.run(32);
+    CHECK(r.json().find("\"panel\":\"80%  3 AP  out of range\"") != std::string::npos);
+}
+
+TEST_CASE("combat: combat.approach_panel off keeps today's panel") {
+    CombatRig r;
+    r.rat_out_of_reach();
+    r.set("combat.approach_panel", 0);
+    r.start_turn();
+    REQUIRE(r.focus() == 1);
+    CHECK(r.json().find("\"panel\":\"3 AP  out of range\"") != std::string::npos);
+    CHECK(r.w.int_query_calls["combat.approach.steps"] == 0);
+}
+
+TEST_CASE("combat: the reach is queried once per player tile, target tile and AP") {
+    CombatRig r;
+    r.rat_out_of_reach();
+    r.start_turn();
+    REQUIRE(r.focus() == 1);
+    r.w.clear_recordings();
+    r.run(160);                                               /* 10 ticks */
+    CHECK(r.w.int_query_calls["combat.approach.steps"] == 0); /* asked at turn start, cached */
+    r.w.state.ap = 9;
+    r.run(160);
+    CHECK(r.w.int_query_calls["combat.approach.steps"] == 1);
+    CHECK(r.w.int_query_calls["combat.approach.ap"] == 1);
+    r.fobj(1).obj.tile += 1; /* the target moved (its query answers -1 there) */
+    r.run(160);
+    CHECK(r.w.int_query_calls["combat.approach.steps"] == 2);
+    CHECK(r.json().find("\"panel\":\"3 AP  out of range\"") != std::string::npos);
+}
+
+TEST_CASE("combat: the reach is asked once over ten ticks") {
+    CombatRig r;
+    r.rat_out_of_reach();
+    r.start_turn();
+    r.set_turn(true, false); /* someone else's turn: no panel, no query */
+    r.run(100);
+    r.w.clear_recordings();
+    r.start_turn();
+    REQUIRE(r.focus() == 1);
+    r.run(160);
+    CHECK(r.w.int_query_calls["combat.approach.steps"] == 1);
+    r.w.state.ap = 8;
+    r.run(160);
+    CHECK(r.w.int_query_calls["combat.approach.steps"] == 2);
+}
+
+TEST_CASE("combat: combat.approach sends the host's Approach verb") {
+    CombatRig r({kApproachOnLb});
+    r.rat_out_of_reach();
+    r.give_approach(1);
+    r.start_turn();
+    REQUIRE(r.focus() == 1);
+    r.tap(FGP_BTN_LSHOULDER);
+    auto p = r.cmds(FGP_CMD_RADIAL_PICK);
+    REQUIRE(p.size() == 1);
+    CHECK(p[0].target == 1);
+    CHECK(p[0].arg == 101);
+    CHECK(p[0].phases == FGP_PHASE_COMBAT_TURN);
+    CHECK(r.json().find("\"approaches\":1") != std::string::npos);
+    CHECK(r.count("\"what\":\"approach\"") == 1);
+    r.run(500);
+    CHECK(r.cmds(FGP_CMD_ATTACK).empty()); /* no chaining */
+    CHECK(r.cmds(FGP_CMD_RADIAL_PICK).size() == 1);
+}
+
+TEST_CASE("combat: combat.approach without the verb bumps and sends nothing") {
+    CombatRig r({kApproachOnLb});
+    r.give_approach(4); /* even a door that offered it is not approached */
+    r.start_turn();
+    REQUIRE(r.focus() == 1);
+    r.tap(FGP_BTN_LSHOULDER); /* the rat offers no Approach (adjacent, or no AP) */
+    CHECK(r.count("\"why\":\"no_approach\"") == 1);
+    /* the door */
+    wf::choose(*r.ctx, 4, wf::Source::Step);
+    r.run(32);
+    REQUIRE(r.focus() == 4);
+    r.tap(FGP_BTN_LSHOULDER);
+    CHECK(r.count("\"why\":\"not_critter\"") == 1);
+    /* a dead critter, even one whose host still lists the verb */
+    r.give_approach(3);
+    r.fobj(3).obj.flags |= FGP_OF_DEAD;
+    wf::choose(*r.ctx, 3, wf::Source::Step);
+    r.run(400);
+    const size_t before = r.events.size();
+    r.tap(FGP_BTN_LSHOULDER);
+    CHECK(r.events.size() > before); /* a bump: not_critter, or nothing when it is no target */
+    CHECK(r.count("\"what\":\"approach\"") == 0);
+    CHECK(r.cmds(FGP_CMD_RADIAL_PICK).empty());
+    CHECK(r.cmds(FGP_CMD_ATTACK).empty());
+    CHECK(r.json().find("\"approaches\":0") != std::string::npos);
 }

@@ -35,6 +35,17 @@ struct Last {
     int32_t tile = -1;
 };
 
+/* What the reach queries were asked for (combat.h: re-queried only when this changes). */
+struct ReachKey {
+    fgp_handle target = FGP_HANDLE_NONE;
+    int32_t target_tile = -1, player_tile = -1, ap = -1;
+    uint32_t map_generation = 0;
+    bool operator==(const ReachKey &o) const {
+        return target == o.target && target_tile == o.target_tile && player_tile == o.player_tile &&
+               ap == o.ap && map_generation == o.map_generation;
+    }
+};
+
 struct State {
     bool active = false;       /* the chain descends from combat.turn */
     bool tile_legal = false;   /* combat.tile_attack_legal, asked at turn start */
@@ -50,10 +61,13 @@ struct State {
 
     fgp_handle panel_target = FGP_HANDLE_NONE;
     std::string panel;
+    Reach reach;        /* the panel target's, when the panel shows one */
+    ReachKey reach_key; /* what reach's path figures were queried for */
+    bool reach_cached = false;
     int drawn_cmds = 0, drawn_items = 0;
     Last last;
     uint64_t attacks = 0, aimed = 0, selects = 0, dropped = 0, end_turns = 0, end_combats = 0,
-             ground_attacks = 0, not_critter = 0, item_uses = 0;
+             ground_attacks = 0, not_critter = 0, item_uses = 0, approaches = 0;
 };
 
 State *st(Ctx &ctx) {
@@ -122,6 +136,13 @@ fgp_handle last_target(Ctx &ctx) {
         ctx.host.query_handle(ctx.host.user, "combat.last_target", &h) == 1)
         return h;
     return FGP_HANDLE_NONE;
+}
+
+int query_int_arg(Ctx &ctx, const char *name, int32_t arg, int fallback) {
+    int32_t v = 0;
+    if (ctx.host.query_int && ctx.host.query_int(ctx.host.user, name, arg, &v) == 1)
+        return int(v);
+    return fallback;
 }
 
 bool still_target(Ctx &ctx, fgp_handle h) {
@@ -228,6 +249,55 @@ void attack(Ctx &ctx, State &s, bool aimed) {
     event(ctx, aimed ? "aimed" : "attack", t);
 }
 
+/* combat.approach (combat.h): the host's own Approach verb on the focused living critter, the
+   command the action wheel's down-right wedge sends. Never followed by an attack. */
+void approach(Ctx &ctx, State &s) {
+    const focus::Info fi = focus::info(ctx);
+    if (fi.browsing)
+        return; /* ignored while LB browses, as RT */
+    const fgp_handle t = focus::press_target(ctx);
+    if (t == FGP_HANDLE_NONE || t == kGroundHandle) {
+        bump(ctx, "nothing");
+        return;
+    }
+    const double guard = tunables::get(ctx, "combat.retarget_guard_ms", 0);
+    if (s.replaced && double(ctx.now_us - s.replaced_us) < guard * double(kUsPerMs)) {
+        ++s.dropped;
+        bump(ctx, "retarget");
+        return;
+    }
+    fgp_object o;
+    std::memset(&o, 0, sizeof o);
+    if (!revalidate(ctx, t, &o)) {
+        ++s.dropped;
+        bump(ctx, "gone");
+        return;
+    }
+    if (!attackable(o)) {
+        ++s.not_critter;
+        bump(ctx, "not_critter");
+        return;
+    }
+    constexpr int kMaxItems = 16;
+    fgp_radial_item items[kMaxItems];
+    std::memset(items, 0, sizeof items);
+    int n = ctx.host.query_object_actions
+                ? ctx.host.query_object_actions(ctx.host.user, t, items, kMaxItems)
+                : 0;
+    n = std::min(n, kMaxItems);
+    const fgp_radial_item *it = nullptr;
+    for (int k = 0; k < n && !it; ++k)
+        if (items[k].slot == FGP_RADIAL_APPROACH && items[k].enabled && items[k].command >= 0)
+            it = &items[k];
+    if (!it) {
+        bump(ctx, "no_approach");
+        return;
+    }
+    bindings::enqueue(ctx, make(ctx, FGP_CMD_RADIAL_PICK, t, it->command, it->arg));
+    ++s.approaches;
+    event(ctx, "approach", t);
+}
+
 void end_turn(Ctx &ctx, State &s) {
     resolve(ctx, s);
     s.can_end = query_int(ctx, "combat.can_end", -1);
@@ -243,9 +313,37 @@ void end_turn(Ctx &ctx, State &s) {
     event(ctx, end_combat ? "end_combat" : "end_turn", FGP_HANDLE_NONE);
 }
 
+/* The reach for the panel target (combat.h "Reach"): the path figures are asked only when the
+   key changes; the melee flag every tick (the mode can change without a move). */
+void update_reach(Ctx &ctx, State &s, fgp_handle h, const fgp_target_info &ti) {
+    fgp_object o;
+    std::memset(&o, 0, sizeof o);
+    if (ti.in_range != 0 || tunables::get(ctx, "combat.approach_panel", 1) == 0 ||
+        !ctx.host.query_int || !revalidate(ctx, h, &o) || !attackable(o)) {
+        s.reach = Reach();
+        s.reach_cached = false;
+        return;
+    }
+    ReachKey k;
+    k.target = h;
+    k.target_tile = o.tile;
+    k.player_tile = ctx.host_state.player_tile;
+    k.ap = ctx.host_state.ap;
+    k.map_generation = ctx.host_state.map_generation;
+    if (!s.reach_cached || !(k == s.reach_key)) {
+        s.reach.steps = query_int_arg(ctx, "combat.approach.steps", o.tile, -1);
+        s.reach.ap = query_int_arg(ctx, "combat.approach.ap", o.tile, -1);
+        s.reach.landing_steps = query_int_arg(ctx, "combat.approach.landing_steps", o.tile, -1);
+        s.reach_key = k;
+        s.reach_cached = true;
+    }
+    s.reach.melee = query_int(ctx, "combat.melee_mode", 0) == 1;
+}
+
 void update_panel(Ctx &ctx, State &s) {
     s.panel.clear();
     s.panel_target = FGP_HANDLE_NONE;
+    s.reach.melee = false;
     if (!s.active || tunables::get(ctx, "combat.panel", 1) == 0)
         return;
     const focus::Info fi = focus::info(ctx);
@@ -258,7 +356,8 @@ void update_panel(Ctx &ctx, State &s) {
     if (ctx.host.query_target(ctx.host.user, fi.shown, &ti) != 1)
         return;
     s.panel_target = fi.shown;
-    s.panel = panel_text(ti);
+    update_reach(ctx, s, fi.shown, ti);
+    s.panel = panel_text(ti, s.reach);
 }
 
 void draw_panel(Ctx &ctx, State &s) {
@@ -298,8 +397,10 @@ void c_tick(Ctx &ctx, void *p, uint64_t) {
     const bool active = on_map && chain_has(ctx, "combat.turn");
     /* exploration: world.walk (combat.turn and combat.wait are matched before it) */
     const bool explore = on_map && !active && chain_has(ctx, "world.walk");
-    if (active && !s.active) /* turn start */
+    if (active && !s.active) { /* turn start: others have moved, so paths may differ */
         s.tile_legal = query_int(ctx, "combat.tile_attack_legal", 0) == 1;
+        s.reach_cached = false;
+    }
     s.active = active;
 
     /* an automatic replacement of a focus the player saw (combat.h: never silently replaced) */
@@ -332,6 +433,10 @@ void c_tick(Ctx &ctx, void *p, uint64_t) {
                      (ph == bindings::Phase::Confirm || ph == bindings::Phase::Hold ||
                       ph == bindings::Phase::Press))
                 end_turn(ctx, s);
+            else if (n == "combat.approach" &&
+                     (ph == bindings::Phase::Press || ph == bindings::Phase::Tap ||
+                      ph == bindings::Phase::Hold))
+                approach(ctx, s);
         }
     } else if (explore) {
         for (const bindings::ActionEvent &e : bindings::actions(ctx)) {
@@ -353,6 +458,7 @@ void c_tick(Ctx &ctx, void *p, uint64_t) {
 void c_reset(Ctx &, void *p, ResetReason why) {
     State &s = *static_cast<State *>(p);
     if (why == ResetReason::MapChange) {
+        s.reach_cached = false;
         s.prev_focus = FGP_HANDLE_NONE;
         s.replaced = false;
         s.tile_legal = false;
@@ -374,6 +480,11 @@ void c_dump(Ctx &ctx, void *p, cJSON *obj) {
     cJSON_AddBoolToObject(l, "aimed", s.last.aimed);
     cJSON_AddBoolToObject(l, "confirm", s.last.confirm);
     cJSON_AddNumberToObject(l, "tile", s.last.tile);
+    cJSON *r = cJSON_AddObjectToObject(obj, "reach");
+    cJSON_AddNumberToObject(r, "steps", s.reach.steps);
+    cJSON_AddNumberToObject(r, "ap", s.reach.ap);
+    cJSON_AddNumberToObject(r, "landing_steps", s.reach.landing_steps);
+    cJSON_AddBoolToObject(r, "melee", s.reach.melee);
     cJSON *n = cJSON_AddObjectToObject(obj, "counts");
     cJSON_AddNumberToObject(n, "attacks", double(s.attacks));
     cJSON_AddNumberToObject(n, "aimed", double(s.aimed));
@@ -384,6 +495,7 @@ void c_dump(Ctx &ctx, void *p, cJSON *obj) {
     cJSON_AddNumberToObject(n, "ground_attacks", double(s.ground_attacks));
     cJSON_AddNumberToObject(n, "not_critter", double(s.not_critter));
     cJSON_AddNumberToObject(n, "item_uses", double(s.item_uses));
+    cJSON_AddNumberToObject(n, "approaches", double(s.approaches));
 }
 
 void c_shutdown(Ctx &, void *p) {
@@ -457,6 +569,21 @@ std::string panel_text(const fgp_target_info &ti) {
         t += (t.empty() ? "" : "  ") + std::string("blocked");
     else if (!ti.in_range)
         t += (t.empty() ? "" : "  ") + std::string("out of range");
+    return t;
+}
+
+std::string panel_text(const fgp_target_info &ti, const Reach &r) {
+    if (!r.melee || r.steps <= 0 || r.ap < 0 || ti.ap_cost < 0)
+        return panel_text(ti);
+    const int total = r.ap + ti.ap_cost;
+    std::string t = "Reach " + std::to_string(r.ap) + " + attack " + std::to_string(ti.ap_cost) +
+                    " = " + std::to_string(total) + " AP";
+    /* the attack must fit in the AP left: free move pays only for walking
+       (dudeMoveGetReservedStepLimit's rule) */
+    if (ti.ap_have >= 0 && total > ti.ap_have)
+        t += "  " + std::to_string(total - ti.ap_have) + " AP short";
+    if (ti.blocked)
+        t += "  blocked";
     return t;
 }
 

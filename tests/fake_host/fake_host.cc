@@ -73,6 +73,7 @@ fgp_host FakeHost::host() {
 
     h.query_int = [](void *u, const char *name, int32_t arg, int32_t *out) -> int {
         FakeHost *f = self(u);
+        ++f->int_query_calls[name ? name : ""];
         auto ia = f->int_queries_arg.find(std::make_pair(std::string(name ? name : ""), arg));
         if (ia != f->int_queries_arg.end()) {
             *out = ia->second;
@@ -440,6 +441,7 @@ void FakeHost::clear_recordings() {
     exit_codes.clear();
     intercept_calls.clear();
     get_state_calls = 0;
+    int_query_calls.clear();
 }
 
 } // namespace fgp_test

@@ -85,8 +85,9 @@ struct SlotView {
     std::string label;
     bool enabled = false;
     bool badge = false;
-    std::string icon; /* what the last draw showed: "host" (fetch_icon), "lib" (our atlas art),
-                         "box" (the plain fallback box); "" before the first draw */
+    std::string reason; /* a dimmed wedge's why (the data's reason; "" when enabled) */
+    std::string icon;   /* what the last draw showed: "host" (fetch_icon), "lib" (our atlas art),
+                           "box" (the plain fallback box); "" before the first draw */
 };
 
 struct View {

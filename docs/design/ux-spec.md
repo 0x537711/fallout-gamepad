@@ -280,7 +280,7 @@ Notes:
 - **Attack mode toast.** A mode change is silent in the original. Here it always shows a toast beside the item button, because firing a burst by mistake is costly.
 - **Sneak on hold D-pad ↓** mirrors BG3's hold-to-hide and keeps it off the stick click.
 - **Attacking a non-hostile** always asks "Attack <name>? They are not hostile." with focus on No. A setting turns the prompt off.
-- **Out of reach with a melee weapon.** MVP: the native refusal message. Tier 2: if AP covers the approach and the attack, the target panel reads "Reach 3 + attack 3 = 6 AP" and RT does both; if not, RT does nothing and says how much AP is missing.
+- **Out of reach with a melee weapon.** RT gives the native refusal message ("Target out of range."). Built (T3.2): the target panel reads "Reach 3 + attack 3 = 6 AP" (reach from the engine's own path, after free move), with "1 AP short" when the attack would not fit; the action wheel's Approach wedge walks up to the target. Nothing attacks automatically: the earlier tier-2 idea "RT does both, or says how much AP is missing" is an **owner question** (T3.2 §7 Q2, Q3), not built.
 
 ### 2.4 Action wheel (hold A or hold RB)
 
@@ -294,7 +294,7 @@ This is a real wheel menu, drawn on screen: the original game's action menu (the
 | Left | Look | binoculars |
 | Up-right | Push (Fallout 2 critters) | push |
 | Up-left | Rotate | rotate |
-| Down-right | Approach: walk next to it, or as far towards it as AP allows (combat, tier 2; §4.4) | — |
+| Down-right | Approach: walk next to it, or as far towards it as AP allows (combat, living critters not adjacent; built in T3.2; §4.4) | — |
 | Down-left | Free, for engine or mod verbs supplied by the adapter | — |
 
 - The wheel is drawn on the focused object, with its name in the centre and the engine's own action icons in the wedges (fetched from the player's game data at run time; no art is shipped).
@@ -797,7 +797,7 @@ Configuration: `camera.pan_speed` (1.0 screen heights/s), `camera.recenter_ms` (
 |---|---|
 | Target list | Everything on screen that can be targeted, in three groups: living, conscious hostiles, nearest first; then other critters; then attackable or usable objects (doors, containers, corpses). The first selection each turn is the last target attacked if still valid, else the nearest hostile in line of sight |
 | Choosing a target | **D-pad ←/→** step through the list; a tick and a short "Others" label mark the step from the last hostile into the other groups. **Push the right stick** to choose by direction (§4.3). Hold A or RB opens the action wheel on the chosen target. All of these only select; nothing fires |
-| Target panel | Beside the target: name, hit chance, AP cost of the current mode, and "blocked" or "out of range" when the engine says so. Outline colour and bracket shape differ for hostile, neutral and party (§7) |
+| Target panel | Beside the target: name, hit chance, AP cost of the current mode, and "blocked" or "out of range" when the engine says so. A living critter out of range of a melee or unarmed mode reads "Reach N + attack M = T AP" instead (N: the AP after free move of the engine's path to the hex before it), plus "K AP short" when the attack would not fit in the AP left (`combat.approach_panel`, on). Outline colour and bracket shape differ for hostile, neutral and party (§7) |
 | Attack | RT tap. The engine's own attack runs, so AP, ammo, range and refusals are unchanged. A target that died or moved out of sight is never silently replaced: the press is dropped and the panel shows the new selection |
 | Aimed shot | Hold RT. If the weapon or mode cannot aim, the engine's refusal message is shown. Otherwise §4.6 |
 | Fire mode | D-pad ↓ cycles the native modes with a toast |
@@ -806,7 +806,7 @@ Configuration: `camera.pan_speed` (1.0 screen heights/s), `camera.recenter_ms` (
 | Why hex steps | In v2 the destination glided with the stick. v3 snaps it and fences it in, so it cannot be used or felt as a pointer. The *glide* comparison mode (`dest.motion`) was cut by the owner (2026-12-19): steps only |
 | Path line | Dropped (owner, 2026-12-19); was tier 2: the planned path from the character to the destination hex, drawn as a line |
 | Walk | A, with a destination shown. Its tag reads "[A] Walk 3 AP" |
-| Approach | Tier 2. With a target focused, the action wheel's down-right wedge walks next to it, or as far towards it as the AP allows. It is the stepping alternative to placing a destination by hand, for the commonest move in a fight |
+| Approach | Built (T3.2). With a living critter focused that is not adjacent, the action wheel's down-right wedge walks next to it, or as far towards it as the AP allows. It is exactly a mouse move-click on the critter's hex: the same AP + free-move budget, walk/run choice (the Running preference, Shift inverts) and stopping hex. It never attacks afterwards. Dimmed with no AP or free move left, outside combat, or next to the target. A direct button (`combat.approach`) exists but is unbound by default (owner question). It is the stepping alternative to placing a destination by hand, for the commonest move in a fight |
 | Doors, containers, corpses mid-fight | Step to them (they follow the hostiles in the list) or browse to them with LB. With no destination shown, A is the default action, and hold A or RB the wheel. Native AP costs apply |
 | Throwing and area weapons | Grenades, spears and rocks are thrown at the focused target like any attack. Fallout 2 CE never accepts an empty hex as a target (verified in the engine source, X01); a missed grenade scatters on its own. If an adapter reports that it does, "Ground" joins the target list and means the destination hex, without the reach limit; tier 3, and listed in §5.4 |
 | Items and skills on self or others | RT with a usable item in hand, or a skill chosen from Skilldex, enters §4.5, where "Self" is the first target |
@@ -1639,7 +1639,7 @@ These are no longer questions. They are working defaults, changeable like any ot
 - **The pad shows everything.** Stepping, browsing and Survey reach every interactable on screen, tiny or half-hidden items included. A purist option could limit Survey to line of sight.
 - **Badge look.** Monochrome badges in the interface's green and amber; coloured face-button glyphs as an option.
 - **X reloads.** As in the 3D Fallouts. The *X wheel* preset makes tap X open the action wheel and moves Reload to hold X.
-- **Small conveniences.** Melee auto-approach (T2), the automatic save description and the loot quantity starting at "all" are on; an animation-speed multiplier may come later, off by default.
+- **Small conveniences.** Melee approach (T3.2: the wheel's Approach wedge and the reach panel; automatic approach-then-attack is not built and waits for the owner), the automatic save description and the loot quantity starting at "all" are on; an animation-speed multiplier may come later, off by default.
 - **Rumble.** On, at 50%.
 
 ---

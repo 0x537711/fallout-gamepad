@@ -589,3 +589,59 @@ TEST_CASE("wheel: the drawn wheel keeps every wedge apart and boxes the ones wit
     r.tick();
     CHECK(wh::last_layout(*r.ctx).radius == 0);
 }
+
+TEST_CASE("wheel: the Approach wedge picks the host's approach verb") {
+    constexpr int kDownRight = 3;
+    WheelRig r;
+    fgp_test::FakeObject ant;
+    ant.obj.handle = 8;
+    ant.obj.kind = FGP_OBJ_CRITTER;
+    ant.obj.flags = FGP_OF_ON_SCREEN | FGP_OF_HOSTILE | FGP_OF_IN_LOS | FGP_OF_HAS_DEFAULT_ACTION;
+    ant.obj.hot_x = 250;
+    ant.obj.hot_y = 200;
+    ant.obj.sprite_rect = {240, 170, 20, 40};
+    ant.obj.hex_distance = 4;
+    std::snprintf(ant.obj.name, sizeof ant.obj.name, "Ant");
+    ant.actions.push_back(item(FGP_RADIAL_LOOK, "Look", kVerbLook));
+    ant.actions.push_back(item(FGP_RADIAL_APPROACH, "Approach", 101));
+    r.fh.objects.push_back(ant);
+    r.tick();
+
+    /* without the verb (the door): dimmed with the data's reason, nothing performed */
+    r.focus_door();
+    r.down(FGP_BTN_SOUTH);
+    r.run(320);
+    r.stick(true, 0.7f, 0.7f);
+    r.run(50);
+    CHECK(wh::view(*r.ctx).highlight == kDownRight);
+    CHECK(!wh::view(*r.ctx).slots[kDownRight].enabled);
+    CHECK(wh::view(*r.ctx).slots[kDownRight].label == "Approach");
+    CHECK(wh::view(*r.ctx).slots[kDownRight].reason ==
+          "Only in combat, to a critter you are not next to");
+    r.up(FGP_BTN_SOUTH);
+    r.stick(true, 0, 0);
+    r.tick();
+    r.safe();
+    CHECK(r.fh.performs.empty());
+    CHECK(r.has_event_text("\"result\":\"dimmed\""));
+
+    /* with it */
+    r.run(100);
+    wf::choose(*r.ctx, 8, wf::Source::Step);
+    r.tick();
+    r.down(FGP_BTN_SOUTH);
+    r.run(320);
+    r.stick(true, 0.7f, 0.7f);
+    r.run(50);
+    REQUIRE(wh::is_open(*r.ctx));
+    CHECK(wh::view(*r.ctx).target == 8);
+    CHECK(wh::view(*r.ctx).highlight == kDownRight);
+    CHECK(wh::view(*r.ctx).slots[kDownRight].enabled);
+    CHECK(wh::view(*r.ctx).slots[kDownRight].reason.empty());
+    r.up(FGP_BTN_SOUTH);
+    r.tick();
+    r.safe();
+    REQUIRE(r.performs_of(FGP_CMD_RADIAL_PICK) == 1);
+    CHECK(r.fh.performs.back().cmd.target == 8);
+    CHECK(r.fh.performs.back().cmd.arg == 101);
+}

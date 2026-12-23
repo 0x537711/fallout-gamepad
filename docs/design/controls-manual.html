@@ -364,7 +364,7 @@ const CTX=[
   {i:['X'],g:'press',a:'Reload, at the normal AP cost.',l:'Reload'},
   {i:['Y'],g:'tap',a:'Look at the target.',l:'Look at'},
   {i:['Y'],g:'ring',t:'0.4 s',a:'End turn.',d:'When no enemies are left the label changes to "End combat" and the same hold does that.',l:'End turn / end combat'},
-  {i:['RT'],g:'tap',a:'Attack the target, if it is a living creature.',d:'Uses the current attack mode. A panel beside the target shows hit chance and AP. With no target the first pull only selects the nearest enemy. Attacking someone who is not hostile asks first. On a door, container or anything else that is not a creature, {RT} does nothing.',l:'Attack'},
+  {i:['RT'],g:'tap',a:'Attack the target, if it is a living creature.',d:'Uses the current attack mode. A panel beside the target shows hit chance and AP; with a melee weapon or bare hands and the target out of reach it reads "Reach 3 + attack 3 = 6 AP" (and how many AP you are short). With no target the first pull only selects the nearest enemy. Attacking someone who is not hostile asks first. On a door, container or anything else that is not a creature, {RT} does nothing.',l:'Attack'},
   {i:['RT'],g:'hold',t:'0.45 s',a:'Aimed shot at a creature.',d:'Opens the body-part screen: choose a part, {A} fires, {B} cancels at no cost.',l:'Aimed shot'},
   ...WORLDREST(true)
 ],extras:['aimed','colater']},
@@ -610,9 +610,8 @@ const EXTRA={
    <div class="btnrow"><span class="cell">${kb('B')} Cancel</span></div></div>
   <div class="cap">Schematic; the real screen keeps the original layout and its own hit chances. D-pad or ${kb('LS')} moves the highlight, ${kb('A')} fires, ${kb('B')} cancels at no AP cost. It opens on the part you chose last time.</div>`),
  colater:()=>box('Coming later',`<ul>
-   <li><span class="tag later">Later · tier 2</span> <b>Approach</b> on the action wheel: walk next to the target, or as far towards it as your AP allows, without placing a destination.</li>
    <li><span class="tag later">Later · tier 2</span> The route to the destination drawn as a line.</li>
-   <li><span class="tag later">Later · tier 2</span> Melee out of reach: the target panel reads "Reach 3 + attack 3 = 6 AP" and ${kb('RT')} walks up and hits in one go.</li>
+   <li><span class="tag later">Later · tier 2</span> Melee out of reach: ${kb('RT')} walks up and hits in one go. Not built: waiting for your call (today the wheel's Approach walks up, and the hit is a separate ${kb('RT')}).</li>
    <li><span class="tag later">Later · tier 3</span> A warning on the target panel when a burst would catch a friend.</li></ul>
    <p class="cap">Why there is still a destination hex: the game charges AP per hex, so it has to ask "walk where?". It steps hex by hex, cannot leave the hexes you can reach, and never selects anything. ${tagHTML('q9')}</p>`,'later'),
  dlshots:()=>GS('In the game: starting a talk',[['dialog-via-wheel.png','Talk, picked from the action wheel on an Arroyo Villager, opens the original dialogue screen. It is the original dialogue screen.']]),
@@ -703,7 +702,7 @@ const EXTRA={
    <tr><td>Movies, endings</td><td>${kb('B')} or ${kb('MENU')} twice to skip. ${kb('A')} never skips, so mashing through dialogue cannot eat a cutscene.</td></tr>
    <tr><td>Mod screens</td><td>No hand-made layout: the D-pad finds the nearest button in that direction, and holding ${kb('B')} for 1 s is always Escape.</td></tr></table>`),
  rad1:()=>box(`Action wheel · hold ${esc(N('A'))} or ${esc(N('RB'))} on something`,radial('a','the thing',[
-   ['Default|action','The same as a tap of A: Use, Talk, Pick up, Open.'],['Push','Push a person out of the way.'],['Use item|on…','Opens a list of your items, then uses the one you pick on this thing.'],['Approach|(later)','Tier 2, combat: walk next to the target, or as far towards it as your AP allows.'],
+   ['Default|action','The same as a tap of A: Use, Talk, Pick up, Open.'],['Push','Push a person out of the way.'],['Use item|on…','Opens a list of your items, then uses the one you pick on this thing.'],['Approach','Combat: walk next to the creature, or as far towards it as your AP allows. The same as a mouse click on it in move mode: same AP, same walk or run. It does not attack; pull '+N('RT')+' for that. Dimmed with no AP left or when you are already next to it.'],
    ['Use skill|on…','Opens the Skilldex, then uses the skill on this thing.'],[null,'Free. Reserved for verbs a mod adds.'],['Look','Describe it in the message window.'],['Rotate','Turn to face another way.']],'cancels')+
    `<div class="cap">This is the original game's own action menu, laid out as a wheel and drawn on the thing. Each verb is always in the same direction. Verbs a thing does not offer are dimmed, not removed. Opened with nothing highlighted, it acts on you: Rotate, Look, Use item on self, Use skill on self. Hold ${kb('A')} and steer with ${kb('LS')}, or hold ${kb('RB')} and steer with ${kb('RS')}: the same wheel either way.</div>`),
  rad2:()=>box(`Shortcuts wheel · hold ${esc(N('MENU'))}`,radial('s','shortcuts',[

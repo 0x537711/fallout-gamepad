@@ -136,6 +136,7 @@ public:
     std::vector<int32_t> exit_codes;
     std::vector<int32_t> intercept_calls;
     int get_state_calls = 0;
+    std::map<std::string, int> int_query_calls; /* query_int calls by name (answered or not) */
     int live_buffers = 0; /* buffers handed out and not yet returned to free_buffer */
 
     /* ---- derived pointer state, updated by set_engine_cursor / warp_os_cursor ---- */

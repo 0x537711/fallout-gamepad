@@ -40,11 +40,28 @@
  *
  * Panel (UX §4.4 "Target panel"). In combat.turn, below the focus label: hit chance, the AP cost
  * of the current mode and "blocked" / "out of range" from query_target (combat.panel).
+ *   Reach (T3.2, combat.approach_panel). A living critter out of range while the current mode is
+ *   melee or unarmed (query_int "combat.melee_mode" 1) reads "Reach N + attack M = T AP", plus
+ *   "  K AP short" when T exceeds the AP left (free move pays only for walking). N is
+ *   query_int("combat.approach.ap", target tile): the AP after free move of the engine's own
+ *   path to the hex before the target. The reach queries run only when (target, its tile,
+ *   player tile, AP, map generation) changes.
+ *
+ *   combat.approach  (unbound by default; the action wheel's down-right Approach wedge is the
+ *                 same verb) Press/Tap/Hold: the attack press guard (browsing, press_target,
+ *                 retarget guard, revalidate, a living critter), then the host's
+ *                 FGP_RADIAL_APPROACH entry from query_object_actions is sent as
+ *                 FGP_CMD_RADIAL_PICK (phase COMBAT_TURN), the same command the wedge sends. The
+ *                 host walks to the target as a mouse move-click on its hex would (same AP + free
+ *                 move budget, walk/run choice and stopping hex). Without the entry: bump
+ *                 "no_approach". Never followed by an attack (no chaining). walk.run_source and
+ *                 the stick do not apply: the run rule is the host's (the mouse's).
  *
  * State JSON `combat`: active, target, panel, can_end, tile_attack_legal, ground, last{type,
- * target, aimed, confirm, tile}, counts{attacks, aimed, selects, dropped, end_turns, end_combats,
- * ground_attacks, not_critter, item_uses}. Events {"event":"combat","what":"attack"|"aimed"|
- * "select"|"end_turn"|"end_combat"|"ground"|"use_item"}.
+ * target, aimed, confirm, tile}, reach{steps, ap, landing_steps, melee}, counts{attacks, aimed,
+ * selects, dropped, end_turns, end_combats, ground_attacks, not_critter, item_uses, approaches}.
+ * Events {"event":"combat","what":"attack"|"aimed"|"select"|"end_turn"|"end_combat"|"ground"|
+ * "use_item"|"approach"}.
  */
 #ifndef FGP_WORLD_COMBAT_H
 #define FGP_WORLD_COMBAT_H
@@ -75,6 +92,16 @@ int drawn_items(Ctx &ctx);
 
 /** The panel text for a target ("75%  4 AP  blocked"), "" when there is nothing to say. Pure. */
 std::string panel_text(const fgp_target_info &ti);
+
+/** The approach to an out-of-range target (host queries combat.approach.*; -1 = unknown). */
+struct Reach {
+    int32_t steps = -1, ap = -1, landing_steps = -1;
+    bool melee = false;
+};
+
+/** With a reach (melee, steps > 0, ap and ti.ap_cost known): "Reach N + attack M = T AP", then
+ *  "  K AP short" when T > ti.ap_have, then "  blocked". Otherwise panel_text(ti). Pure. */
+std::string panel_text(const fgp_target_info &ti, const Reach &r);
 
 } // namespace combat
 } // namespace world

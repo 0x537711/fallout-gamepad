@@ -1033,6 +1033,8 @@ void w_dump(Ctx &, void *p, cJSON *obj) {
             cJSON_AddStringToObject(o, "icon", s.drawn_icon[i].c_str());
         if (s.slots[i].badge)
             cJSON_AddBoolToObject(o, "badge", true);
+        if (!s.slots[i].enabled && !slot_def(s, i).reason.empty())
+            cJSON_AddStringToObject(o, "reason", slot_def(s, i).reason.c_str());
         cJSON_AddItemToArray(arr, o);
     }
     cJSON_AddNumberToObject(obj, "opens", s.opens);
@@ -1145,6 +1147,8 @@ View view(Ctx &ctx) {
         v.slots[i].label = s->slots[i].label;
         v.slots[i].enabled = s->slots[i].enabled;
         v.slots[i].badge = s->slots[i].badge;
+        if (!s->slots[i].enabled)
+            v.slots[i].reason = slot_def(*s, i).reason;
         v.slots[i].icon = s->drawn_icon[i];
     }
     return v;

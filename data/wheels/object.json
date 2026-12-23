@@ -9,7 +9,7 @@
     { "dir": "left", "verb": "look", "label": "Look", "icon": "game:look", "reason": "Nothing to look at" },
     { "dir": "up_right", "verb": "push", "label": "Push", "icon": "game:push", "reason": "Cannot push it" },
     { "dir": "up_left", "verb": "rotate", "label": "Rotate", "icon": "game:rotate", "reason": "Only yourself" },
-    { "dir": "down_right", "verb": "approach", "label": "Approach", "icon": "game:approach", "reason": "Not available yet" },
+    { "dir": "down_right", "verb": "approach", "label": "Approach", "icon": "game:approach", "reason": "Only in combat, to a critter you are not next to" },
     { "dir": "down_left", "verb": "extra", "label": "", "icon": "game:use", "reason": "No other action" }
   ]
 }
