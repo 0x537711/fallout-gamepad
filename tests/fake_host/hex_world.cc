@@ -240,6 +240,10 @@ fgp_host HexWorld::host() {
             *out = w->presented;
             return 1;
         }
+        if (out && w->seamless_supported && n == "move.seamless") {
+            *out = 1;
+            return 1;
+        }
         if (out && w->pref_running >= 0 && n == "prefs.running") {
             *out = w->pref_running;
             return 1;
@@ -306,18 +310,27 @@ fgp_host HexWorld::host() {
                 } else {
                     if (w->combat_ap)
                         w->state.ap -= int32_t(p.size()) * w->ap_per_hex;
+                    const bool seamless = w->seamless_supported && w->moving &&
+                                          (cmd->arg2 & int32_t(FGP_MOVE_SEAMLESS)) != 0;
+                    /* a seamless replace heading for the hex the sprite is already walking
+                     * into keeps the way covered (the engine keeps the sub-hex offset) */
+                    const bool keep_progress = seamless && !w->path.empty() && w->path[0] == p[0];
                     if (w->moving) {
                         w->replaced++;
-                        if (w->stand_on_replace)
+                        if (seamless)
+                            w->seamless_replaced++;
+                        else if (w->stand_on_replace)
                             w->stand_pending = 1;
                     }
-                    w->frame = 0;
+                    if (!seamless)
+                        w->frame = 0;
                     w->moves.push_back({w->player, p});
                     w->path = p;
                     w->target = cmd->arg;
                     w->moving = true;
-                    w->running = cmd->arg2 != 0;
-                    w->progress = 0;
+                    w->running = (cmd->arg2 & int32_t(FGP_MOVE_RUN)) != 0;
+                    if (!keep_progress)
+                        w->progress = 0;
                     w->stop_after = SIZE_MAX;
                     result = 1;
                 }

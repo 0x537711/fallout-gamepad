@@ -1437,13 +1437,20 @@ Res exec(Ctx &ctx, Runner &r, const Command &c) {
             probe_stop(ctx, r.probe);
             return Res::Done;
         }
-        TileSpec cur, out;
+        TileSpec cur, out, clk;
         if (!c.probe_cursor.empty())
             parse_tile_spec(c.probe_cursor, &cur);
         if (!c.probe_outline.empty())
             parse_tile_spec(c.probe_outline, &out);
+        if (!c.probe_click.empty())
+            parse_tile_spec(c.probe_click, &clk);
         std::string err;
-        if (!probe_start(ctx, r.probe, cur, out, &err))
+        if ((cur.kind != TileSpec::None || out.kind != TileSpec::None) &&
+            !probe_start(ctx, r.probe, cur, out, &err)) {
+            failure(ctx, r, c, "hex_probe: " + err);
+            return Res::Done;
+        }
+        if (clk.kind != TileSpec::None && !probe_click(ctx, r.probe, clk, &err))
             failure(ctx, r, c, "hex_probe: " + err);
         return Res::Done;
     }

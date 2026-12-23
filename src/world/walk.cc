@@ -168,7 +168,7 @@ constexpr size_t kMaxSamples = 4096; /* cap of the overshoot / latency sample li
 struct Tun {
     int lookahead = -1, detour_factor = -1, detour_add = -1, slide = -1, reissue_deg = -1,
         reissue_rem = -1, min_issue = -1, run_on = -1, run_off = -1, always_run = -1,
-        blocked_retry = -1, hex_wait = -1, run_source = -1;
+        blocked_retry = -1, hex_wait = -1, run_source = -1, seamless = -1;
     int cam_follow = -1; /* camera.follow (camera module), for the view rule of the clamp */
 };
 
@@ -272,6 +272,10 @@ struct WalkState {
     bool have_stop = false;
     FrameRecord last_frame;
     bool logged_disabled = false;
+    /* walk.seamless (T3.1): the host answers query_int "move.seamless" with 1; asked on the first
+     * tick of each map generation (-1 = not asked yet) */
+    int host_seamless = -1;
+    bool logged_no_seamless = false;
 };
 
 WalkState *state(Ctx &ctx) {
@@ -862,10 +866,11 @@ void w_start(Ctx &ctx, void *p) {
     t.run_source = tunables::find(ctx, "walk.run_source");
     t.blocked_retry = tunables::find(ctx, "walk.blocked_retry_ms");
     t.hex_wait = tunables::find(ctx, "walk.reissue_hex_wait_ms");
+    t.seamless = tunables::find(ctx, "walk.seamless");
     t.cam_follow = tunables::find(ctx, "camera.follow");
     const int all[] = {t.lookahead,     t.detour_factor, t.detour_add, t.slide,   t.reissue_deg,
                        t.reissue_rem,   t.min_issue,     t.run_on,     t.run_off, t.always_run,
-                       t.blocked_retry, t.hex_wait,      t.run_source};
+                       t.blocked_retry, t.hex_wait,      t.run_source, t.seamless};
     for (int i : all)
         if (i < 0) {
             logf(ctx, FGP_LOG_WARN, "walk: a walk.* tunable is not declared; stick-walk is off");
@@ -896,8 +901,18 @@ void w_tick(Ctx &ctx, void *p, uint64_t now) {
         s.prev_valid = false;
         s.prev_tile = -1;
     }
+    if (!s.have_gen || hs.map_generation != s.map_gen)
+        s.host_seamless = -1; /* asked again on a new map (the host may have changed) */
     s.map_gen = hs.map_generation;
     s.have_gen = true;
+    if (s.host_seamless < 0 && hs.player_tile >= 0) {
+        int32_t v = 0;
+        s.host_seamless = ctx.host.query_int &&
+                                  ctx.host.query_int(ctx.host.user, "move.seamless", 0, &v) == 1 &&
+                                  v == 1
+                              ? 1
+                              : 0;
+    }
 
     /* the hex map is gone (the world map, after an exit grid to it): no stop can be performed
      * there and no overshoot trial settles. The move and the stop are void, as on a new map;
@@ -1157,7 +1172,19 @@ void w_safe_point(Ctx &ctx, void *p, fgp_phase phase) {
         c.type = FGP_CMD_MOVE_TO_TILE;
         c.target = FGP_HANDLE_NONE;
         c.arg = s.pend_tile;
-        c.arg2 = s.pend_run ? 1 : 0;
+        c.arg2 = s.pend_run ? int32_t(FGP_MOVE_RUN) : 0;
+        /* walk.seamless: a re-issue over a running move of ours may continue its walk cycle
+         * (T3.1); the host still decides walk or run, AP and the path */
+        if (s.move_active && s.t.seamless >= 0 && tv(ctx, s.t.seamless) != 0) {
+            if (s.host_seamless == 1) {
+                c.arg2 |= int32_t(FGP_MOVE_SEAMLESS);
+            } else if (!s.logged_no_seamless) {
+                s.logged_no_seamless = true;
+                logf(ctx, FGP_LOG_INFO,
+                     "walk: walk.seamless is on but the host does not answer move.seamless; "
+                     "re-issues stay plain moves");
+            }
+        }
         c.phases = FGP_PHASE_WORLD;
         c.map_generation = gen;
         const int r = ctx.host.perform(ctx.host.user, &c);
@@ -1165,6 +1192,8 @@ void w_safe_point(Ctx &ctx, void *p, fgp_phase phase) {
         if (r == 1) {
             if (s.move_active)
                 s.m.restarts++;
+            if ((c.arg2 & int32_t(FGP_MOVE_SEAMLESS)) != 0)
+                s.m.seamless_sent++;
             s.move_active = true;
             s.seen_moving = false;
             s.move_tick = ctx.tick_count;
@@ -1334,6 +1363,7 @@ void w_dump(Ctx &ctx, void *p, cJSON *o) {
         cJSON_AddItemToArray(vt, cJSON_CreateNumber(t));
     cJSON_AddNumberToObject(mj, "hexes_entered", double(m.hexes_entered));
     cJSON_AddNumberToObject(mj, "restarts", double(m.restarts));
+    cJSON_AddNumberToObject(mj, "seamless_sent", double(m.seamless_sent));
     cJSON_AddNumberToObject(mj, "stuck", double(m.stuck));
     cJSON_AddNumberToObject(mj, "last_stuck_tile", m.last_stuck_tile);
     cJSON_AddNumberToObject(mj, "stuck_after_release", double(m.stuck_after_release));

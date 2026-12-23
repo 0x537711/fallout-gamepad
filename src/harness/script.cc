@@ -582,7 +582,7 @@ bool parse_tile_spec(const std::string &s, TileSpec *out) {
 namespace {
 
 bool p_hex_probe(const Args &a, Command *c, std::string *msg) {
-    if (!want(a, 1, 2, "hex_probe [cursor=TILE] [outline=TILE] | hex_probe off", msg))
+    if (!want(a, 1, 3, "hex_probe [cursor=TILE] [outline=TILE] [click=TILE] | hex_probe off", msg))
         return false;
     if (a.size() == 1 && a[0].text == "off") {
         c->probe_off = true;
@@ -594,10 +594,12 @@ bool p_hex_probe(const Args &a, Command *c, std::string *msg) {
         const std::string val = eq == std::string::npos ? std::string() : t.text.substr(eq + 1);
         std::string *slot = key == "cursor"    ? &c->probe_cursor
                             : key == "outline" ? &c->probe_outline
+                            : key == "click"   ? &c->probe_click
                                                : nullptr;
         TileSpec spec;
         if (!slot || eq == std::string::npos) {
-            *msg = "hex_probe: expected cursor=TILE or outline=TILE, got '" + t.text + "'";
+            *msg =
+                "hex_probe: expected cursor=TILE, outline=TILE or click=TILE, got '" + t.text + "'";
             return false;
         }
         if (!slot->empty()) {

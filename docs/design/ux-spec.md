@@ -1384,6 +1384,7 @@ Everything here lives in Controller settings (Options, Y) and is stored in the u
 | | Stick response curve, per stick (`stick.l.curve`, `stick.r.curve`) | 1.0 (linear) | 1.0–3.0; applies to every stick use; thresholds are judged on the curved value |
 | | Camera pan speed (LT + LS) | 1.0 | 0.4–2.5 |
 | | Run threshold | 0.75 | 0.4–0.95; *Always run* on/off; or the game's Running preference (`walk.run_source`: `deflection` / `game_pref`) |
+| | Seamless re-issue (`walk.seamless`) | Off | On: a re-issue while walking continues the running walk cycle in place (no standing frame between hexes; needs the host's `move.seamless`). The default is the owner's call (T3.1) |
 | | Invert camera X / Y | Off | |
 | **Triggers** | Engage / release threshold | 0.35 / 0.20 | For hair triggers and digital triggers |
 | **Hold versus toggle** | Wheels | Hold (§2.4) | Or toggle: a hold only opens the wheel; A picks, B closes |

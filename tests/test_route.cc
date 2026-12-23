@@ -495,3 +495,32 @@ TEST_CASE("choose_audit: a focus that changes with no input fails the still gate
     CHECK(num(j, "data", "still_focus_changes") >= 1);
     cJSON_Delete(j);
 }
+
+TEST_CASE("walk: with seamless and stand_on_replace, a route of re-issues shows no stand") {
+    /* stand_on_replace models the engine's stand at a plain re-issue (T3.1 §2); a seamless host
+     * continues the running move instead */
+    for (const bool seamless : {true, false}) {
+        CAPTURE(seamless);
+        const std::string script = std::string("# fgps v1\nprofile fo2\n") +
+                                   (seamless ? "preset walk-seamless\n" : "") +
+                                   "walk_route routes/r.json report=s trace_csv=off\nexit\n";
+        RouteRig rig(script, kRoute);
+        rig.w.stand_on_replace = true;
+        rig.w.seamless_supported = true;
+        CHECK(rig.run() == 0);
+        cJSON *j = parse_file(rig.w, "/out/s.json");
+        const cJSON *pd = cJSON_GetObjectItem(cJSON_GetObjectItem(j, "motion"), "pose_drops");
+        REQUIRE(pd);
+        CHECK(rig.w.replaced > 0);
+        if (seamless) {
+            CHECK(rig.w.seamless_replaced == rig.w.replaced);
+            CHECK(num(pd, "events") == 0);
+            CHECK(num(pd, "by_cause", "reissue") == 0);
+        } else {
+            CHECK(rig.w.seamless_replaced == 0);
+            CHECK(num(pd, "events") == rig.w.replaced);
+            CHECK(num(pd, "by_cause", "reissue") == rig.w.replaced);
+        }
+        cJSON_Delete(j);
+    }
+}

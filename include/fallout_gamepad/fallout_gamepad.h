@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /*
- * fallout_gamepad.h: public C API of the fallout-gamepad library (API version 2).
+ * fallout_gamepad.h: public C API of the fallout-gamepad library (API version 3).
  *
  * C99-compatible; usable from C++. The library is written in C++17 and built without exceptions
  * or RTTI; nothing but plain C types crosses this boundary. Design: docs/design/architecture.md §2.
@@ -112,7 +112,7 @@ extern "C" {
 /* ============================================================================================ */
 
 /** API (header) version. Bumped on every append to this header. */
-#define FGP_API_VERSION 2
+#define FGP_API_VERSION 3
 
 /** Library release version. */
 #define FGP_VERSION_MAJOR 0
@@ -470,7 +470,8 @@ typedef enum fgp_command_type {
                                 waits with (targeting.use), applied as its own click would */
     FGP_CMD_USE_ITEM_ON,     /* target, arg = item ref; arg -1 = the active item the engine's
                                 use cursor waits with (targeting.use) */
-    FGP_CMD_MOVE_TO_TILE,    /* arg = tile, arg2 = 1 run; same native path as a move click */
+    FGP_CMD_MOVE_TO_TILE,    /* arg = tile, arg2 = FGP_MOVE_* bits; same native path as a move
+                                click */
     FGP_CMD_STOP_MOVE,       /* stop at the next hex; performed at the FGP_PHASE_WORLDMAP safe
                                 point it means "stop travelling" (the party stays where it is) */
     FGP_CMD_SCROLL_MAP,      /* arg = dx, arg2 = dy tile steps (respects scroll limits) */
@@ -482,6 +483,14 @@ typedef enum fgp_command_type {
     FGP_CMD_RADIAL_PICK      /* target; arg = item command, arg2 = item arg (as reported by
                                 query_object_actions for that target) */
 } fgp_command_type;
+
+/* FGP_CMD_MOVE_TO_TILE arg2 bits (API version 3; before that arg2 was 1 = run, which is
+ * FGP_MOVE_RUN). FGP_MOVE_SEAMLESS: the move replaces a running move of the pad's own, and the
+ * host may continue the running walk cycle into it (no standing frame, no restart at frame 0)
+ * instead of the native stop-then-start. Walk or run, AP and the path stay the host's own. Sent
+ * only when the host answers query_int "move.seamless" with 1 (walk.seamless); a host that does
+ * not answer never sees the bit. */
+enum { FGP_MOVE_RUN = 1u << 0, FGP_MOVE_SEAMLESS = 1u << 1 };
 
 /** Game phases. fgp_safe_point takes one value; fgp_command.phases is a mask of them. */
 typedef enum fgp_phase {
@@ -536,7 +545,8 @@ typedef struct fgp_host {
      *  (the game's Preferences > Running, 1/0; walk.run_source = game_pref), ...
      *  Measurement only (harness trace, T1.1; not answered off the hex map): "player.pose" (0
      *  stand, 1 walk, 2 run, 3 other), "player.anim" (the fid's animation code), "player.frame"
-     *  (the sprite's frame); "frames.presented" (presents so far, a counter of the host's). */
+     *  (the sprite's frame); "frames.presented" (presents so far, a counter of the host's).
+     *  "move.seamless" (1: FGP_CMD_MOVE_TO_TILE understands FGP_MOVE_SEAMLESS, API version 3). */
     int (*query_int)(void *u, const char *name, int32_t arg, int32_t *out);
     /** "attack_mode.name", ... Writes at most cap bytes including the NUL. */
     int (*query_text)(void *u, const char *name, int32_t arg, char *out, int32_t cap);

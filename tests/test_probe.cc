@@ -127,6 +127,10 @@ TEST_CASE("script: hex_probe and pin grammar") {
     CHECK(ok("hex_probe cursor=@64,0 outline=@64,0"));
     CHECK(ok("hex_probe outline=12000"));
     CHECK(ok("hex_probe off"));
+    CHECK(ok("hex_probe click=@96,0"));
+    CHECK(ok("hex_probe cursor=1 outline=2 click=3"));
+    CHECK_FALSE(ok("hex_probe click=1 click=2"));
+    CHECK_FALSE(ok("hex_probe click=here"));
     CHECK(ok("pin \"Arroyo Villager\""));
     CHECK_FALSE(ok("hex_probe"));
     CHECK_FALSE(ok("hex_probe cursor=player cursor=1"));
@@ -204,5 +208,54 @@ TEST_CASE("harness: pin of a name that is not on screen fails the script") {
           "pin Nobody\n"
           "exit\n");
     r.add(obj(7, FGP_OBJ_CRITTER, kAct, 3, "Villager"));
+    CHECK(r.run() == 1);
+}
+
+TEST_CASE("probe: hex_probe click= places the pointer and emits one left press/release") {
+    Rig r("# fgps v1\n"
+          "press a\n"
+          "hex_probe click=@64,0\n"
+          "wait 10 polls\n"
+          "expect harness.hex_probe.clicks=1 harness.hex_probe.last_click.x=352\n"
+          "exit\n");
+    r.fh.hex_cols = 100;
+    r.fh.hex_w = 32;
+    r.fh.hex_h = 24;
+    r.fh.tiles[5000] = FakeTile{320, 240};
+    const int32_t east = (240 / 24) * 100 + (384 / 32);
+    r.fh.tiles[east] = FakeTile{352, 240};
+    int presses = 0, releases = 0;
+    bool was_down = false, down_elsewhere = false;
+    for (int i = 0; i < 200 && r.fh.exit_codes.empty(); ++i) {
+        r.poll();
+        fgp_pointer p;
+        std::memset(&p, 0, sizeof p);
+        p.struct_size = sizeof p;
+        fgp_get_pointer(r.ctx, &p);
+        const bool down = p.owned && (p.buttons & FGP_PTR_LEFT) != 0;
+        if (down && !was_down)
+            presses++;
+        if (!down && was_down)
+            releases++;
+        if (down && (p.x != 352 || p.y != 240))
+            down_elsewhere = true;
+        CHECK((p.buttons & FGP_PTR_RIGHT) == 0);
+        was_down = down;
+    }
+    CHECK(r.fh.exit_codes == std::vector<int32_t>{0});
+    CHECK(presses == 1);
+    CHECK(releases == 1);
+    CHECK_FALSE(down_elsewhere);
+    /* pad takeover hid the cursor; click= asked for the move cursor */
+    REQUIRE(r.fh.cursor_calls.size() >= 2);
+    CHECK(r.fh.cursor_calls[1].visible);
+    CHECK(r.fh.cursor_calls[1].mode == FGP_CURSOR_MOVE);
+}
+
+TEST_CASE("probe: hex_probe click= outside pad mode fails the script") {
+    Rig r("# fgps v1\n"
+          "hex_probe click=5000\n"
+          "exit\n");
+    r.fh.tiles[5000] = FakeTile{320, 240};
     CHECK(r.run() == 1);
 }

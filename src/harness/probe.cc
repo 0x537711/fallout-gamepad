@@ -86,6 +86,23 @@ bool probe_start(Ctx &ctx, Probe &p, const TileSpec &cursor, const TileSpec &out
     return true;
 }
 
+bool probe_click(Ctx &ctx, Probe &p, const TileSpec &tile, std::string *err) {
+    ProbePoint c;
+    if (!resolve(ctx, tile, &c, err))
+        return false;
+    if (ctx.host.set_engine_cursor) {
+        ctx.host.set_engine_cursor(ctx.host.user, 1, FGP_CURSOR_MOVE);
+        p.cursor_requested = true;
+    }
+    if (!pointer::click(ctx, c.x, c.y, pointer::Space::World, pointer::Button::Left)) {
+        *err = "the pointer driver refused the click (pad mode? a click still queued?)";
+        return false;
+    }
+    p.clicks++;
+    p.last_click = c;
+    return true;
+}
+
 void probe_stop(Ctx &ctx, Probe &p) {
     if (p.cursor_requested && ctx.host.set_engine_cursor)
         ctx.host.set_engine_cursor(ctx.host.user, 0, FGP_CURSOR_MOVE);
@@ -136,6 +153,9 @@ void probe_dump(const Probe &p, cJSON *obj) {
         cJSON_AddItemToObject(hp, "cursor", point_json(p.cursor));
     if (p.want_outline)
         cJSON_AddItemToObject(hp, "outline", point_json(p.outline));
+    cJSON_AddNumberToObject(hp, "clicks", p.clicks);
+    if (p.clicks > 0)
+        cJSON_AddItemToObject(hp, "last_click", point_json(p.last_click));
     if (p.pinned) {
         cJSON *pin = cJSON_AddObjectToObject(obj, "pin");
         cJSON_AddStringToObject(pin, "name", p.pin_name.c_str());

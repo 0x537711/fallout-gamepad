@@ -81,10 +81,11 @@
  *   stop_move                 FGP_CMD_STOP_MOVE at the next safe point; marks the trail
  *   query_path TILE           host->query_path -> state JSON modules.harness.path
  *   query_tile TILE           host->query_tile -> state JSON modules.harness.tile
- *   hex_probe [cursor=TILE] [outline=TILE] | hex_probe off
+ *   hex_probe [cursor=TILE] [outline=TILE] [click=TILE] | hex_probe off
  *                             world probe (harness/probe.h, C01): the engine's hex cursor via
  *                             pointer placement on query_tile(t).x/y and/or FGP_DRAW_HEX_OUTLINE
- *                             at a tile
+ *                             at a tile; click= one left click there through the pointer (the
+ *                             mouse's own move-click path, T3.1)
  *   pin NAME                  pin the nearest candidate named NAME; state harness.pin.valid
  *                             follows query_object on its handle
  *   open_screen PAGE          open a library-drawn screen (controller | tuning | help; T01,
@@ -268,7 +269,7 @@ struct Command {
     bool run = false;    /* move_to */
     bool nowait = false; /* hold, stick, trigger: do not wait for the input to finish */
     /* hex_probe: specs as written (empty = not given); off = "hex_probe off" */
-    std::string probe_cursor, probe_outline;
+    std::string probe_cursor, probe_outline, probe_click;
     bool probe_off = false;
     /* hold_with: the button in ival, the parts here (ops Stick, Press, Hold, Wait), the whole
        hold in dur_us */

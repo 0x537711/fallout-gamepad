@@ -41,7 +41,8 @@ struct WalkRig {
     std::vector<wk::IssueRecord> issues;
     std::vector<wk::StopRecord> stops;
 
-    WalkRig() {
+    explicit WalkRig(bool seamless_host = false) {
+        w.seamless_supported = seamless_host;
         w.place(w.tile(20, 20));
         fgp_host h = w.host();
         fgp_init init;
@@ -994,4 +995,89 @@ TEST_CASE("walk: tapping A while walking hands the movement over; no stop, no re
     r.push(180, 1.0);
     r.tick();
     CHECK(r.moves().size() == 1);
+}
+
+/* ---------------------------------------------------------------- walk.seamless (T3.1) */
+
+namespace {
+/* a walk east that re-issues on the remaining-path rule, a run change and a turn */
+void seamless_route(WalkRig &r) {
+    r.push(0, 0.5);
+    r.run(1500);
+    r.push(0, 1.0);
+    r.run(1000);
+    r.push(60, 1.0);
+    r.run(1500);
+    r.stick(0, 0);
+    r.run(1500);
+}
+int count_bits(const std::vector<fgp_test::PerformRecord> &mv, int32_t bit) {
+    int n = 0;
+    for (const auto &p : mv)
+        n += (p.cmd.arg2 & bit) != 0;
+    return n;
+}
+} // namespace
+
+TEST_CASE("walk: seamless off sends today's MOVE_TO_TILE (arg2 0/1 only)") {
+    for (const bool host : {false, true}) {
+        CAPTURE(host);
+        WalkRig r(host);
+        seamless_route(r);
+        const auto mv = r.moves();
+        REQUIRE(mv.size() > 3);
+        CHECK(r.m().restarts > 0);
+        bool ran = false;
+        for (const auto &p : mv) {
+            CHECK((p.cmd.arg2 == 0 || p.cmd.arg2 == 1));
+            ran = ran || p.cmd.arg2 == 1;
+        }
+        CHECK(ran);
+        CHECK(r.m().seamless_sent == 0);
+        CHECK(r.w.seamless_replaced == 0);
+    }
+}
+
+TEST_CASE("walk: walk.seamless sets FGP_MOVE_SEAMLESS only on a re-issue over a running move, "
+          "and only with host support") {
+    SUBCASE("no host support: no bit, one log line") {
+        WalkRig r(false);
+        r.set("walk.seamless", 1);
+        seamless_route(r);
+        const auto mv = r.moves();
+        REQUIRE(mv.size() > 3);
+        CHECK(r.m().restarts > 0);
+        CHECK(count_bits(mv, FGP_MOVE_SEAMLESS) == 0);
+        CHECK(r.m().seamless_sent == 0);
+        int lines = 0;
+        for (const auto &l : r.w.logs)
+            lines += l.second.find("move.seamless") != std::string::npos;
+        CHECK(lines == 1);
+    }
+    SUBCASE("host support: the first move of a walk has no bit, every re-issue has it") {
+        WalkRig r(true);
+        r.set("walk.seamless", 1);
+        seamless_route(r);
+        const auto mv = r.moves();
+        REQUIRE(mv.size() > 3);
+        CHECK((mv[0].cmd.arg2 & FGP_MOVE_SEAMLESS) == 0);
+        CHECK(r.m().restarts > 0);
+        CHECK(uint64_t(count_bits(mv, FGP_MOVE_SEAMLESS)) == r.m().restarts);
+        CHECK(r.m().seamless_sent == r.m().restarts);
+        CHECK(r.w.seamless_replaced == int(r.m().restarts));
+        /* the run bit is still the walk's own decision */
+        CHECK(count_bits(mv, FGP_MOVE_RUN) > 0);
+        CHECK(count_bits(mv, FGP_MOVE_RUN) < int(mv.size()));
+        /* a new walk from rest starts without the bit again */
+        const size_t before = mv.size();
+        r.push(180, 0.5);
+        r.tick();
+        const auto mv2 = r.moves();
+        REQUIRE(mv2.size() > before);
+        CHECK((mv2[before].cmd.arg2 & FGP_MOVE_SEAMLESS) == 0);
+        int lines = 0;
+        for (const auto &l : r.w.logs)
+            lines += l.second.find("move.seamless") != std::string::npos;
+        CHECK(lines == 0);
+    }
 }

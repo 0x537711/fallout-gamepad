@@ -46,7 +46,7 @@ TEST_CASE("every UX-listed key is registered") {
         /* §1.3 stick-walk contract (arch §3.8) */
         "walk.lookahead_hexes", "walk.detour_factor", "walk.detour_add", "walk.slide_deg",
         "walk.reissue_deg", "walk.reissue_remaining_hexes", "walk.min_issue_ms", "walk.run_on",
-        "walk.run_off", "walk.always_run", "walk.run_source",
+        "walk.run_off", "walk.always_run", "walk.run_source", "walk.seamless",
         /* §4.3 ambient pick */
         "ambient.enabled", "ambient.radius_hexes", "ambient.angle_penalty_hexes",
         "ambient.switch_margin_hexes", "ambient.switch_ms", "ambient.press_guard_ms",

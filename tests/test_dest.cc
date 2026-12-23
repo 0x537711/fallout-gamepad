@@ -481,3 +481,26 @@ TEST_CASE("dest: nothing outside the player's turn") {
     r.run(200);
     CHECK_FALSE(r.info().shown);
 }
+
+TEST_CASE("dest: combat moves never carry FGP_MOVE_SEAMLESS") {
+    DestRig r;
+    r.w.seamless_supported = true;
+    r.set("walk.seamless", 1);
+    r.set("walk.always_run", 1);
+    /* two destination walks, the second while the first is still under way */
+    r.nudge(0);
+    r.nudge(0);
+    r.nudge(0);
+    r.tap(FGP_BTN_SOUTH);
+    r.run(100);
+    r.nudge(180);
+    r.tap(FGP_BTN_SOUTH);
+    r.run(2000);
+    const auto mv = r.moves();
+    REQUIRE(mv.size() >= 1);
+    for (const auto &p : mv) {
+        CHECK((p.cmd.arg2 & FGP_MOVE_SEAMLESS) == 0);
+        CHECK(p.cmd.phases == FGP_PHASE_COMBAT_TURN);
+    }
+    CHECK(r.w.seamless_replaced == 0);
+}

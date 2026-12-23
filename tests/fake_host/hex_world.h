@@ -32,7 +32,10 @@
  * and "frames.presented" (+1 per get_state); with pose_queries false none of them is answered.
  * stand_on_replace: a MOVE_TO_TILE that replaces a running move shows the standing pose for the
  * first get_state after it (a model of the engine's dude_stand on a re-issue, T3.1 §2); such
- * replaces are counted in `replaced`. Other names go to FakeHost's tables. */
+ * replaces are counted in `replaced`. seamless_supported (T3.1): query_int "move.seamless" answers
+ * 1, and a replace with FGP_MOVE_SEAMLESS shows no stand, keeps the walk-cycle frame and, when
+ * the new path's first hex is the one the sprite is walking into, the way covered (counted in
+ * `seamless_replaced`). Other names go to FakeHost's tables. */
 
 #include "fake_host/fake_host.h"
 
@@ -100,12 +103,14 @@ public:
     int32_t pref_running = -1;
     bool pose_queries = true;
     bool stand_on_replace = false;
+    bool seamless_supported = false;
 
     /* ---- recorded ---- */
     std::vector<double> perform_ms;
     std::vector<int32_t> entered;     /* tiles entered, in order */
     std::vector<int32_t> exits_taken; /* exit-grid tiles entered (each one a map change) */
     int replaced = 0;                 /* accepted MOVE_TO_TILEs that replaced a running move */
+    int seamless_replaced = 0;        /* of those, with FGP_MOVE_SEAMLESS on a seamless host */
     int32_t presented = 0;            /* frames.presented */
     int32_t exit_arrival = 0;         /* the player's tile on the new map */
     bool exit_to_worldmap = false;    /* exits open the world map: player_tile -1, same map */
