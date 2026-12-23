@@ -1474,6 +1474,9 @@ int physical_input(Ctx &ctx, int logical, bool *right_stick) {
             *right_stick = true;
         return logical; /* the right stick's direction, before the remap */
     }
+    /* the right stick's steps come from the left stick's up / down (frame_filter) */
+    if (st && st->swap_sticks && (logical == gesture::kRsUp || logical == gesture::kRsDown))
+        return logical == gesture::kRsUp ? gesture::kLsUp : gesture::kLsDown;
     if (st && st->swap_sticks && (logical == FGP_BTN_LSTICK || logical == FGP_BTN_RSTICK))
         logical = logical == FGP_BTN_LSTICK ? FGP_BTN_RSTICK : FGP_BTN_LSTICK;
     if (!st || !st->remapped)
@@ -1482,6 +1485,11 @@ int physical_input(Ctx &ctx, int logical, bool *right_stick) {
         if (st->remap[i] == logical)
             return i;
     return -1;
+}
+
+bool sticks_swapped(Ctx &ctx) {
+    const State *st = st_of(ctx);
+    return st && st->swap_sticks;
 }
 
 void close_wheels(Ctx &ctx) {

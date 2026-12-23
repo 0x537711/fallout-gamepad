@@ -14,6 +14,7 @@
 #include "config/embedded.h"
 #include "fake_host/snapshot.h"
 #include "focus/runtime.h"
+#include "input/bindings.h"
 #include "overlay/glyphs.h"
 #include "overlay/hud.h"
 #include "overlay_test_util.h"
@@ -232,6 +233,72 @@ TEST_CASE("hud: swapped confirm/cancel shows the button the pad must press") {
     r.pad_mode();
     r.tick();
     CHECK(is_glyph(src_tinted(r, kAmber), "generic", "b")); /* the rig's pad is generic */
+}
+
+namespace {
+
+/* swap_sticks of embedded preset `name`, following its "extends" chain. */
+bool preset_swaps_sticks(const std::string &name) {
+    const fgp::embedded::File *f = fgp::embedded::find(("bindings/" + name + ".json").c_str());
+    REQUIRE_MESSAGE(f, name);
+    cJSON *root = cJSON_Parse(reinterpret_cast<const char *>(f->data));
+    REQUIRE(root);
+    const cJSON *sw = cJSON_GetObjectItemCaseSensitive(root, "swap_sticks");
+    const cJSON *ext = cJSON_GetObjectItemCaseSensitive(root, "extends");
+    bool swap = false;
+    if (cJSON_IsBool(sw))
+        swap = cJSON_IsTrue(sw);
+    else if (cJSON_IsString(ext) && name != ext->valuestring)
+        swap = preset_swaps_sticks(ext->valuestring);
+    cJSON_Delete(root);
+    return swap;
+}
+
+} // namespace
+
+TEST_CASE("hud: stick glyphs name the physical stick under every binding preset (B2)") {
+    int swapping = 0;
+    for (const fgp::embedded::File *f = fgp::embedded::kFiles; f->path; ++f) {
+        const std::string path = f->path;
+        if (path.rfind("bindings/", 0) != 0 || path.size() < 15 ||
+            path.compare(path.size() - 5, 5, ".json") != 0)
+            continue;
+        const std::string name = path.substr(9, path.size() - 14);
+        const bool swap = preset_swaps_sticks(name);
+        swapping += swap;
+        HudRig r({R"({"bindings":{"preset":")" + name + R"("}})"});
+        r.tick();
+        REQUIRE(std::string(fgp::bindings::preset(*r.ctx)) == name);
+        INFO("preset " << name << std::string(swap ? " (swaps sticks)" : ""));
+        auto other = [swap](const char *ls, const char *rs) { return swap ? rs : ls; };
+        /* logical inputs: the left-stick directions and the right stick's steps */
+        CHECK(hud::glyph_for(*r.ctx, "ls_up") == other("ls_up", "rs_up"));
+        CHECK(hud::glyph_for(*r.ctx, "ls_down") == other("ls_down", "rs_down"));
+        CHECK(hud::glyph_for(*r.ctx, "ls_left") == other("ls_left", "rs_left"));
+        CHECK(hud::glyph_for(*r.ctx, "ls_right") == other("ls_right", "rs_right"));
+        CHECK(hud::glyph_for(*r.ctx, "rs_up") == other("rs_up", "ls_up"));
+        CHECK(hud::glyph_for(*r.ctx, "rs_down") == other("rs_down", "ls_down"));
+        CHECK(hud::glyph_for(*r.ctx, "l3") == other("ls_click", "rs_click"));
+        CHECK(hud::glyph_for(*r.ctx, "r3") == other("rs_click", "ls_click"));
+        /* whole-stick atlas ids (the scroll controls' RS badge) */
+        CHECK(hud::glyph_for(*r.ctx, "ls") == other("ls", "rs"));
+        CHECK(hud::glyph_for(*r.ctx, "rs") == other("rs", "ls"));
+        CHECK(hud::glyph_for(*r.ctx, "ls_click") == other("ls_click", "rs_click"));
+        CHECK(hud::glyph_for(*r.ctx, "rs_click") == other("rs_click", "ls_click"));
+        /* not sticks: unchanged */
+        CHECK(hud::glyph_for(*r.ctx, "dpad") == "dpad");
+        CHECK(hud::glyph_for(*r.ctx, "dpad_up") == "dpad_up");
+    }
+    CHECK(swapping >= 1); /* southpaw */
+    /* every glyph the swap can name has art in every family */
+    for (const char *fam : {"xbox", "playstation", "nintendo", "deck", "generic"})
+        for (const char *id : {"rs_up", "rs_down", "rs_left", "rs_right"}) {
+            fgp_rect g;
+            CHECK_MESSAGE(fgp::overlay::embedded_atlas().find("mono", fam, id, &g),
+                          fam << " " << id);
+            CHECK_MESSAGE(fgp::overlay::embedded_atlas().find("coloured", fam, id, &g),
+                          fam << " " << id);
+        }
 }
 
 TEST_CASE("hud: the glyph family follows overlay.glyph_set") {

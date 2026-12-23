@@ -159,8 +159,13 @@ const std::vector<Issue> &issues(Ctx &ctx);
 /** The physical input a pad must press to produce logical `input` under the active remap and
  *  swap_sticks (identity without them); -1 when no physical input maps there. Logical
  *  left-stick directions come from the right stick under swap_sticks: *right_stick is set and
- *  the direction is returned unchanged. For the live walker, which presses through the device. */
+ *  the direction is returned unchanged. The logical right-stick steps (rs_up, rs_down) come from
+ *  the left stick's up / down then: ls_up / ls_down is returned. For the live walker, which
+ *  presses through the device, and the HUD's glyphs. */
 int physical_input(Ctx &ctx, int logical, bool *right_stick);
+
+/** true when the active bindings swap the sticks (swap_sticks, e.g. the southpaw preset). */
+bool sticks_swapped(Ctx &ctx);
 
 /** Input index by name ("a", "dpad_up", "lt", "ls_left", ...) or -1. */
 int input_index(const char *name);

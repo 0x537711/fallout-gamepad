@@ -13,7 +13,8 @@ Nintendo/Switch Pro, Steam Deck, generic) and two sets (mono and coloured).
   Look a glyph up in `sets.<set>.<family>`, then `sets.<set>.common`.
 - Ids are the binding input names (`a b x y lb rb lt rt view menu ls rs ls_click rs_click ls_up
   ls_down ls_left ls_right rs_up rs_down dpad dpad_up dpad_down dpad_left dpad_right`) plus `dpad_lr`,
-  `dpad_ud` (hints like "D-pad ←→"). Hold arcs and progress rings are `FGP_DRAW_ARC`, not art.
+  `dpad_ud` (hints like "D-pad ←→") and `rs_left`, `rs_right` (the left-stick directions as the
+  pad makes them under `swap_sticks`, e.g. Southpaw). Hold arcs and progress rings are `FGP_DRAW_ARC`, not art.
 - Sizes follow UX §6.1: 11×11 (face, sticks, D-pad, arrows), 15×9 (bumpers, triggers, View,
   Menu), 7×7 (tap/release marks). The 1 px dark rim is drawn by the overlay.
 - Wheel icons (`common/wheel_*`, 28×28, line art without a body): wedge art for shortcuts the

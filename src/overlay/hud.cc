@@ -320,13 +320,26 @@ std::string screen_input_for(const focus::Screen *scr, const std::string &action
     return "";
 }
 
+/* The glyph of the physical input the player must use for logical input or atlas id `logical`:
+ * remaps, the confirm/cancel swap and swap_sticks applied (a southpaw's walk badge is RS). */
 std::string physical_glyph(Ctx &ctx, const std::string &logical) {
     const int idx = bindings::input_index(logical.c_str());
-    if (idx < 0)
-        return logical; /* an atlas id (dpad, dpad_lr, ls, rs, arrow_*) */
+    if (idx < 0) {
+        /* an atlas id (dpad, dpad_lr, ls, rs, arrow_*): whole-stick ids follow swap_sticks */
+        if (bindings::sticks_swapped(ctx) && logical.size() >= 2 && logical[1] == 's' &&
+            (logical[0] == 'l' || logical[0] == 'r') &&
+            (logical.size() == 2 || logical.compare(2, std::string::npos, "_click") == 0))
+            return (logical[0] == 'l' ? "r" : "l") + logical.substr(1);
+        return logical;
+    }
     bool right = false;
     const int phys = bindings::physical_input(ctx, idx, &right);
-    return glyph_for_input(phys >= 0 ? gesture::input_name(phys) : logical);
+    if (phys < 0)
+        return glyph_for_input(logical);
+    std::string name = gesture::input_name(phys);
+    if (right && name.compare(0, 3, "ls_") == 0)
+        name = "rs_" + name.substr(3); /* a left-stick direction made on the right stick */
+    return glyph_for_input(name);
 }
 
 /* ---- badges -------------------------------------------------------------------------------- */

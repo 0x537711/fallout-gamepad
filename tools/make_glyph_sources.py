@@ -376,6 +376,10 @@ def build(out):
         for fam in FAMILIES:
             for d in ("up", "down"):
                 put(st, fam, "rs_" + d, stick_dir(ctx, d))
+        # RS left / right (the left-stick directions under swap_sticks), last for the same reason
+        for fam in FAMILIES:
+            for d in ("left", "right"):
+                put(st, fam, "rs_" + d, stick_dir(ctx, d))
     return count
 
 
