@@ -58,15 +58,19 @@
  * large badges). A newer toast replaces the shown one. A pad disconnect toasts "Controller
  * disconnected". A joystick SDL can't map (device::unmapped_count rises) toasts "Controller not
  * recognised: add it to gamecontrollerdb.txt" once a ui or world context is up and the overlay
- * is not suppressed, so a pad found at init is announced at the main menu. Toasts show in every
- * input mode; everything else follows the input mode: in mouse mode it fades out over
- * overlay.mouse_fade_ms, and nothing shows before the pad is used.
+ * is not suppressed, so a pad found at init is announced at the main menu. Host notices toast
+ * too: when query_int("notice.seq") rises past the value first seen, the hud toasts
+ * query_text("notice.text"), the text of a modal box the host skipped for the pad (the
+ * character editor's skill refusal reason); overlay.host_notices turns this off, and a host that
+ * does not answer notice.seq has no notices. Toasts show in every input mode; everything else
+ * follows the input mode: in mouse mode it fades out over overlay.mouse_fade_ms, and nothing
+ * shows before the pad is used.
  *
  * Text is the game's interface font (host rasterize_text, cached per text, colour and palette
  * generation), else the built-in 6x10 font.
  *
  * State JSON `hud`: badges (count), world_badge ("a Use" or ""), focus_labels, fallback_badge,
- * toast, drawn_cmds.
+ * toast, notice_seq (-1 = the host never answered), drawn_cmds.
  */
 #ifndef FGP_OVERLAY_HUD_H
 #define FGP_OVERLAY_HUD_H

@@ -133,6 +133,7 @@
     { "key": "overlay.nudge_px", "type": "int", "default": 2, "min": 0, "max": 8, "unit": "px", "group": "overlay", "ux": "arch §3.16, L14", "doc": "Declared-edge nudge distance; 0 = off" },
     { "key": "overlay.nudge_ms", "type": "int", "default": 120, "min": 0, "max": 500, "unit": "ms", "group": "overlay", "ux": "arch §3.16, L14", "doc": "Declared-edge nudge duration (out and back)" },
     { "key": "overlay.toast_ms", "type": "int", "default": 1500, "min": 1000, "max": 5000, "unit": "ms", "group": "overlay", "ux": "UX §6.3, §7 Vision", "doc": "Toast duration" },
+    { "key": "overlay.host_notices", "type": "bool", "default": true, "unit": "", "group": "overlay", "ux": "UX §6.3", "doc": "Show the host's skipped-dialog notices (e.g. the character editor's refusal reason) as toasts" },
     { "key": "overlay.mouse_fade_ms", "type": "int", "default": 1500, "min": 0, "max": 10000, "unit": "ms", "group": "overlay", "ux": "arch §3.16 Device awareness", "doc": "Overlay fades this long after mouse or keyboard mode begins" },
     { "key": "pointer.mouse_motion_px", "type": "int", "default": 3, "min": 0, "max": 50, "unit": "px", "group": "pointer", "ux": "UX §6.4 Input mode", "doc": "Physical mouse motion (output px, accumulated) beyond this switches to mouse mode" },
     { "key": "pointer.mouse_motion_window_ms", "type": "int", "default": 250, "min": 16, "max": 2000, "unit": "ms", "group": "pointer", "ux": "UX §6.4 Input mode", "doc": "Mouse motion events further apart than this do not add up" },

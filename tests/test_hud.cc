@@ -515,6 +515,100 @@ TEST_CASE("hud: the unmapped-pad toast waits for a ui or world context without s
     CHECK(r.toasts() == 1);
 }
 
+/* T2.4: the host's skipped-dialog notices (query_int "notice.seq", query_text "notice.text"). */
+
+namespace {
+
+const char *const kAtMax = "Small Guns: At maximum level. Unable to increment it.";
+
+int toasts_with(const HudRig &r, const std::string &text) {
+    int n = 0;
+    for (const std::string &e : r.events)
+        n +=
+            e.find("\"event\":\"toast\"") != std::string::npos && e.find(text) != std::string::npos;
+    return n;
+}
+
+/* Counts query_text("notice.text") calls, then forwards to the fake host. */
+int g_notice_text_calls = 0;
+int (*g_inner_query_text)(void *, const char *, int32_t, char *, int32_t) = nullptr;
+int counting_query_text(void *u, const char *name, int32_t arg, char *out, int32_t cap) {
+    if (name && std::strcmp(name, "notice.text") == 0)
+        ++g_notice_text_calls;
+    return g_inner_query_text(u, name, arg, out, cap);
+}
+
+} // namespace
+
+TEST_CASE("hud: a host notice shows as a toast once per new seq") {
+    HudRig r;
+    r.world();
+    r.fh.int_queries["notice.seq"] = 3;
+    r.fh.text_queries["notice.text"] = kAtMax;
+    r.tick();
+    r.pad_mode();
+    r.tick();
+    CHECK(r.toasts() == 0); /* the first answer is a baseline */
+    CHECK(hud_toast_json(r.ctx).empty());
+
+    r.events.clear();
+    r.fh.int_queries["notice.seq"] = 4;
+    r.tick();
+    CHECK(r.toasts() == 1);
+    CHECK(toasts_with(r, kAtMax) == 1);
+    CHECK(hud_toast_json(r.ctx) == kAtMax);
+
+    r.events.clear();
+    r.tick();
+    CHECK(r.toasts() == 0);
+
+    r.fh.int_queries["notice.seq"] = 6; /* two notices in one tick: one toast */
+    r.fh.text_queries["notice.text"] = "Not enough skill points available.";
+    r.tick();
+    CHECK(r.toasts() == 1);
+    CHECK(hud_toast_json(r.ctx) == "Not enough skill points available.");
+}
+
+TEST_CASE("hud: host notices off, or a host without notice.seq, never toast") {
+    SUBCASE("overlay.host_notices off") {
+        HudRig r;
+        r.world();
+        REQUIRE(fgp_tunable_set(r.ctx, "overlay.host_notices", 0) == FGP_OK);
+        r.fh.int_queries["notice.seq"] = 0;
+        r.fh.text_queries["notice.text"] = kAtMax;
+        r.tick();
+        r.pad_mode();
+        r.events.clear();
+        for (int seq = 1; seq <= 5; ++seq) {
+            r.fh.int_queries["notice.seq"] = seq;
+            r.tick();
+        }
+        CHECK(r.toasts() == 0);
+        /* turned on again: an old notice does not toast, the next one does */
+        REQUIRE(fgp_tunable_set(r.ctx, "overlay.host_notices", 1) == FGP_OK);
+        r.tick();
+        CHECK(r.toasts() == 0);
+        r.fh.int_queries["notice.seq"] = 6;
+        r.tick();
+        CHECK(r.toasts() == 1);
+    }
+    SUBCASE("no notice.seq answer") {
+        HudRig r;
+        r.world();
+        r.fh.text_queries["notice.text"] = kAtMax;
+        g_notice_text_calls = 0;
+        g_inner_query_text = r.ctx->host.query_text;
+        r.ctx->host.query_text = counting_query_text;
+        r.tick();
+        r.pad_mode();
+        r.events.clear();
+        r.run(500);
+        CHECK(r.toasts() == 0);
+        CHECK(g_notice_text_calls == 0);
+        r.ctx->host.query_text = g_inner_query_text;
+    }
+}
+
 TEST_CASE("hud: state JSON section") {
     HudRig r;
     r.world();

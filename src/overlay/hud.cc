@@ -60,6 +60,7 @@ struct Style {
     int k = 1; /* 2 with large badges */
     bool large = false;
     int toast_ms = 0, fade_ms = 0;
+    bool host_notices = true; /* overlay.host_notices */
     uint32_t badge = 0, badge_focus = 0, rim = 0, text = 0, back = 0;
     uint32_t label = 0, label_back = 0; /* the world label's colours (overlay.focus_*) */
     bool badge_labels = true;           /* words beside the focused node's badges */
@@ -96,6 +97,9 @@ struct State {
     uint64_t toast_until = 0;
     uint32_t disconnects = 0;
     uint32_t unmapped = 0;
+    /* host notices (query_int "notice.seq"): the last seen counter, -1 before the first answer */
+    int32_t notice_seq = -1;
+    bool notice_known = false;
     /* last tick, for the state JSON and the audit */
     std::string world_badge;
     std::string focus_labels; /* the focused node's labelled badges, "a Wear, x Wear, ..." */
@@ -136,6 +140,7 @@ void read_style(Ctx &ctx, Style &s) {
     s.k = s.large ? 2 : 1;
     s.toast_ms = static_cast<int>(tunables::get(ctx, "overlay.toast_ms", 0));
     s.fade_ms = static_cast<int>(tunables::get(ctx, "overlay.mouse_fade_ms", 0));
+    s.host_notices = tunables::get(ctx, "overlay.host_notices", 1) != 0;
     s.badge = col(ctx, "overlay.badge_color", 0x5CD65CFFu);
     s.badge_focus = col(ctx, "overlay.badge_focus_color", 0xFFB000FFu);
     s.rim = col(ctx, "overlay.badge_rim_color", 0x101010FFu);
@@ -866,6 +871,28 @@ void paint_fallback_badge(Ctx &ctx, State &s, DrawList &dl, const focus::FocusIn
     ++s.badges;
 }
 
+/* Host notices: the text of a modal box the host skipped for the pad (the character editor's
+ * refusal reason). The first answer is only a baseline (a notice from before the library
+ * started, or from the mouse path, never toasts); each rise after it toasts the latest text, so
+ * several notices in one tick give one toast. While overlay.host_notices is off the counter is
+ * still followed, so turning it on later does not toast an old notice. */
+void poll_host_notice(Ctx &ctx, State &s) {
+    int32_t seq = 0;
+    if (!ctx.host.query_int || ctx.host.query_int(ctx.host.user, "notice.seq", 0, &seq) != 1)
+        return;
+    const bool fresh = s.notice_known && seq > s.notice_seq;
+    s.notice_known = true;
+    s.notice_seq = seq;
+    if (!fresh || !s.st.host_notices || !ctx.host.query_text)
+        return;
+    char text[256] = {0};
+    if (ctx.host.query_text(ctx.host.user, "notice.text", 0, text, sizeof text) != 1)
+        return;
+    text[sizeof text - 1] = '\0';
+    if (text[0] != '\0')
+        toast(ctx, text);
+}
+
 void h_tick(Ctx &ctx, void *p, uint64_t now) {
     State &s = *static_cast<State *>(p);
     const uint32_t gen = tunables::generation(ctx);
@@ -887,6 +914,7 @@ void h_tick(Ctx &ctx, void *p, uint64_t now) {
             toast(ctx, kUnmappedToast);
         s.unmapped = uc;
     }
+    poll_host_notice(ctx, s);
 
     s.world_badge.clear();
     s.focus_labels.clear();
@@ -973,6 +1001,7 @@ void h_dump(Ctx &, void *p, cJSON *obj) {
     cJSON_AddStringToObject(obj, "focus_labels", s.focus_labels.c_str());
     cJSON_AddBoolToObject(obj, "fallback_badge", s.fallback_badge);
     cJSON_AddStringToObject(obj, "toast", s.toast.c_str());
+    cJSON_AddNumberToObject(obj, "notice_seq", s.notice_seq);
     cJSON_AddNumberToObject(obj, "drawn_cmds", s.cmds);
 }
 

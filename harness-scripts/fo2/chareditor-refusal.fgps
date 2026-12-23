@@ -1,0 +1,72 @@
+# fgps v1
+# T2.4: a skill step the character editor refuses shows the engine's own reason as a toast
+# instead of its refusal box (UX §4.2.3, §6.3): host notices, query_int "notice.seq" and
+# query_text "notice.text", engine host JSON "notice". Fixture save fo2/chareditor-levelup
+# (harness-scripts/saves.md): level 3 with 20 unspent skill points and one perk owed, so C opens
+# the perk picker first (B: choose later), then the character screen.
+# Covered: "At minimum level" (a skill this visit has not raised) and "Not enough skill points
+# available." (all 20 points spent). Not covered live: "At maximum level" needs a skill at 300%,
+# which no fixture has; it goes through the same join code (title + two body lines) as the
+# minimum case.
+#   fo-dev-run -g fallout2 -L fo2/chareditor-levelup -l 1 -x <this> -o <dir>
+profile fo2
+timeout 300s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+expect engine.notice.seq=0
+key c
+wait_until screen=perk 20s
+step 5
+focus cancel
+step 2
+press a
+wait_until screen=editorplay 20s
+step 5
+expect screen=editorplay focus=skills engine.notice.seq=0
+# 1. − on Small Guns, not raised this visit: the engine refuses (editor.msg 134, 135)
+press dpad_left
+step 3
+expect screen=editorplay focus=skills engine.notice.seq=1
+expect "modules.hud.toast=Small Guns: At minimum level. Unable to decrement it."
+expect "engine.notice.text=Small Guns: At minimum level. Unable to decrement it."
+dump refusal-minimum
+# 2. spend the 20 points on Small Guns (one point per step below 101%): 40 one-poll taps, more
+#    than enough even when the engine's slider loop lets some of them pass (a fo2 run applied
+#    15 of 21), then + once more: no points left
+press dpad_right 40
+wait_until modules.focus.queued_clicks=0 30s              # the adjuster's clicks are queued
+step 5
+expect "engine.notice.text=Not enough skill points available."
+press dpad_right
+wait_until modules.focus.queued_clicks=0 10s
+step 3
+# (no focus check here: with every point spent, modules.focus.screen reads null on this build
+# with or without this change; see the T2.4 report)
+expect screen=editorplay engine.notice.seq>=2
+expect "modules.hud.toast=Not enough skill points available."
+expect "engine.notice.text=Not enough skill points available."
+dump refusal-no-points
+# 3. B is Cancel: the changes are discarded as vanilla and the perk is still owed
+press b
+wait_until context=world.walk 20s
+step 5
+expect engine.perk_owed=1
+exit

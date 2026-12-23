@@ -634,7 +634,7 @@ Regions in LB/RB order: SPECIAL → Level → Folder → Status → Skills → F
 | Cancel | edge | Done | edge |
 
   The description follows focus. A on a row selects it and moves focus to Done, where A sits on Done; a perk is never taken with one press. B is Cancel (choose later).
-- **Edge cases:** B with spent-but-uncommitted points asks "Discard changes?". The "LEVEL UP" state is shown on the interface bar's CHA button with the hold-Menu badge and in the shortcuts wheel.
+- **Edge cases:** B with spent-but-uncommitted points asks "Discard changes?". A skill step the engine refuses (at the maximum, at the visit's minimum, no unspent points) plays the engine's error sound, bumps, and toasts the engine's own reason ("Small Guns: At minimum level. Unable to decrement it.", "Not enough skill points available.") instead of opening its refusal box; the mouse still gets the box. The "LEVEL UP" state is shown on the interface bar's CHA button with the hold-Menu badge and in the shortcuts wheel.
 
 **4.2.4 Name entry (popup).** **Tier:** MVP with the default name; there is no on-screen keyboard (§4.23, dropped).
 
@@ -1309,7 +1309,7 @@ There is no peek, no first-run coach, no verbosity setting and no margin rail. V
 
 ### 6.3 Toasts
 
-Short text over the world view for state changes the original shows poorly or not at all: fire mode ("BURST"), active hand item, "Quick saved", "Sneaking", "Nothing nearby", AP shortfalls, "Controller disconnected", "Controller not recognised: add it to gamecontrollerdb.txt" (§6.4), "Settings not saved: can't write fallout-gamepad-tuning.json" when Controller settings could not be saved on Done (the page has closed, so its status line can't say it; the values still apply for the session). One line, 1.5 s, never over the interface bar. No toast ever needs a button press.
+Short text over the world view for state changes the original shows poorly or not at all: fire mode ("BURST"), active hand item, "Quick saved", "Sneaking", "Nothing nearby", AP shortfalls, "Controller disconnected", "Controller not recognised: add it to gamecontrollerdb.txt" (§6.4), "Settings not saved: can't write fallout-gamepad-tuning.json" when Controller settings could not be saved on Done (the page has closed, so its status line can't say it; the values still apply for the session), and the text of a modal box the pad path skips (the character editor's skill refusal reason, §4.2.3; `overlay.host_notices`). One line, 1.5 s, never over the interface bar. No toast ever needs a button press.
 
 ### 6.4 Device detection and glyph family
 
