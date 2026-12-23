@@ -28,7 +28,9 @@
  *            ends it early.
  * Tap LT (camera.center), a double tap in toggle mode, and (camera.recenter_on_turn) combat
  * start or the start of the player's turn centre on the player at once (FGP_CMD_CENTER_ON -1)
- * and go to follow. A pan step marks the LT hold as used, so its release is not a tap.
+ * and go to follow. A turn start is a combat.turn tick after a tick out of it, or the first
+ * combat.turn tick after the host reported a turn boundary (context::turn_generation, B3). A pan
+ * step marks the LT hold as used, so its release is not a tap.
  *
  * Always, on the map: when the subject's point is outside the view, an arrow at the view edge
  * points to it. The view is derived from the camera's centre tile (query_tile): its width is the

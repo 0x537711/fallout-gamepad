@@ -38,8 +38,9 @@
  * FGP_CMD_MOVE_TO_TILE (phase COMBAT_TURN; the engine's combat AP rules apply) and clears it
  * (claimed: world_act does not interact). Cleared also by B (world.cancel, claimed: the focus
  * stays), tap LT (camera.center), the player moving, the end of the turn (base context leaves
- * combat.turn), a map change, mouse input mode, and a lapse. After any clear, and on entering a
- * turn, the stick must pass through neutral before a new destination appears.
+ * combat.turn, or the host reported a turn boundary since the last tick: context::
+ * turn_generation, B3), a map change, mouse input mode, and a lapse. After any clear, and on
+ * entering a turn, the stick must pass through neutral before a new destination appears.
  *
  * State JSON `dest`: shown, tile, ap_cost, path_len, dir, engaged, gated, cursor, nudge, and
  * measure {steps, refused, skipped, path_queries, tile_queries, cache_hits, max_queries_per_step,

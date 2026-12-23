@@ -279,6 +279,24 @@ TEST_CASE("combat: the turn starts on the last target, else the nearest hostile 
     CHECK(r.focus() == stepped);
 }
 
+TEST_CASE(
+    "combat: a turn boundary the host reports re-picks the target with no tick between (B3)") {
+    CombatRig r;
+    r.start_turn();
+    REQUIRE(r.focus() == 1);
+    /* the engine never ticks the library during the other turns: only the notifications */
+    r.w.handle_queries["combat.last_target"] = 3;
+    fgp_notify(r.ctx, FGP_N_PLAYER_TURN_END, 0, nullptr);
+    fgp_notify(r.ctx, FGP_N_PLAYER_TURN_BEGIN, 0, nullptr);
+    r.run(150);
+    CHECK(r.focus() == 3);
+
+    /* without a notification the same ticks are one turn: no re-pick */
+    r.w.handle_queries["combat.last_target"] = 1;
+    r.run(150);
+    CHECK(r.focus() == 3);
+}
+
 TEST_CASE("combat: RT attacks the focused target, hold RT aims") {
     CombatRig r;
     r.start_turn();

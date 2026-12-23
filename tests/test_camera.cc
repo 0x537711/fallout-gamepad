@@ -507,6 +507,27 @@ TEST_CASE("camera: combat start and turn start recentre; off the map nothing scr
     r.step();
     CHECK(r.center_cmds == 2);
 
+    SUBCASE("a turn boundary the host reports, with no tick in between (B3)") {
+        /* the engine ticks the library only from its input poll: no tick sees combat.wait */
+        for (int i = 0; i < 3; ++i) {
+            r.walk_hex(90, 0);
+            r.steps(50);
+            fgp_notify(r.ctx, FGP_N_PLAYER_TURN_END, 0, nullptr);
+            fgp_notify(r.ctx, FGP_N_PLAYER_TURN_BEGIN, 0, nullptr);
+            r.step();
+            r.step();
+            CHECK(r.center_cmds == 3 + i);
+        }
+        /* nothing reported: no recentre */
+        r.steps(50);
+        CHECK(r.center_cmds == 5);
+        SUBCASE("with recenter_on_turn off") {
+            REQUIRE(fgp_tunable_set(r.ctx, "camera.recenter_on_turn", 0) == FGP_OK);
+            fgp_notify(r.ctx, FGP_N_PLAYER_TURN_END, 0, nullptr);
+            r.steps(50);
+            CHECK(r.center_cmds == 5);
+        }
+    }
     SUBCASE("recenter_on_turn off") {
         REQUIRE(fgp_tunable_set(r.ctx, "camera.recenter_on_turn", 0) == FGP_OK);
         r.set_conditions({"combat"});

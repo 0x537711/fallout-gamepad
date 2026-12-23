@@ -48,6 +48,7 @@ struct ReachKey {
 
 struct State {
     bool active = false;       /* the chain descends from combat.turn */
+    uint32_t turn_gen = 0;     /* context::turn_generation() at the last tick (B3) */
     bool tile_legal = false;   /* combat.tile_attack_legal, asked at turn start */
     int can_end = -1;          /* combat.can_end at the last Y hold (-1 unknown) */
     int32_t act_end_turn = -1; /* resolve_action ids */
@@ -397,6 +398,10 @@ void c_tick(Ctx &ctx, void *p, uint64_t) {
     const bool active = on_map && chain_has(ctx, "combat.turn");
     /* exploration: world.walk (combat.turn and combat.wait are matched before it) */
     const bool explore = on_map && !active && chain_has(ctx, "world.walk");
+    if (const uint32_t tg = context::turn_generation(ctx); tg != s.turn_gen) {
+        s.turn_gen = tg; /* B3: the player's turn ended since the last tick */
+        s.active = false;
+    }
     if (active && !s.active) { /* turn start: others have moved, so paths may differ */
         s.tile_legal = query_int(ctx, "combat.tile_attack_legal", 0) == 1;
         s.reach_cached = false;

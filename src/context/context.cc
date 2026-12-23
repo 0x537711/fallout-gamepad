@@ -62,6 +62,9 @@ struct State {
     /* Debug only (T1.5): base-context entries seen by c_tick, by id. Keyed by id so a data
      * reload, which rebuilds defs, keeps the counts. */
     std::map<std::string, uint32_t> entered;
+    /* B3: FGP_N_PLAYER_TURN_BEGIN / _END seen. turn_generation changes on each one. */
+    uint32_t turn_generation = 0;
+    uint32_t turn_begins = 0, turn_ends = 0;
 };
 
 const std::vector<int> kNoInts;
@@ -531,6 +534,17 @@ void c_tick(Ctx &ctx, void *p, uint64_t now_us) {
     }
 }
 
+void c_notify(Ctx &, void *p, fgp_notify_kind kind, int32_t, const fgp_rect *) {
+    State &st = *static_cast<State *>(p);
+    if (kind == FGP_N_PLAYER_TURN_BEGIN)
+        ++st.turn_begins;
+    else if (kind == FGP_N_PLAYER_TURN_END)
+        ++st.turn_ends;
+    else
+        return;
+    ++st.turn_generation;
+}
+
 void c_reset(Ctx &, void *p, ResetReason) {
     State &st = *static_cast<State *>(p);
     if (st.overlays.empty())
@@ -559,6 +573,10 @@ void c_dump(Ctx &, void *p, cJSON *obj) {
     for (const auto &e : st.entered)
         if (e.second)
             cJSON_AddNumberToObject(entered, e.first.c_str(), double(e.second));
+    cJSON *turns = cJSON_AddObjectToObject(obj, "turn_notify");
+    cJSON_AddNumberToObject(turns, "begin", double(st.turn_begins));
+    cJSON_AddNumberToObject(turns, "end", double(st.turn_ends));
+    cJSON_AddNumberToObject(turns, "generation", double(st.turn_generation));
 }
 
 void c_shutdown(Ctx &, void *p) {
@@ -623,6 +641,11 @@ uint32_t generation(Ctx &ctx) {
 uint32_t data_generation(Ctx &ctx) {
     State *st = st_of(ctx);
     return st ? st->data_generation : 0;
+}
+
+uint32_t turn_generation(Ctx &ctx) {
+    State *st = st_of(ctx);
+    return st ? st->turn_generation : 0;
 }
 
 uint64_t base_since(Ctx &ctx) {
@@ -705,6 +728,13 @@ const std::vector<Issue> &issues(Ctx &ctx) {
 } // namespace fgp
 
 extern const fgp::Module fgp_module_context = {
-    "context", fgp::context::c_init,  fgp::context::c_start, fgp::context::c_tick,     nullptr,
-    nullptr,   fgp::context::c_reset, fgp::context::c_dump,  fgp::context::c_shutdown,
+    "context",
+    fgp::context::c_init,
+    fgp::context::c_start,
+    fgp::context::c_tick,
+    fgp::context::c_notify,
+    nullptr,
+    fgp::context::c_reset,
+    fgp::context::c_dump,
+    fgp::context::c_shutdown,
 };

@@ -13,11 +13,14 @@
 #   round 6      the pad's own combat walk (destination 2 hexes, A), then hold Y
 # At every turn start: still in combat on the player's turn, alive, no held input, no release_all
 # event (modules.report.release_all), no disconnect, and a D-pad step answers.
+# B3 (needs the engine's turn-boundary notifications, fallout2-ce dev/turn-boundary-notify):
+#   every turn start recentres (camera.counters.centers = round + 1), the engine reported each
+#   boundary (context.turn_notify.end = round, .begin = round + 1), and the destination left
+#   shown in round 3 is gone at the round-3 turn start (dest.measure.clears.turn_end=1).
 # Observations, not pass conditions (copy them from soak-end.state.json and soak-rN.state.json):
 #   context.entered.combat.wait / combat.turn (the library only ticks in the player's input loop,
-#   so the source predicts no combat.wait entry during an enemy turn); dest.shown and
-#   dest.measure.clears.turn_end at the round-3 turn start; camera.counters.centers; world_focus
-#   at each turn start. A failed engine.player.hp>0 means the fixture is exhausted, not a pad defect.
+#   so no combat.wait entry during an enemy turn, B3 included); world_focus at each turn start.
+# A failed engine.player.hp>0 means the fixture is exhausted, not a pad defect.
 profile fo1in2
 timeout 600s
 wait_until screen=mainmenu 90s
@@ -44,6 +47,7 @@ wait 2s
 wait_until context=combat.turn 60s
 wait 1s
 expect engine.combat.rounds=0 engine.player.ap=6 combat.active=true
+expect camera.counters.centers=1 context.turn_notify.end=0 context.turn_notify.begin=1
 dump soak-r0
 
 # ---- round 1: one punch, then hold Y. At the fixture start the rats would let combat end
@@ -61,6 +65,8 @@ expect conditions=combat,player_turn engine.combat.in_combat=true combat.counts.
 expect engine.player.hp>0 gestures.held[0]=none report.release_all=0 device.disconnects=0
 press dpad_right
 wait 200ms
+# B3: every turn start recentres; the engine reported each boundary
+expect camera.counters.centers=2 context.turn_notify.end=1 context.turn_notify.begin=2
 expect world_focus.source=step
 dump soak-r1
 
@@ -74,6 +80,8 @@ expect conditions=combat,player_turn engine.combat.in_combat=true combat.counts.
 expect engine.player.hp>0 gestures.held[0]=none report.release_all=0 device.disconnects=0
 press dpad_right
 wait 200ms
+# B3: every turn start recentres; the engine reported each boundary
+expect camera.counters.centers=3 context.turn_notify.end=2 context.turn_notify.begin=3
 expect world_focus.source=step
 dump soak-r2
 
@@ -90,9 +98,12 @@ expect conditions=combat,player_turn engine.combat.in_combat=true combat.counts.
 expect engine.player.hp>0 gestures.held[0]=none report.release_all=0 device.disconnects=0
 press dpad_right
 wait 200ms
+# B3: every turn start recentres; the engine reported each boundary
+expect camera.counters.centers=4 context.turn_notify.end=3 context.turn_notify.begin=4
+# B3: the destination left shown ended with the turn
+expect dest.shown=false dest.measure.clears.turn_end=1
 expect world_focus.source=step
 dump soak-r3
-# observed, not asserted: dest.shown and dest.measure.clears.turn_end are in soak-r3
 press b
 wait 300ms
 expect dest.shown=false
@@ -108,6 +119,8 @@ expect conditions=combat,player_turn engine.combat.in_combat=true combat.counts.
 expect engine.player.hp>0 gestures.held[0]=none report.release_all=0 device.disconnects=0
 press dpad_right
 wait 200ms
+# B3: every turn start recentres; the engine reported each boundary
+expect camera.counters.centers=5 context.turn_notify.end=4 context.turn_notify.begin=5
 expect world_focus.source=step
 dump soak-r4
 
@@ -122,6 +135,8 @@ expect conditions=combat,player_turn engine.combat.in_combat=true combat.counts.
 expect engine.player.hp>0 gestures.held[0]=none report.release_all=0 device.disconnects=0
 press dpad_right
 wait 200ms
+# B3: every turn start recentres; the engine reported each boundary
+expect camera.counters.centers=6 context.turn_notify.end=5 context.turn_notify.begin=6
 expect world_focus.source=step
 dump soak-r5
 
@@ -145,11 +160,14 @@ expect conditions=combat,player_turn engine.combat.in_combat=true combat.counts.
 expect engine.player.hp>0 gestures.held[0]=none report.release_all=0 device.disconnects=0
 press dpad_right
 wait 200ms
+# B3: every turn start recentres; the engine reported each boundary
+expect camera.counters.centers=7 context.turn_notify.end=6 context.turn_notify.begin=7
 expect world_focus.source=step
 dump soak-r6
 
 # ---- end ----
 expect engine.combat.rounds>=6 report.release_all=0 device.disconnects=0
+expect camera.counters.centers=7 dest.measure.clears.turn_end=1 context.turn_notify.end=6
 dump soak-end
 report soak
 exit

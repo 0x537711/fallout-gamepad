@@ -404,7 +404,7 @@ void fgp_feed_device(fgp_ctx *ctx, int slot, const fgp_device_state *st) {
 void fgp_notify(fgp_ctx *ctx, int32_t kind_value, int32_t a, const fgp_rect *rect) {
     if (!ctx)
         return;
-    if (kind_value < FGP_N_MOUSE_MOTION || kind_value > FGP_N_MAP_CHANGED) {
+    if (kind_value < FGP_N_MOUSE_MOTION || kind_value > FGP_N_PLAYER_TURN_END) {
         fgp::logf(*ctx, FGP_LOG_WARN, "fgp_notify: unknown kind %d", static_cast<int>(kind_value));
         return;
     }

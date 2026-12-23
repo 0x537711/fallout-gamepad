@@ -57,6 +57,7 @@ struct State {
     bool in_world = false, combat = false;
     bool use = false;        /* targeting.use: the set is use::targets(), no automatic focus */
     bool was_combat = false; /* combat last tick: a false -> true change starts a turn */
+    uint32_t turn_gen = 0;   /* context::turn_generation() at the last tick (B3) */
 
     /* movement */
     double walked = 0;
@@ -501,6 +502,13 @@ void f_tick(Ctx &ctx, void *p, uint64_t now_us) {
             clear_all(ctx, s);
         s.map_generation = hs.map_generation;
         s.have_generation = true;
+    }
+    if (const uint32_t tg = context::turn_generation(ctx); tg != s.turn_gen) {
+        /* B3: the player's turn ended since the last tick. Do what a tick during the other
+           turns would have done (the !in_world branch below). */
+        s.turn_gen = tg;
+        s.browser.cancel();
+        s.was_combat = false;
     }
     s.in_world = hs.player_tile >= 0 && hs.screen_tag == nullptr && chain_has(ctx, "world");
     if (!s.in_world) {

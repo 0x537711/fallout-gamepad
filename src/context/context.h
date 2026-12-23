@@ -80,6 +80,12 @@ int base(Ctx &ctx);
 int top(Ctx &ctx);
 /** Changes whenever chain() changes. */
 uint32_t generation(Ctx &ctx);
+/** Changes on every combat turn boundary the host reports (FGP_N_PLAYER_TURN_BEGIN / _END,
+ *  B3). No tick runs during the other combatants' turns, so a module that keys a turn-start or
+ *  turn-end rule on seeing a non-combat.turn tick in between also compares this with the value
+ *  it saw last: a change means "the player's turn ended since my last tick". 0 until the first
+ *  notification; never changes for a host that sends none. */
+uint32_t turn_generation(Ctx &ctx);
 /** ctx.now_us at which the base context last changed. */
 uint64_t base_since(Ctx &ctx);
 /** The base context changed during the current tick. */

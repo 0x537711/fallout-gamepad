@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /*
- * fallout_gamepad.h: public C API of the fallout-gamepad library (API version 1).
+ * fallout_gamepad.h: public C API of the fallout-gamepad library (API version 2).
  *
  * C99-compatible; usable from C++. The library is written in C++17 and built without exceptions
  * or RTTI; nothing but plain C types crosses this boundary. Design: docs/design/architecture.md §2.
@@ -112,7 +112,7 @@ extern "C" {
 /* ============================================================================================ */
 
 /** API (header) version. Bumped on every append to this header. */
-#define FGP_API_VERSION 1
+#define FGP_API_VERSION 2
 
 /** Library release version. */
 #define FGP_VERSION_MAJOR 0
@@ -685,7 +685,16 @@ typedef enum fgp_notify_kind {
     FGP_N_FOCUS_GAINED,
     FGP_N_TEXT_INPUT_BEGIN, /* a = max length, rect = field (logical) */
     FGP_N_TEXT_INPUT_END,
-    FGP_N_MAP_CHANGED
+    FGP_N_MAP_CHANGED,
+    /* Combat turn boundaries (B3, API version 2). The library ticks only from the engine's input
+     * poll, and in combat that poll runs only on the player's turn, so no tick ever sees the other
+     * combatants' turns. Send these from the combat turn loop: BEGIN right before the player's
+     * turn takes input, END right after it stops. a = unused (send 0). The library treats the
+     * next combat.turn tick as a turn start (camera recentre, automatic focus re-pick) and
+     * drops what ends with the turn (a destination left shown). Nothing else changes; a host
+     * that sends neither keeps the old behaviour. */
+    FGP_N_PLAYER_TURN_BEGIN,
+    FGP_N_PLAYER_TURN_END
 } fgp_notify_kind;
 
 /** kind is an fgp_notify_kind (passed as int32_t so out-of-range values are well-defined and

@@ -90,6 +90,7 @@ struct State {
 
     uint32_t map_gen = 0;
     bool have_gen = false;
+    uint32_t turn_gen = 0; /* context::turn_generation() at the last tick (B3) */
 
     /* display */
     bool cursor_shown = false; /* this module asked for the engine cursor */
@@ -454,6 +455,12 @@ void d_tick(Ctx &ctx, void *p, uint64_t now) {
     s.map_gen = hs.map_generation;
     s.have_gen = true;
 
+    if (const uint32_t tg = context::turn_generation(ctx); tg != s.turn_gen) {
+        /* B3: the player's turn ended since the last tick (no tick runs during the other
+           turns): the turn-end clear, then this tick goes on as the new turn's first */
+        s.turn_gen = tg;
+        clear(ctx, s, Clear::TurnEnd);
+    }
     if (!in_turn(ctx)) {
         clear(ctx, s, Clear::TurnEnd);
         display(ctx, s);

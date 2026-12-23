@@ -431,6 +431,19 @@ TEST_CASE("dest: B, tap LT and the end of the turn clear it") {
         r.nudge(0);
         CHECK(r.info().shown);
     }
+    SUBCASE("turn end reported by the host, with no tick out of the turn (B3)") {
+        fgp_notify(r.ctx, FGP_N_PLAYER_TURN_END, 0, nullptr);
+        fgp_notify(r.ctx, FGP_N_PLAYER_TURN_BEGIN, 0, nullptr);
+        r.run(16);
+        CHECK_FALSE(r.info().shown);
+        CHECK(r.count("\"why\":\"turn_end\"") == 1);
+        REQUIRE_FALSE(r.w.cursor_calls.empty());
+        CHECK_FALSE(r.w.cursor_calls.back().visible);
+        /* the new turn works as usual */
+        r.run(100);
+        r.nudge(0);
+        CHECK(r.info().shown);
+    }
     SUBCASE("a held stick does not bring it back until it passes neutral") {
         r.push(0);
         r.run(32);

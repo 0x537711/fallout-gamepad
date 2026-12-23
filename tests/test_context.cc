@@ -206,6 +206,40 @@ TEST_CASE("context: entered counts every base context entry (T1.5)") {
     CHECK(entered_count(r, "combat.turn") == 4);
 }
 
+TEST_CASE("context: player turn notifications bump turn_generation and change no context (B3)") {
+    Rig r;
+    r.fh.state.player_tile = 120;
+    r.fh.state.cursor_mode = FGP_CURSOR_MOVE;
+    r.fh.state.conditions = r.cond("combat") | r.cond("player_turn");
+    r.tick();
+    const int turn = cx::base(*r.ctx);
+    const uint32_t g0 = cx::turn_generation(*r.ctx);
+    CHECK(g0 == 0);
+    /* the engine's turn loop: END after the player's turn, BEGIN before the next; no tick */
+    fgp_notify(r.ctx, FGP_N_PLAYER_TURN_END, 0, nullptr);
+    CHECK(cx::turn_generation(*r.ctx) == g0 + 1);
+    fgp_notify(r.ctx, FGP_N_PLAYER_TURN_BEGIN, 0, nullptr);
+    CHECK(cx::turn_generation(*r.ctx) == g0 + 2);
+    r.tick();
+    /* only a counter: the base context, its entries and the overlays are as before */
+    CHECK(cx::base(*r.ctx) == turn);
+    CHECK(entered_count(r, "combat.turn") == 1);
+    CHECK(entered_count(r, "combat.wait") == 0);
+    char *json = nullptr;
+    REQUIRE(fgp_debug_state_json(r.ctx, &json) == FGP_OK);
+    cJSON *o = cJSON_Parse(json);
+    fgp_free(json);
+    const cJSON *tn = cJSON_GetObjectItem(
+        cJSON_GetObjectItem(cJSON_GetObjectItem(o, "modules"), "context"), "turn_notify");
+    REQUIRE(tn);
+    CHECK(cJSON_GetObjectItem(tn, "begin")->valuedouble == 1);
+    CHECK(cJSON_GetObjectItem(tn, "end")->valuedouble == 1);
+    cJSON_Delete(o);
+    /* an unknown kind beyond the new ones is still rejected */
+    fgp_notify(r.ctx, FGP_N_PLAYER_TURN_END + 1, 0, nullptr);
+    CHECK(cx::turn_generation(*r.ctx) == g0 + 2);
+}
+
 TEST_CASE("context: unregistered conditions warn and never match") {
     Rig r({}, false);
     r.fh.state.player_tile = 120;

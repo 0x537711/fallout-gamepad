@@ -272,6 +272,9 @@ then F6 into slot **2** on the next turn. Move `SLOT02` to `saves/fo2/temple-fig
   then 18702 (`query_path` from where the player stands, both longer than the AP). In
   `scene-fight` the rats let combat end at the start (`combat.can_end=true`), so an idle hold Y
   would end the fight: the script punches a rat once in round 1 first.
+  Since B3 they also assert the turn-boundary rules at every turn start (camera recentre count,
+  `context.turn_notify`, the round-3 `turn_end` clear), so they need an engine with the B3 hook
+  (`dev/turn-boundary-notify`, or a `main` that has it merged).
 - `{fo2,fo1in2}/t32-approach.fgps` (T3.2, engine branch `dev/gamepad-approach`): `fo2/temple-fight`,
   `fo1in2/scene-fight` (slot 1). The far ant in `temple-fight` is 11 hexes away (25507; a partial
   approach of 9 to 26107); next turn the other ant is 7 hexes away (27505, landing 27305). The

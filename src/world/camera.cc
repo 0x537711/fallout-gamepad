@@ -61,6 +61,7 @@ struct State {
     /* contexts */
     int ctx_look = -1, ctx_turn = -1, ctx_wait = -1, ctx_world = -1;
     int last_base = -1;
+    uint32_t turn_gen = 0; /* context::turn_generation() at the last tick (B3) */
 
     /* look */
     bool pan_left = false;      /* the left stick had the pan role when look began */
@@ -323,6 +324,12 @@ void cam_tick(Ctx &ctx, void *p, uint64_t now) {
     }
 
     const int base = context::base(ctx);
+    if (const uint32_t tg = context::turn_generation(ctx); tg != s.turn_gen) {
+        /* B3: the player's turn ended since the last tick; no tick saw the other turns */
+        s.turn_gen = tg;
+        if (s.last_base == s.ctx_turn)
+            s.last_base = s.ctx_wait;
+    }
     const bool combat = in_combat(s, base);
     const bool was_combat = in_combat(s, s.last_base);
     const bool turn_start = base == s.ctx_turn && s.last_base != s.ctx_turn;
