@@ -1268,6 +1268,7 @@ The original UI was drawn for 640×480, so badges are small and exact. All sizes
 |---|---|
 | Badge size | 11×11 px for face buttons and D-pad directions; 15×9 px for bumpers, triggers, View and Menu |
 | Outline | 1 px dark rim on every badge, so it reads on any art |
+| Stick directions | The stick's letter (L or R) beside a short arrow ("L↑", "←L", "L→"), so the left and right sticks' directions differ; drawn on the 640×480 pixel grid so both stay crisp at 1x |
 | Hold marker | A small arc under the badge means "hold"; the arc fills as a progress ring for hold-to-confirm |
 | Focus frame | 2 px amber frame around the focused element's own rectangle, with a 1 px dark outer rim |
 

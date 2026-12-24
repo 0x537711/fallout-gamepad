@@ -15,6 +15,10 @@ Nintendo/Switch Pro, Steam Deck, generic) and two sets (mono and coloured).
   ls_down ls_left ls_right rs_up rs_down dpad dpad_up dpad_down dpad_left dpad_right`) plus `dpad_lr`,
   `dpad_ud` (hints like "D-pad ←→") and `rs_left`, `rs_right` (the left-stick directions as the
   pad makes them under `swap_sticks`, e.g. Southpaw). Hold arcs and progress rings are `FGP_DRAW_ARC`, not art.
+- Stick directions (`ls_*`, `rs_*`) carry the stick's letter beside a short arrow: "L↑", "L↓",
+  "←L", "L→" (and the same with R). Letter and arrow are 3×5 px each, drawn on the 1x pixel grid
+  (pixel `(c, r)` centred at viewBox `(4c + 2, 4r + 2)`, 1 px strokes) so they stay crisp at
+  640×480; `STICK_DIR` in `tools/make_glyph_sources.py` holds the per-direction layout.
 - Sizes follow UX §6.1: 11×11 (face, sticks, D-pad, arrows), 15×9 (bumpers, triggers, View,
   Menu), 7×7 (tap/release marks). The 1 px dark rim is drawn by the overlay.
 - Wheel icons (`common/wheel_*`, 28×28, line art without a body): wedge art for shortcuts the

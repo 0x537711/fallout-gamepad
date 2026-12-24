@@ -264,8 +264,39 @@ def arrow(d, p, sw=4.2):
     return poly(pts[0:2], p, sw) + poly(pts[2:5], p, sw)
 
 
-def stick_dir(ctx, d):
-    return ctx.glyph("sq", disc(), lambda p: arrow(d, p))
+# Stick directions: the stick's letter (L or R) beside a short arrow, so ls_up and rs_up differ.
+# Up / down read "L↑", "R↓"; left / right keep the arrow on the side it points to ("←L", "L→").
+# Drawn on the 1x pixel grid (11 x 11 px; pixel (c, r) has its centre at viewBox (4c + 2, 4r + 2))
+# with 1 px strokes, so both stay crisp at 640x480 (1x). Letter and arrow are each 3 x 5 px in
+# columns 2-4 and 6-8, rows 3-7, which leaves at least one solid pixel of disc around them.
+# Per direction: arrow shaft, arrow head, top-left pixel of the letter box.
+STICK_DIR = {
+    "up": ([(7, 3), (7, 7)], [(6, 4), (7, 3), (8, 4)], (2, 3)),
+    "down": ([(7, 7), (7, 3)], [(6, 6), (7, 7), (8, 6)], (2, 3)),
+    "left": ([(2, 5), (4, 5)], [(4, 3), (2, 5), (4, 7)], (6, 3)),
+    "right": ([(8, 5), (6, 5)], [(6, 3), (8, 5), (6, 7)], (2, 3)),
+}
+
+
+def px(pts):
+    return [(4 * c + 2, 4 * r + 2) for c, r in pts]
+
+
+def stick_letter(ch, c, r):
+    """3 x 5 px pixel letter strokes (L or R) with the top-left pixel at (c, r)."""
+    if ch == "L":
+        return [[(c, r), (c, r + 4), (c + 2, r + 4)]]
+    return [[(c, r + 4), (c, r), (c + 1, r), (c + 2, r + 1), (c + 1, r + 2), (c, r + 2)],
+            [(c + 1, r + 2), (c + 2, r + 3), (c + 2, r + 4)]]
+
+
+def stick_dir(ctx, side, d):
+    shaft, head, (c, r) = STICK_DIR[d]
+
+    def content(p):
+        s = poly(px(shaft), p, 4) + poly(px(head), p, 4)
+        return s + "".join(poly(px(st), p, 4) for st in stick_letter(side.upper(), c, r))
+    return ctx.glyph("sq", disc(), content)
 
 
 # ---- D-pad --------------------------------------------------------------------------------
@@ -361,7 +392,7 @@ def build(out):
             put(st, fam, "ls_click", stick(ctx, fam, "l", True))
             put(st, fam, "rs_click", stick(ctx, fam, "r", True))
             for d in ("up", "down", "left", "right"):
-                put(st, fam, "ls_" + d, stick_dir(ctx, d))
+                put(st, fam, "ls_" + d, stick_dir(ctx, "l", d))
                 put(st, fam, "dpad_" + d, dpad(ctx, fam, {d}))
             put(st, fam, "dpad", dpad(ctx, fam, {"all"}))
             put(st, fam, "dpad_lr", dpad(ctx, fam, {"left", "right"}))
@@ -375,11 +406,11 @@ def build(out):
         # RS steps (the dialogue's speech), added last so the other files keep their mask ids
         for fam in FAMILIES:
             for d in ("up", "down"):
-                put(st, fam, "rs_" + d, stick_dir(ctx, d))
+                put(st, fam, "rs_" + d, stick_dir(ctx, "r", d))
         # RS left / right (the left-stick directions under swap_sticks), last for the same reason
         for fam in FAMILIES:
             for d in ("left", "right"):
-                put(st, fam, "rs_" + d, stick_dir(ctx, d))
+                put(st, fam, "rs_" + d, stick_dir(ctx, "r", d))
     return count
 
 
