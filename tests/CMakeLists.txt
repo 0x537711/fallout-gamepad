@@ -26,7 +26,8 @@ target_compile_definitions(fgp-tests PRIVATE FGP_TEST_OUT_DIR="${CMAKE_CURRENT_B
 if(TARGET fgp_sdl2)
   # SDL2 renderer tests (offscreen software renderer only; no window is ever created)
   target_link_libraries(fgp-tests PRIVATE fallout_gamepad::sdl2)
-  target_compile_definitions(fgp-tests PRIVATE FGP_TEST_SDL2=1)
+  target_compile_definitions(fgp-tests PRIVATE FGP_TEST_SDL2=1
+    FGP_BUNDLED_GAMECONTROLLERDB="${FGP_GAMECONTROLLERDB}")
 endif()
 fgp_warnings(fgp-tests)
 

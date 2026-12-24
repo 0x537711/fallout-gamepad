@@ -264,12 +264,18 @@ footer{margin-top:26px;color:var(--dim);font-size:12.5px;border-top:1px solid va
 
 <section class="card" aria-labelledby="h-unmapped">
   <h2 id="h-unmapped">If your pad does nothing</h2>
-  <p>Most pads work out of the box. If the game shows <b>"Controller not recognised: add it to gamecontrollerdb.txt"</b>, SDL has no mapping for your pad. The log names it, with its GUID.</p>
+  <p>Most pads work out of the box: SDL knows the common ones, and the game ships the community <a href="https://github.com/mdqinc/SDL_GameControllerDB">SDL_GameControllerDB</a> as <code>gamecontrollerdb.bundled.txt</code> next to the game's program file, which it uses for any pad SDL doesn't know. Keep that file next to <code>fallout2-ce</code> when you install. If the game still shows <b>"Controller not recognised: add it to gamecontrollerdb.txt"</b>, nothing has a mapping for your pad. The log names it, with its GUID.</p>
   <ul>
-    <li>Put a <code>gamecontrollerdb.txt</code> with a line for your pad (for example from the community SDL_GameControllerDB, or made with a mapping tool) in the <b>game folder</b>, or in the folder named by <code>FGP_USER_DIR</code> if you set it. If both have a line for the same pad, the one in <code>FGP_USER_DIR</code> wins.</li>
+    <li>Put a <code>gamecontrollerdb.txt</code> with a line for your pad (from SDL_GameControllerDB, or made with a mapping tool) in one of these folders. They are read in this order, and when two have a line for the same pad the later one wins:
+      <ol>
+        <li>the folder of the game's program file;</li>
+        <li>the <b>game folder</b> (where you start the game from);</li>
+        <li>the folder named by <code>FGP_USER_DIR</code>, if you set it.</li>
+      </ol>
+      A line in any of them replaces SDL's own mapping and the bundled one for that pad. Don't edit <code>gamecontrollerdb.bundled.txt</code>: an update replaces it.</li>
     <li>A line's <code>platform:</code> field must match your system (<code>platform:Linux</code>, <code>platform:Windows</code>, <code>platform:Mac OS X</code>); a line without the field is used anywhere.</li>
-    <li><b>Restart the game</b> after editing: the file is read once, at start-up.</li>
-    <li>SDL's own <code>SDL_GAMECONTROLLERCONFIG</code> (mapping lines) and <code>SDL_GAMECONTROLLERCONFIG_FILE</code> (a file path) environment variables work too.</li>
+    <li><b>Restart the game</b> after editing: the files are read once, at start-up.</li>
+    <li>SDL's own environment variables work too: <code>SDL_GAMECONTROLLERCONFIG</code> (mapping lines) beats every file; <code>SDL_GAMECONTROLLERCONFIG_FILE</code> (a file path) is read first, so the files above beat it.</li>
   </ul>
 </section>
 

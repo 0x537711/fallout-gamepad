@@ -302,14 +302,36 @@ tools/fgp-validate.cc, tools/fo-dev-run (extended), tools/build_glyphs.py, tools
 - Sets `SDL_HINT_GAMECONTROLLER_USE_BUTTON_LABELS=0` for positional buttons.
 - **Never** sets `SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS`.
 - **Mapping files.** At init, after the subsystem is up and before the first device scan, it feeds
-  `gamecontrollerdb.txt` to `SDL_GameControllerAddMapping` line by line: first from the game dir
-  (the working directory; skipped when `user_dir` is `"."`, the same file), then from the user dir
-  (`config::read_user_file`), so the user's line for a GUID wins. Lines whose `platform:` field
-  names another OS are skipped; lines without one are used (`sdl2::add_mapping_text`). Each file
-  found logs `added / updated / rejected` counts (WARN when any is rejected). Read once: edits
-  need a restart. SDL's own `SDL_GAMECONTROLLERCONFIG` / `SDL_GAMECONTROLLERCONFIG_FILE` still
-  apply first. No database is bundled.
-- **Unmapped joysticks.** A joystick SDL still can't map (init scan and `SDL_JOYDEVICEADDED`,
+  `gamecontrollerdb.txt` to `SDL_GameControllerAddMapping` line by line from three directories, in
+  this order (`sdl2::load_mapping_files`); a later line for a GUID replaces an earlier one:
+  1. the executable's directory (`SDL_GetBasePath()`);
+  2. the game dir (the working directory);
+  3. the user dir (`config::read_user_file`), so the user's line wins.
+
+  A directory that is also a later one (same `realpath`; by default the user dir is `"."`, the
+  game dir) is read once, in its later role. Lines whose `platform:` field names another OS are
+  skipped; lines without one are used (`sdl2::add_mapping_text`). Each file found logs
+  `added / updated / rejected` counts (WARN when any is rejected). Read once: edits need a restart.
+- **SDL's own variables.** SDL loads its built-in mappings and `SDL_GAMECONTROLLERCONFIG_FILE`
+  when the subsystem starts, before the files above, which therefore win over them.
+  `SDL_GAMECONTROLLERCONFIG` lines are added with SDL's USER priority, which no
+  `SDL_GameControllerAddMapping` call replaces (SDL 2.32 `SDL_gamecontroller.c`
+  `SDL_PrivateAddMappingForGUID`, "Only overwrite the mapping if the priority is the same or
+  higher"), so it beats every file.
+- **Bundled SDL_GameControllerDB.** The library vendors the community database
+  (`third_party/sdl_gamecontrollerdb/`, zlib licence, pinned commit, refreshed with
+  `tools/update-gamecontrollerdb.sh`). The host's build copies it next to the executable as
+  `gamecontrollerdb.bundled.txt` (CMake `fgp_bundle_gamecontrollerdb(<target>)`), and release
+  packages ship it there. At init the backend keeps its lines for this platform
+  (`sdl2::platform_lines`) but adds none. Only when a joystick has no mapping at all (init scan or
+  `SDL_JOYDEVICEADDED`) does it try the lines for that joystick (`sdl2::bundled_candidates`: GUID
+  equal apart from SDL's name CRC, same version first). A line is added only while its own GUID has
+  no mapping, and the first one that makes the joystick a game controller is kept (INFO log). So
+  every pad that works without the bundle keeps its mapping: on Linux the DB lists about 290 GUIDs that
+  SDL 2.32 already maps, many with different button layouts. The distinct file name keeps the
+  bundle from being read as a user's `gamecontrollerdb.txt` when the executable sits in the game
+  folder.
+- **Unmapped joysticks.** A joystick neither SDL nor the bundled DB can map (init scan and `SDL_JOYDEVICEADDED`,
   which is not consumed) logs a WARN with its name, VID:PID and GUID, and calls
   `device::note_unmapped`: one `{"event":"device.unmapped",...}` per GUID per session. Wheels,
   flight sticks, throttles, guitars, drum kits and dance pads are only logged, as is everything

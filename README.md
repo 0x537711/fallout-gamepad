@@ -38,8 +38,10 @@ Fallout 1 (through Fallout 1in2), with automated tests. A few planned extras are
 - Controller settings (layout incl. southpaw, confirm/cancel swap, glyph style, hold time,
   rumble), a Tuning page for stick, curve and timing values, and a Controls help page generated
   from the live bindings (so it follows your layout), from Options → Y.
-- **Unrecognised pad?** Put its SDL mapping line in a `gamecontrollerdb.txt` in the game folder
-  or the user folder; a toast says when a pad is not recognised.
+- **Unrecognised pad?** The bundled SDL_GameControllerDB (`gamecontrollerdb.bundled.txt`, next to
+  the executable) covers pads SDL doesn't know. Otherwise put its SDL mapping line in a
+  `gamecontrollerdb.txt` next to the executable, in the game folder or in the user folder (later
+  wins); a toast says when a pad is not recognised.
 
 The full scheme is in [docs/design/controls-manual.html](docs/design/controls-manual.html) and
 [docs/design/ux-spec.md](docs/design/ux-spec.md).

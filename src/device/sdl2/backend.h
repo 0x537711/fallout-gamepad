@@ -9,6 +9,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
+#include <vector>
 
 namespace fgp {
 namespace sdl2 {
@@ -48,8 +50,18 @@ struct PaddleMap {
 };
 PaddleMap paddle_map(uint16_t vid, uint16_t pid);
 
-/** The SDL controller-mapping file read from the game dir and the user dir at init. */
+/** The SDL controller-mapping file read at init from the executable's dir, the game dir and the
+ *  user dir, in that order; every line replaces SDL's mapping for its GUID, so later files win. */
 constexpr char kMappingFile[] = "gamecontrollerdb.txt";
+
+/** The bundled SDL_GameControllerDB copy, shipped next to the executable. Its lines are used only
+ *  for a joystick that no other mapping covers (SDL's own, SDL_GAMECONTROLLERCONFIG(_FILE) or a
+ *  kMappingFile), so a pad that works without it keeps its mapping. */
+constexpr char kBundledFile[] = "gamecontrollerdb.bundled.txt";
+
+/** Tests only: use `dir` (ending in a path separator) as the executable's directory instead of
+ *  SDL_GetBasePath(). nullptr restores SDL_GetBasePath(). */
+void set_exe_dir_override(const char *dir);
 
 struct DbCounts {
     int added = 0, updated = 0, other_platform = 0, rejected = 0;
@@ -60,6 +72,17 @@ struct DbCounts {
  *  (case-insensitive); a line without a platform field is used as is (SDL's own file loader
  *  drops those silently). SDL_GameControllerAddMapping: 1 added, 0 updated, -1 rejected. */
 DbCounts add_mapping_text(const char *text, size_t len);
+
+/** The lines of a mapping file that apply to this platform, with the same filtering as
+ *  add_mapping_text (no comments, blanks or other platforms; '\r' and edge spaces stripped). */
+std::vector<std::string> platform_lines(const char *text, size_t len);
+
+/** Indices of the bundled lines that describe the joystick whose GUID string is `device_guid`,
+ *  best first. Mapping GUIDs never carry SDL's name CRC (GUID bytes 2-3), so it is ignored; lines
+ *  with the same version (bytes 12-13) come first, then lines for any version, each in file
+ *  order. Hex digits compare case-insensitively. */
+std::vector<size_t> bundled_candidates(const std::vector<std::string> &lines,
+                                       const char *device_guid);
 
 } // namespace sdl2
 } // namespace fgp

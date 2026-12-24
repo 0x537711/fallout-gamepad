@@ -43,10 +43,11 @@ struct Rig {
     explicit Rig(const char *user_dir = nullptr, uint32_t flags = 0) {
         setenv("SDL_VIDEODRIVER", "dummy", 1);
         /* Hide real controllers plugged into the dev machine: only the virtual pads below exist.
-           0x1209/0xF001..F005 are pid.codes test IDs for the gamecontrollerdb.txt cases. */
+           0x1209/0xF001..F00D are pid.codes test IDs for the gamecontrollerdb.txt cases. */
         SDL_SetHint(SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT,
                     "0x045E/0x028E,0x054C/0x09CC,0x1209/0xF001,0x1209/0xF002,0x1209/0xF003,"
-                    "0x1209/0xF004,0x1209/0xF005");
+                    "0x1209/0xF004,0x1209/0xF005,0x1209/0xF006,0x1209/0xF007,0x1209/0xF008,"
+                    "0x1209/0xF009,0x1209/0xF00A,0x1209/0xF00B,0x1209/0xF00C,0x1209/0xF00D");
         SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI, "0");
         fgp_host h = fh.host();
         fgp_init init;
@@ -57,8 +58,11 @@ struct Rig {
         ctx = fgp_create(&h, &init);
         REQUIRE(ctx);
         fgp_set_event_sink(ctx, collect, &events);
+        /* no executable dir unless a case sets one: the test binary's own dir stays out */
+        sb::set_exe_dir_override("");
     }
     ~Rig() {
+        sb::set_exe_dir_override(nullptr);
         fgp_destroy(ctx);
         SDL_QuitSubSystem(SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER);
     }
@@ -170,31 +174,46 @@ struct Virtual {
     ~Virtual() { detach(); }
 };
 
-/* A fresh temporary directory as the working directory (the game dir) for one scope. */
-struct TempCwd {
-    std::string old, dir;
-    TempCwd() {
-        char buf[4096];
-        if (getcwd(buf, sizeof buf))
-            old = buf;
+/* A fresh temporary directory; every file written through it is removed with it. */
+struct TempDir {
+    std::string dir;
+    std::vector<std::string> files;
+    TempDir() {
         char tmpl[] = "/tmp/fgp-t13-XXXXXX";
         if (mkdtemp(tmpl))
             dir = tmpl;
-        ok = !old.empty() && !dir.empty() && chdir(dir.c_str()) == 0;
     }
-    void write(const std::string &name, const std::string &text) const {
+    TempDir(const TempDir &) = delete;
+    TempDir &operator=(const TempDir &) = delete;
+    /* the directory with a trailing slash, as SDL_GetBasePath returns it */
+    std::string slash() const { return dir + "/"; }
+    void write(const std::string &name, const std::string &text) {
         FILE *f = std::fopen((dir + "/" + name).c_str(), "wb");
         REQUIRE(f);
         std::fwrite(text.data(), 1, text.size(), f);
         std::fclose(f);
+        files.push_back(name);
+    }
+    ~TempDir() {
+        for (const std::string &f : files)
+            std::remove((dir + "/" + f).c_str());
+        if (!dir.empty())
+            rmdir(dir.c_str());
+    }
+};
+
+/* A fresh temporary directory as the working directory (the game dir) for one scope. */
+struct TempCwd : TempDir {
+    std::string old;
+    TempCwd() {
+        char buf[4096];
+        if (getcwd(buf, sizeof buf))
+            old = buf;
+        ok = !old.empty() && !dir.empty() && chdir(dir.c_str()) == 0;
     }
     ~TempCwd() {
         if (!old.empty())
             (void)!chdir(old.c_str());
-        if (!dir.empty()) {
-            std::remove((dir + "/" + sb::kMappingFile).c_str());
-            rmdir(dir.c_str());
-        }
     }
     bool ok = false;
 };
@@ -525,5 +544,313 @@ TEST_CASE("sdl2 backend: harness runs log an unmapped pad but report nothing") {
     CHECK(rig.logs_with(FGP_LOG_WARN, "GUID " + guid) >= 1);
     fgp_sdl2_shutdown(rig.ctx);
 }
+
+/* ---- F6: the executable's dir, the bundled SDL_GameControllerDB, SDL's own variables ---- */
+
+namespace {
+/* Virtual button 0 reads as SOUTH: the line mapping a:b0 is the one in effect. */
+bool b0_is_south(Rig &rig, Virtual &v) {
+    v.button(static_cast<SDL_GameControllerButton>(0), true);
+    const bool r = (rig.step().buttons & bit(FGP_BTN_SOUTH)) != 0;
+    v.button(static_cast<SDL_GameControllerButton>(0), false);
+    rig.step();
+    return r;
+}
+} // namespace
+
+TEST_CASE("sdl2 bundled_candidates: CRC ignored, same version first, case-insensitive") {
+    const std::string dev = "03001234091200000cf0000001000000"; /* CRC 1234, version 0001 */
+    const std::vector<std::string> lines = {
+        "03000000091200000cf0000002000000,other version,a:b0,", /* 0: any version */
+        "03000000091200000cf0000001000000,exact,a:b0,",         /* 1: same version */
+        "not a guid,x,a:b0,",                                   /* 2 */
+        "03000000091200000df0000001000000,other product,a:b0,", /* 3 */
+        "03000000091200000CF0000001000000,upper,a:b0,",         /* 4: same version */
+        "03000000091200000cf0000001000000",                     /* 5: no comma */
+        "0300abcd091200000cf0000001000000,crc in line,a:b0,",   /* 6: same version */
+    };
+    const std::vector<size_t> c = sb::bundled_candidates(lines, dev.c_str());
+    REQUIRE(c.size() == 4);
+    CHECK(c[0] == 1);
+    CHECK(c[1] == 4);
+    CHECK(c[2] == 6);
+    CHECK(c[3] == 0);
+    CHECK(sb::bundled_candidates(lines, "zz").empty());
+    CHECK(sb::bundled_candidates(lines, nullptr).empty());
+    CHECK(sb::bundled_candidates({}, dev.c_str()).empty());
+}
+
+TEST_CASE("sdl2 platform_lines: the add_mapping_text filter") {
+    const std::string text = std::string("# c\r\n\r\n x1,a,platform:") + SDL_GetPlatform() +
+                             ",\r\nx2,b,platform:NoSuchOS,\nx3,c,\n";
+    const std::vector<std::string> l = sb::platform_lines(text.data(), text.size());
+    REQUIRE(l.size() == 2);
+    CHECK(l[0] == std::string("x1,a,platform:") + SDL_GetPlatform() + ",");
+    CHECK(l[1] == "x3,c,");
+}
+
+TEST_CASE("sdl2 backend: the bundled DB maps a pad nothing else maps, at init and on hot-plug") {
+    TempDir exe;
+    Rig rig("/user");
+    REQUIRE(init_sdl());
+    Virtual raw;
+    REQUIRE(raw.attach_raw(0x1209, 0xF006, "fgp raw 6"));
+    const std::string guid = raw.guid();
+    exe.write(sb::kBundledFile, "# bundled\n" + db_line(guid, "fgp bundled", "a:b0"));
+    sb::set_exe_dir_override(exe.slash().c_str());
+    REQUIRE(fgp_sdl2_init(rig.ctx) == FGP_OK);
+    CHECK(rig.logs_with(FGP_LOG_INFO, "gamecontrollerdb.bundled.txt (exe dir): 1 lines") == 1);
+    CHECK(rig.logs_with(FGP_LOG_INFO, "mapped from gamecontrollerdb.bundled.txt as \"fgp "
+                                      "bundled\"") == 1);
+    CHECK(rig.step().connected);
+    CHECK(b0_is_south(rig, raw));
+    CHECK(rig.unmapped_events(guid) == 0);
+
+    SUBCASE("hot-plug after init") {
+        raw.detach();
+        rig.step();
+        CHECK_FALSE(dev::input(*rig.ctx).connected);
+        Virtual later;
+        REQUIRE(later.attach_raw(0x1209, 0xF007, "fgp raw 7"));
+        const std::string g7 = later.guid();
+        /* not in the file: reported as before */
+        rig.step();
+        CHECK(rig.unmapped_events(g7) == 1);
+        CHECK_FALSE(dev::input(*rig.ctx).connected);
+    }
+    SUBCASE("the same pad again: its line is in SDL now") {
+        raw.detach();
+        rig.step();
+        Virtual again;
+        REQUIRE(again.attach_raw(0x1209, 0xF006, "fgp raw 6"));
+        rig.step();
+        CHECK(rig.step().connected);
+        CHECK(rig.unmapped_events(guid) == 0);
+    }
+    fgp_sdl2_shutdown(rig.ctx);
+}
+
+TEST_CASE("sdl2 backend: a pad hot-plugged after init is mapped from the bundled DB") {
+    TempDir exe;
+    Rig rig("/user");
+    REQUIRE(init_sdl());
+    /* learn the GUID SDL gives this pad, without leaving it attached */
+    std::string guid;
+    {
+        Virtual probe;
+        REQUIRE(probe.attach_raw(0x1209, 0xF008, "fgp raw 8"));
+        guid = probe.guid();
+    }
+    exe.write(sb::kBundledFile, db_line(guid, "fgp bundled 8", "a:b0"));
+    sb::set_exe_dir_override(exe.slash().c_str());
+    REQUIRE(fgp_sdl2_init(rig.ctx) == FGP_OK);
+    rig.step();
+    Virtual raw;
+    REQUIRE(raw.attach_raw(0x1209, 0xF008, "fgp raw 8"));
+    REQUIRE(raw.guid() == guid);
+    rig.step();
+    CHECK(rig.step().connected);
+    CHECK(b0_is_south(rig, raw));
+    CHECK(rig.unmapped_events(guid) == 0);
+    fgp_sdl2_shutdown(rig.ctx);
+}
+
+TEST_CASE("sdl2 backend: the bundled DB never replaces a mapping the pad already has") {
+    TempDir exe;
+    Rig rig("/user");
+    REQUIRE(init_sdl());
+    Virtual raw;
+    REQUIRE(raw.attach_raw(0x1209, 0xF009, "fgp raw 9"));
+    const std::string guid = raw.guid();
+    exe.write(sb::kBundledFile, db_line(guid, "fgp bundled", "a:b1"));
+    rig.fh.set_file(sb::kMappingFile, db_line(guid, "fgp user", "a:b0"), 1);
+    sb::set_exe_dir_override(exe.slash().c_str());
+    REQUIRE(fgp_sdl2_init(rig.ctx) == FGP_OK);
+    CHECK(rig.logs_with(FGP_LOG_INFO, "mapped from gamecontrollerdb.bundled.txt") == 0);
+    CHECK(rig.step().connected);
+    CHECK(b0_is_south(rig, raw));
+    fgp_sdl2_shutdown(rig.ctx);
+}
+
+TEST_CASE("sdl2 backend: a bundled candidate whose GUID is already mapped is left alone") {
+    TempDir exe;
+    Rig rig("/user");
+    REQUIRE(init_sdl());
+    Virtual raw;
+    REQUIRE(raw.attach_raw(0x1209, 0xF00D, "fgp raw 13"));
+    const std::string guid = raw.guid();
+    /* same model, another name CRC (hex digits 4..7): SDL keeps the CRC as a crc: field and
+       does not apply the mapping to this pad, but the bundled lookup ignores CRCs */
+    std::string other = guid;
+    other.replace(4, 4, guid.compare(4, 4, "abcd") == 0 ? "dcba" : "abcd");
+    rig.fh.set_file(sb::kMappingFile, db_line(other, "fgp user crc", "a:b0"), 1);
+    exe.write(sb::kBundledFile, db_line(other, "fgp bundled crc", "a:b1"));
+    sb::set_exe_dir_override(exe.slash().c_str());
+    REQUIRE(fgp_sdl2_init(rig.ctx) == FGP_OK);
+    rig.step();
+    char *m = SDL_GameControllerMappingForGUID(SDL_JoystickGetGUIDFromString(other.c_str()));
+    REQUIRE(m);
+    CHECK(std::string(m).find("fgp user crc") != std::string::npos);
+    SDL_free(m);
+    CHECK(rig.logs_with(FGP_LOG_INFO, "mapped from gamecontrollerdb.bundled.txt") == 0);
+    CHECK_FALSE(dev::input(*rig.ctx).connected);
+    CHECK(rig.unmapped_events(guid) == 1);
+    fgp_sdl2_shutdown(rig.ctx);
+}
+
+TEST_CASE("sdl2 backend: search order exe dir < game dir < user dir") {
+    TempCwd game;
+    REQUIRE(game.ok);
+    TempDir exe;
+    Rig rig("/user");
+    REQUIRE(init_sdl());
+    Virtual raw;
+    REQUIRE(raw.attach_raw(0x1209, 0xF00A, "fgp raw 10"));
+    const std::string guid = raw.guid();
+    sb::set_exe_dir_override(exe.slash().c_str());
+
+    SUBCASE("exe dir only") {
+        exe.write(sb::kMappingFile, db_line(guid, "fgp exe", "a:b0"));
+        REQUIRE(fgp_sdl2_init(rig.ctx) == FGP_OK);
+        CHECK(rig.logs_with(FGP_LOG_INFO, "gamecontrollerdb.txt (exe dir): 1 added") == 1);
+        CHECK(b0_is_south(rig, raw));
+    }
+    SUBCASE("game dir beats exe dir") {
+        exe.write(sb::kMappingFile, db_line(guid, "fgp exe", "a:b1"));
+        game.write(sb::kMappingFile, db_line(guid, "fgp game", "a:b0"));
+        REQUIRE(fgp_sdl2_init(rig.ctx) == FGP_OK);
+        CHECK(rig.logs_with(FGP_LOG_INFO, "gamecontrollerdb.txt (exe dir): 1 added") == 1);
+        CHECK(rig.logs_with(FGP_LOG_INFO, "gamecontrollerdb.txt (game dir): 0 added, 1 updated") ==
+              1);
+        CHECK(b0_is_south(rig, raw));
+    }
+    SUBCASE("user dir beats both") {
+        exe.write(sb::kMappingFile, db_line(guid, "fgp exe", "a:b1"));
+        game.write(sb::kMappingFile, db_line(guid, "fgp game", "a:b1"));
+        rig.fh.set_file(sb::kMappingFile, db_line(guid, "fgp user", "a:b0"), 1);
+        REQUIRE(fgp_sdl2_init(rig.ctx) == FGP_OK);
+        CHECK(rig.logs_with(FGP_LOG_INFO, "(user dir): 0 added, 1 updated") == 1);
+        CHECK(b0_is_south(rig, raw));
+    }
+    CHECK(rig.unmapped_events(guid) == 0);
+    fgp_sdl2_shutdown(rig.ctx);
+}
+
+TEST_CASE("sdl2 backend: an exe dir that is the game dir is read once, as the game dir") {
+    TempCwd game;
+    REQUIRE(game.ok);
+    Rig rig("/user");
+    REQUIRE(init_sdl());
+    game.write(sb::kMappingFile, "# one file\n");
+    sb::set_exe_dir_override(game.slash().c_str());
+    REQUIRE(fgp_sdl2_init(rig.ctx) == FGP_OK);
+    CHECK(rig.logs_with(FGP_LOG_INFO, "gamecontrollerdb.txt (exe dir)") == 0);
+    CHECK(rig.logs_with(FGP_LOG_INFO, "gamecontrollerdb.txt (game dir)") == 1);
+    fgp_sdl2_shutdown(rig.ctx);
+}
+
+TEST_CASE("sdl2 backend: SDL_GAMECONTROLLERCONFIG still beats every file") {
+    TempCwd game;
+    REQUIRE(game.ok);
+    TempDir exe;
+    std::string guid;
+    {
+        /* the GUID first, so the variable can name it before SDL starts */
+        REQUIRE(init_sdl());
+        Virtual probe;
+        REQUIRE(probe.attach_raw(0x1209, 0xF00B, "fgp raw 11"));
+        guid = probe.guid();
+        probe.detach();
+        SDL_QuitSubSystem(SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER);
+    }
+    const std::string env = db_line(guid, "fgp env", "a:b0");
+    setenv("SDL_GAMECONTROLLERCONFIG", env.c_str(), 1);
+    {
+        Rig rig("/user");
+        REQUIRE(init_sdl());
+        Virtual v;
+        REQUIRE(v.attach_raw(0x1209, 0xF00B, "fgp raw 11"));
+        exe.write(sb::kMappingFile, db_line(guid, "fgp exe", "a:b1"));
+        exe.write(sb::kBundledFile, db_line(guid, "fgp bundled", "a:b1"));
+        game.write(sb::kMappingFile, db_line(guid, "fgp game", "a:b1"));
+        rig.fh.set_file(sb::kMappingFile, db_line(guid, "fgp user", "a:b1"), 1);
+        sb::set_exe_dir_override(exe.slash().c_str());
+        REQUIRE(fgp_sdl2_init(rig.ctx) == FGP_OK);
+        CHECK(rig.step().connected);
+        CHECK(b0_is_south(rig, v));
+        CHECK(rig.logs_with(FGP_LOG_INFO, "mapped from gamecontrollerdb.bundled.txt") == 0);
+        fgp_sdl2_shutdown(rig.ctx);
+    }
+    unsetenv("SDL_GAMECONTROLLERCONFIG");
+}
+
+TEST_CASE("sdl2 backend: SDL_GAMECONTROLLERCONFIG_FILE maps a pad; the bundled DB leaves it") {
+    TempDir exe, envdir;
+    std::string guid;
+    {
+        REQUIRE(init_sdl());
+        Virtual probe;
+        REQUIRE(probe.attach_raw(0x1209, 0xF00C, "fgp raw 12"));
+        guid = probe.guid();
+        probe.detach();
+        SDL_QuitSubSystem(SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER);
+    }
+    envdir.write("env-db.txt", db_line(guid, "fgp env file", "a:b0"));
+    setenv("SDL_GAMECONTROLLERCONFIG_FILE", (envdir.dir + "/env-db.txt").c_str(), 1);
+    {
+        Rig rig("/user");
+        REQUIRE(init_sdl());
+        Virtual v;
+        REQUIRE(v.attach_raw(0x1209, 0xF00C, "fgp raw 12"));
+        exe.write(sb::kBundledFile, db_line(guid, "fgp bundled", "a:b1"));
+        sb::set_exe_dir_override(exe.slash().c_str());
+        REQUIRE(fgp_sdl2_init(rig.ctx) == FGP_OK);
+        CHECK(rig.step().connected);
+        CHECK(b0_is_south(rig, v));
+        CHECK(rig.logs_with(FGP_LOG_INFO, "mapped from gamecontrollerdb.bundled.txt") == 0);
+        CHECK(rig.unmapped_events(guid) == 0);
+        fgp_sdl2_shutdown(rig.ctx);
+    }
+    unsetenv("SDL_GAMECONTROLLERCONFIG_FILE");
+}
+
+TEST_CASE("sdl2 backend: without an override the exe dir is SDL_GetBasePath") {
+    Rig rig("/user");
+    REQUIRE(init_sdl());
+    sb::set_exe_dir_override(nullptr);
+    char *base = SDL_GetBasePath();
+    REQUIRE(base);
+    const std::string b = base;
+    SDL_free(base);
+    REQUIRE(fgp_sdl2_init(rig.ctx) == FGP_OK);
+    /* the test binary's dir holds neither file */
+    CHECK(rig.logs_with(FGP_LOG_DEBUG, std::string("no gamecontrollerdb.bundled.txt in the exe "
+                                                   "dir (") +
+                                           b + ")") == 1);
+    fgp_sdl2_shutdown(rig.ctx);
+}
+
+#ifdef FGP_BUNDLED_GAMECONTROLLERDB
+TEST_CASE("sdl2 bundled gamecontrollerdb.txt: SDL accepts every line for this platform") {
+    REQUIRE(init_sdl());
+    SDL_RWops *rw = SDL_RWFromFile(FGP_BUNDLED_GAMECONTROLLERDB, "rb");
+    REQUIRE(rw);
+    std::string text;
+    char buf[4096];
+    size_t n;
+    while ((n = SDL_RWread(rw, buf, 1, sizeof buf)) > 0)
+        text.append(buf, n);
+    SDL_RWclose(rw);
+    const std::vector<std::string> lines = sb::platform_lines(text.data(), text.size());
+    CHECK(lines.size() > 100);
+    const sb::DbCounts c = sb::add_mapping_text(text.data(), text.size());
+    MESSAGE("bundled DB on " << std::string(SDL_GetPlatform()) << ": " << lines.size() << " lines, "
+                             << c.added << " added, " << c.updated << " updated, " << c.rejected
+                             << " rejected, " << c.other_platform << " other platforms");
+    CHECK(c.rejected == 0);
+    CHECK(c.added + c.updated == static_cast<int>(lines.size()));
+    SDL_QuitSubSystem(SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER);
+}
+#endif
 
 #endif

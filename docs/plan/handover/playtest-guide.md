@@ -20,8 +20,9 @@ only with the next pin bump.
 - The play copies keep your own saves. The agents' fixture saves are in `~/Games/fo-ce-dev/saves/`
   (see `harness-scripts/saves.md`).
 - A pad SDL does not recognise gets a toast ("Controller not recognised: add it to
-  gamecontrollerdb.txt"). A `gamecontrollerdb.txt` in the game dir is read at start; a line in the
-  user dir's copy wins.
+  gamecontrollerdb.txt"). Pads SDL doesn't know are first looked up in the bundled
+  `gamecontrollerdb.bundled.txt` next to the binary. A `gamecontrollerdb.txt` next to the binary,
+  in the game dir and in the user dir is read at start, in that order; later lines win.
 
 ## 2. What works on the pad now
 

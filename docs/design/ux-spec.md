@@ -1327,7 +1327,7 @@ Short text over the world view for state changes the original shows poorly or no
 | Several pads | Single-player: all pads feed one input state; glyphs follow the last used |
 | Disconnect | Every held input is released, wheels and holds cancel, a toast says "Controller disconnected". The game is not paused (Options is one press away once a pad returns) |
 | Focus loss | Same release; the sticks must return to neutral before they count again (after a disconnect too, once the pad is back). Pad input is ignored while the window is unfocused |
-| Unrecognised pad | A joystick SDL has no mapping for does nothing, so it is announced instead: a toast "Controller not recognised: add it to gamecontrollerdb.txt", once per pad per session, at the first menu or world screen (not during movies), plus a log line with its name, VID:PID and GUID. `gamecontrollerdb.txt` is read at start-up from the game folder, then the user dir (`FGP_USER_DIR`), whose lines win. Wheels, flight sticks and similar devices are only logged |
+| Unrecognised pad | A joystick neither SDL nor the bundled SDL_GameControllerDB (`gamecontrollerdb.bundled.txt` next to the executable, used only for pads nothing else maps) has a mapping for does nothing, so it is announced instead: a toast "Controller not recognised: add it to gamecontrollerdb.txt", once per pad per session, at the first menu or world screen (not during movies), plus a log line with its name, VID:PID and GUID. `gamecontrollerdb.txt` is read at start-up from the executable's folder, then the game folder, then the user dir (`FGP_USER_DIR`); later lines win. `SDL_GAMECONTROLLERCONFIG` beats all of them (architecture §3.1). Wheels, flight sticks and similar devices are only logged |
 
 ### 6.5 Steam Input on a desktop
 

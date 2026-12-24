@@ -109,6 +109,22 @@ if(FGP_BUILD_SDL2)
   fgp_warnings(fgp_sdl2)
 endif()
 
+# ---- bundled SDL_GameControllerDB (third_party/sdl_gamecontrollerdb, zlib licence) ----
+# The SDL2 backend reads it from the executable's dir as gamecontrollerdb.bundled.txt
+# (kBundledFile in src/device/sdl2/backend.h) and uses it only for joysticks nothing else maps.
+set(FGP_GAMECONTROLLERDB "${CMAKE_CURRENT_SOURCE_DIR}/third_party/sdl_gamecontrollerdb/gamecontrollerdb.txt"
+    CACHE INTERNAL "Bundled SDL_GameControllerDB file")
+set(FGP_GAMECONTROLLERDB_LICENSE "${CMAKE_CURRENT_SOURCE_DIR}/third_party/sdl_gamecontrollerdb/LICENSE"
+    CACHE INTERNAL "Licence of the bundled SDL_GameControllerDB")
+# For the host's build: copy the DB next to `target`'s executable after every build.
+function(fgp_bundle_gamecontrollerdb target)
+  add_custom_command(TARGET ${target} POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${FGP_GAMECONTROLLERDB}"
+            "$<TARGET_FILE_DIR:${target}>/gamecontrollerdb.bundled.txt"
+    COMMENT "fallout-gamepad: gamecontrollerdb.bundled.txt next to ${target}"
+    VERBATIM)
+endfunction()
+
 # ---- tools ----
 if(FGP_BUILD_TOOLS)
   add_executable(fgp-validate tools/fgp-validate.cc)
