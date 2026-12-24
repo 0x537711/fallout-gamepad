@@ -131,6 +131,7 @@ Source of truth for behaviour: [`../design/ux-spec.md`](../design/ux-spec.md) v4
 | B3 | **done**: turn-boundary notifications (`FGP_N_PLAYER_TURN_BEGIN/_END`, API version 2): recentre, focus re-pick and destination clear at every turn | `434f378`; fork `dev/turn-boundary-notify` (merged) |
 | B4 | **done**: `fo-dev-run -w` runs openbox in the Xephyr so fullscreen is real | `e0c4daf` |
 | B5 | **done** (engine part awaiting merge): the level-up editor's skill rows after every point is spent; `chareditor-refusal.fgps` checks focus and the refund | `03300c9`; fork `dev/chareditor-skill-rows` |
+| F1 | **done** (engine part awaiting merge + pin bump): the library ticks during enemy turns (`FGP_PHASE_COMBAT_WAIT`, API version 4): `combat.wait` live, only map scrolls act, presses queued then are dropped ("Enemy turn"); `combat.release_on_turn_change` (default off); `harness-scripts/{fo2,fo1in2}/wait-live.fgps` | see git log; fork `dev/enemy-turn-tick` |
 | D1 | **done**: README, playtest guide and this file refreshed; stale `pending` flags removed | this commit |
 | F4 | **done** (owner answers 8 and 23): `cycle.empty_loot` never treats a locked container as empty; the shadowed `world.rt` binding and the `osk` context (bindings, rule, `osk.*` actions, help words) deleted | this commit |
 

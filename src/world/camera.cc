@@ -99,6 +99,7 @@ struct State {
 
     /* counters (state JSON) */
     uint64_t scrolls = 0, scroll_steps = 0, refused = 0, centers = 0, returns = 0, looks = 0;
+    uint64_t wait_ignored = 0; /* F1: centre requests (tap LT, double tap) in combat.wait */
     int last_dx = 0, last_dy = 0, last_result = -1;
 };
 
@@ -358,10 +359,15 @@ void cam_tick(Ctx &ctx, void *p, uint64_t now) {
 
     /* actions */
     const double tap_us = tv(ctx, s.t_tap) * tv(ctx, s.t_hold_scale) * kUsPerMs;
+    /* F1: no input centres the view in someone else's turn (vanilla: only the edge scroll) */
+    const bool waiting = base >= 0 && base == s.ctx_wait;
     for (const bindings::ActionEvent &e : bindings::actions(ctx)) {
         const std::string &id = e.action->name;
         if (id == "camera.center") {
-            center_now(s);
+            if (waiting)
+                s.wait_ignored++;
+            else
+                center_now(s);
         } else if (id == "camera.look_toggle" && e.phase == bindings::Phase::Press) {
             if (s.mode != Mode::Look) {
                 if (context::push(ctx, s.ctx_look)) {
@@ -373,7 +379,9 @@ void cam_tick(Ctx &ctx, void *p, uint64_t now) {
                 context::pop(ctx, s.ctx_look);
                 s.toggled = false;
                 leave_look(ctx, s);
-                if (quick)
+                if (quick && waiting)
+                    s.wait_ignored++;
+                else if (quick)
                     center_now(s); /* double tap */
             }
         }
@@ -472,16 +480,19 @@ void cam_tick(Ctx &ctx, void *p, uint64_t now) {
 
 void cam_safe_point(Ctx &ctx, void *p, fgp_phase phase) {
     State &s = *static_cast<State *>(p);
-    if (!(phase & (FGP_PHASE_WORLD | FGP_PHASE_COMBAT_TURN)) || !ctx.host.perform || !s.on_map ||
-        !s.view_ok)
+    if (!(phase & (FGP_PHASE_WORLD | FGP_PHASE_COMBAT_TURN | FGP_PHASE_COMBAT_WAIT)) ||
+        !ctx.host.perform || !s.on_map || !s.view_ok)
         return;
+    /* F1: in the other combatants' turns only scrolls run (the engine's edge scroll works then);
+       a pending recentre waits for the player's turn */
+    const bool wait = phase == FGP_PHASE_COMBAT_WAIT;
     fgp_command c;
     std::memset(&c, 0, sizeof c);
     c.struct_size = sizeof c;
     c.phases = FGP_PHASE_WORLD | FGP_PHASE_COMBAT_TURN;
     c.map_generation = ctx.host_state.map_generation;
     c.target = FGP_HANDLE_NONE;
-    if (s.pend_center) {
+    if (s.pend_center && !wait) {
         s.pend_center = false;
         c.type = FGP_CMD_CENTER_ON;
         c.arg = -1;
@@ -493,6 +504,7 @@ void cam_safe_point(Ctx &ctx, void *p, fgp_phase phase) {
     if (s.pend_dx == 0 && s.pend_dy == 0)
         return;
     c.type = FGP_CMD_SCROLL_MAP;
+    c.phases |= FGP_PHASE_COMBAT_WAIT;
     c.arg = s.pend_dx;
     c.arg2 = s.pend_dy;
     s.last_dx = s.pend_dx;
@@ -586,6 +598,7 @@ void cam_dump(Ctx &ctx, void *p, cJSON *obj) {
     cJSON_AddNumberToObject(c, "centers", static_cast<double>(s.centers));
     cJSON_AddNumberToObject(c, "returns", static_cast<double>(s.returns));
     cJSON_AddNumberToObject(c, "looks", static_cast<double>(s.looks));
+    cJSON_AddNumberToObject(c, "wait_ignored", static_cast<double>(s.wait_ignored));
     cJSON *l = cJSON_AddObjectToObject(obj, "last");
     cJSON_AddNumberToObject(l, "dx", s.last_dx);
     cJSON_AddNumberToObject(l, "dy", s.last_dy);

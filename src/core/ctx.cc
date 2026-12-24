@@ -149,6 +149,8 @@ const char *reset_reason_name(ResetReason r) {
         return "script_boundary";
     case ResetReason::RecoveryChord:
         return "recovery_chord";
+    case ResetReason::TurnBoundary:
+        return "turn_boundary";
     }
     return "?";
 }
@@ -488,7 +490,7 @@ void fgp_safe_point(fgp_ctx *ctx, int32_t phase_value) {
     if (!ctx)
         return;
     if (phase_value != FGP_PHASE_WORLD && phase_value != FGP_PHASE_COMBAT_TURN &&
-        phase_value != FGP_PHASE_WORLDMAP) {
+        phase_value != FGP_PHASE_WORLDMAP && phase_value != FGP_PHASE_COMBAT_WAIT) {
         fgp::logf(*ctx, FGP_LOG_WARN, "fgp_safe_point: invalid phase %d",
                   static_cast<int>(phase_value));
         return;

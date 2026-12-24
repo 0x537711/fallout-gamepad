@@ -144,6 +144,7 @@ struct State {
     /* runtime */
     std::vector<ActionEvent> events;
     std::vector<fgp_command> queue;
+    uint64_t wait_dropped = 0; /* commands dropped at a FGP_PHASE_COMBAT_WAIT safe point (F1) */
     bool movie_armed = false;
     uint64_t movie_until = 0;
     std::vector<int32_t> keys_down;
@@ -1276,15 +1277,28 @@ void b_safe_point(Ctx &ctx, void *p, fgp_phase phase) {
     State &st = *static_cast<State *>(p);
     std::vector<fgp_command> keep;
     std::vector<fgp_command> run_now;
+    /* F1: in the other combatants' turns the engine reads no player input. What was queued then
+       without the COMBAT_WAIT bit is dropped, not run on the player's next turn. */
+    const bool wait = phase == FGP_PHASE_COMBAT_WAIT;
+    uint64_t dropped = 0;
     for (const fgp_command &c : st.queue) {
         if (c.map_generation != ctx.host_state.map_generation)
             continue; /* stale: the map changed since it was issued */
         if (c.phases & uint32_t(phase))
             run_now.push_back(c);
+        else if (wait)
+            ++dropped;
         else
             keep.push_back(c);
     }
     st.queue.swap(keep);
+    if (dropped) {
+        st.wait_dropped += dropped;
+        logf(ctx, FGP_LOG_DEBUG, "bindings: %llu command(s) dropped in an enemy turn",
+             static_cast<unsigned long long>(dropped));
+        overlay::hud::toast(ctx,
+                            "Enemy turn"); /* UX 2.3: nothing can act until the player's turn */
+    }
     for (const fgp_command &c : run_now)
         ctx.host.perform(ctx.host.user, &c);
 }
@@ -1322,6 +1336,7 @@ void b_dump(Ctx &ctx, void *p, cJSON *obj) {
         cJSON_AddItemToArray(ev, o);
     }
     cJSON_AddNumberToObject(obj, "queued_commands", double(st.queue.size()));
+    cJSON_AddNumberToObject(obj, "wait_dropped", double(st.wait_dropped));
     cJSON_AddBoolToObject(obj, "movie_skip_armed", st.movie_armed);
     int errors = 0, warnings = 0;
     for (const Issue &is : st.issues)

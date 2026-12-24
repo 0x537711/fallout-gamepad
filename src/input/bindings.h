@@ -204,7 +204,10 @@ void close_wheels(Ctx &ctx);
 bool logical_stick(Ctx &ctx, Stick logical, float *x, float *y);
 
 /** Queue a ready-made command (a target, phases, map_generation already set by the caller) for
- *  the next fgp_safe_point of a phase it lists. The world acts (world/act.cc) use it. */
+ *  the next fgp_safe_point of a phase it lists. The world acts (world/act.cc) use it.
+ *  A FGP_PHASE_COMBAT_WAIT safe point (F1: the other combatants' turns) runs what lists that
+ *  phase and drops the rest instead of keeping it, with the toast "Enemy turn"; state JSON
+ *  wait_dropped counts them. */
 bool enqueue(Ctx &ctx, const fgp_command &cmd);
 
 /** Queued commands not yet performed (tests, state dump). */

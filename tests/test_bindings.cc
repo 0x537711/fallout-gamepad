@@ -9,6 +9,8 @@
 
 #include "input/gesture.h"
 
+#include "cJSON.h"
+
 #include <cstring>
 
 using bindtest::contains;
@@ -765,4 +767,71 @@ TEST_CASE("bindings: generation changes on preset, layer and tunable reloads") {
     REQUIRE(fgp_tunable_set(r.ctx, "hold.radial_mode", 1) == FGP_OK);
     r.tick();
     CHECK(bd::generation(*r.ctx) != g2);
+}
+
+namespace {
+
+/* modules.<mod>.<key> of the state JSON as text ("" when absent) */
+std::string module_value(fgp_ctx *ctx, const char *mod, const char *key) {
+    char *json = nullptr;
+    REQUIRE(fgp_debug_state_json(ctx, &json) == FGP_OK);
+    cJSON *root = cJSON_Parse(json);
+    fgp_free(json);
+    REQUIRE(root);
+    const cJSON *v =
+        cJSON_GetObjectItem(cJSON_GetObjectItem(cJSON_GetObjectItem(root, "modules"), mod), key);
+    std::string out = cJSON_IsString(v)   ? v->valuestring
+                      : cJSON_IsNumber(v) ? std::to_string(v->valueint)
+                      : cJSON_IsBool(v)   ? (cJSON_IsTrue(v) ? "true" : "false")
+                                          : "";
+    cJSON_Delete(root);
+    return out;
+}
+
+} // namespace
+
+TEST_CASE("bindings: in someone else's turn nothing queued runs, then or on the next turn (F1)") {
+    Rig r;
+    r.fh.state.player_tile = 120;
+    r.fh.state.cursor_mode = FGP_CURSOR_MOVE;
+    r.set_conditions({"combat", "player_turn"});
+    r.run(50);
+    /* the engine ticks the library while the others act: combat without player_turn */
+    r.set_conditions({"combat"});
+    r.run(50);
+    CHECK(r.top() == "combat.wait");
+
+    SUBCASE("tap Menu: host:options is queued, dropped at the wait safe point") {
+        r.click(FGP_BTN_START);
+        r.run(50);
+        CHECK(contains(r.take_actions(), "host:options/tap"));
+        CHECK(bd::queued_commands(*r.ctx) == 1);
+        fgp_safe_point(r.ctx, FGP_PHASE_COMBAT_WAIT);
+        CHECK(r.fh.performs.empty());
+        CHECK(bd::queued_commands(*r.ctx) == 0);
+        CHECK(module_value(r.ctx, "bindings", "wait_dropped") == "1");
+        r.tick();
+        CHECK(module_value(r.ctx, "hud", "toast") == "Enemy turn");
+        /* the player's turn: nothing carried over */
+        r.set_conditions({"combat", "player_turn"});
+        r.run(50);
+        fgp_safe_point(r.ctx, FGP_PHASE_COMBAT_TURN);
+        CHECK(r.fh.performs.empty());
+    }
+    SUBCASE("a hold Y begun on the player's turn and confirming in the enemy turn ends nothing") {
+        r.set_conditions({"combat", "player_turn"});
+        r.run(50);
+        r.down(FGP_BTN_NORTH);
+        r.run(100);
+        r.set_conditions({"combat"}); /* the turn ended (AP spent) under the held Y */
+        r.run(500);
+        fgp_safe_point(r.ctx, FGP_PHASE_COMBAT_WAIT);
+        r.up(FGP_BTN_NORTH);
+        r.run(50);
+        fgp_safe_point(r.ctx, FGP_PHASE_COMBAT_WAIT);
+        r.set_conditions({"combat", "player_turn"});
+        r.run(50);
+        fgp_safe_point(r.ctx, FGP_PHASE_COMBAT_TURN);
+        CHECK(r.fh.performs.empty());
+    }
 }

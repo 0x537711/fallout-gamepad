@@ -17,8 +17,10 @@
 #   boundary (context.turn_notify.end = round, .begin = round + 1), and the destination left
 #   shown in round 3 is gone at the round-3 turn start (dest.measure.clears.turn_end=1).
 # Observations, not pass conditions (copy them from soak-end.state.json and soak-rN.state.json):
-#   context.entered.combat.wait / combat.turn (the library only ticks in the player's input loop,
-#   so no combat.wait entry during an enemy turn, B3 included); world_focus at each turn start.
+#   context.entered.combat.wait / combat.turn (0 waits without the F1 enemy-turn tick, where the
+#   library ticks only in the player's input loop; one per round with it, fallout2-ce
+#   dev/enemy-turn-tick); engine.combat.wait (ticks and frames in enemy turns, F1); world_focus
+#   at each turn start.
 # A failed engine.player.hp>0 means the fixture is exhausted, not a pad defect.
 profile fo2
 timeout 600s

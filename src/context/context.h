@@ -81,10 +81,17 @@ int top(Ctx &ctx);
 /** Changes whenever chain() changes. */
 uint32_t generation(Ctx &ctx);
 /** Changes on every combat turn boundary the host reports (FGP_N_PLAYER_TURN_BEGIN / _END,
- *  B3). No tick runs during the other combatants' turns, so a module that keys a turn-start or
- *  turn-end rule on seeing a non-combat.turn tick in between also compares this with the value
- *  it saw last: a change means "the player's turn ended since my last tick". 0 until the first
- *  notification; never changes for a host that sends none. */
+ *  B3). A turn may pass with no tick (a host that does not tick during the other combatants'
+ *  turns, or combatants that never animate), so a module that keys a turn-start or turn-end rule
+ *  on seeing a non-combat.turn tick in between also compares this with the value it saw last: a
+ *  change means "the player's turn ended since my last tick". 0 until the first notification;
+ *  never changes for a host that sends none.
+ *
+ *  Turn changes (F1): a base change between combat.turn and combat.wait (the host ticks during
+ *  the other turns) keeps the overlays and calls no reset_all, as a turn with no tick in between
+ *  always did, unless the tunable combat.release_on_turn_change is on: then it clears them and
+ *  calls reset_all(TurnBoundary), and a reported boundary that no tick saw does so once at the
+ *  next combat.turn tick. State JSON turn_notify.{changes, resets}. */
 uint32_t turn_generation(Ctx &ctx);
 /** ctx.now_us at which the base context last changed. */
 uint64_t base_since(Ctx &ctx);

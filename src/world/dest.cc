@@ -485,8 +485,10 @@ void d_tick(Ctx &ctx, void *p, uint64_t now) {
 void d_reset(Ctx &ctx, void *p, ResetReason why) {
     State &s = *static_cast<State *>(p);
     /* Overlays (LT look, LB browse, the hold-A wheel) change the context chain but keep the
-       destination; the base-context check in tick clears it at the end of the turn. */
-    if (why == ResetReason::ContextChange || why == ResetReason::MapChange)
+       destination; the base-context check in tick clears it at the end of the turn (also when
+       combat.release_on_turn_change releases at the turn boundary, F1). */
+    if (why == ResetReason::ContextChange || why == ResetReason::MapChange ||
+        why == ResetReason::TurnBoundary)
         return;
     clear(ctx, s, Clear::Reset);
     display(ctx, s);

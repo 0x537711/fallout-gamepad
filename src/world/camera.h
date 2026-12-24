@@ -32,6 +32,12 @@
  * combat.turn tick after the host reported a turn boundary (context::turn_generation, B3). A pan
  * step marks the LT hold as used, so its release is not a tap.
  *
+ * Someone else's turn (combat.wait, F1: the host ticks while the others act): look, pan, follow
+ * and return work, and their scrolls carry FGP_PHASE_COMBAT_WAIT (the engine's edge scroll works
+ * then). Tap LT and the double tap centre nothing there (counters.wait_ignored); an automatic
+ * recentre (combat start seen in an enemy turn) is never performed at a COMBAT_WAIT safe point and
+ * waits for the player's turn.
+ *
  * Always, on the map: when the subject's point is outside the view, an arrow at the view edge
  * points to it. The view is derived from the camera's centre tile (query_tile): its width is the
  * logical screen and its height twice the centre's y (the engine centres the view tile in the

@@ -67,7 +67,8 @@ TEST_CASE("every UX-listed key is registered") {
         /* §4.16 world map steering, §2.4 wheels, §9 owner questions */
         "worldmap.steer_lookahead_px", "worldmap.steer_reissue_deg", "worldmap.steer_min_issue_ms",
         "wheel.steer", "wheel.stay_open", "wheel.action_stay_open", "fallback.cell_grid",
-        "combat.ground_target", "combat.approach_panel", "overlay.glyph_set", "rumble.strength",
+        "combat.ground_target", "combat.approach_panel", "combat.release_on_turn_change",
+        "overlay.glyph_set", "rumble.strength",
         /* §7 sticks, triggers, hold versus toggle, timing, camera */
         "stick.l.deadzone", "stick.r.deadzone", "stick.l.outer_deadzone", "stick.r.outer_deadzone",
         "stick.curve", "stick.menu_engage", "stick.menu_release", "camera.invert_x",

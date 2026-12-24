@@ -361,7 +361,7 @@ const CTX=[
   ...WORLDREST(false)
 ],extras:['choose','exshots','exnotes']},
 
-{id:'combat',name:'Combat',sub:'Your turn. On the enemy\'s turn only the camera, choosing a target, Look and Menu respond.',rows:[
+{id:'combat',name:'Combat',sub:'Your turn. On the enemy\'s turn the game takes no orders: hold LT and push the left stick to look around; other buttons do nothing.',rows:[
   {i:['LS'],g:'move',a:'Choose where to walk.',d:'A destination hex steps in the direction you push. It stays inside the hexes you can reach this turn, shows the AP cost, and never selects anything.',tags:['q9'],l:'Choose destination hex'},
   ...SELECT('target','Enemies, nearest first. Keep going past the last enemy for bystanders, doors and containers.','It reaches every target on screen.'),
   ...CAMERA('Centre the camera and clear the destination.','Centre + clear destination'),

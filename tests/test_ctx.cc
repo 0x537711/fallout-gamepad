@@ -419,6 +419,11 @@ TEST_CASE("module registry: hook order, start once, release-all, reverse shutdow
     CHECK(g_trace == std::vector<std::string>{"safe:a", "safe:b"});
 
     g_trace.clear();
+    fgp_safe_point(ctx, FGP_PHASE_COMBAT_WAIT); /* F1: the other combatants' turns */
+    fgp_safe_point(ctx, 16);                    /* no such phase: ignored */
+    CHECK(g_trace == std::vector<std::string>{"safe:a", "safe:b"});
+
+    g_trace.clear();
     fgp_destroy(ctx);
     CHECK(g_trace == std::vector<std::string>{"shutdown:b", "shutdown:a"});
 }
@@ -487,7 +492,7 @@ TEST_CASE("stubs answer with defaults") {
     CHECK(fgp_debug_state_json(ctx, &json) == FGP_OK);
     REQUIRE(json);
     std::string s = json;
-    CHECK(contains(s, "\"api_version\":3"));
+    CHECK(contains(s, "\"api_version\":4"));
     CHECK(contains(s, "\"screen_tag\":\"main\\\"menu\""));
     CHECK(contains(s, "\"combat\":true"));
     CHECK(contains(s, "\"tick\":1"));

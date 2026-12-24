@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /*
- * fallout_gamepad.h: public C API of the fallout-gamepad library (API version 3).
+ * fallout_gamepad.h: public C API of the fallout-gamepad library (API version 4).
  *
  * C99-compatible; usable from C++. The library is written in C++17 and built without exceptions
  * or RTTI; nothing but plain C types crosses this boundary. Design: docs/design/architecture.md §2.
@@ -112,7 +112,7 @@ extern "C" {
 /* ============================================================================================ */
 
 /** API (header) version. Bumped on every append to this header. */
-#define FGP_API_VERSION 3
+#define FGP_API_VERSION 4
 
 /** Library release version. */
 #define FGP_VERSION_MAJOR 0
@@ -492,11 +492,18 @@ typedef enum fgp_command_type {
  * not answer never sees the bit. */
 enum { FGP_MOVE_RUN = 1u << 0, FGP_MOVE_SEAMLESS = 1u << 1 };
 
-/** Game phases. fgp_safe_point takes one value; fgp_command.phases is a mask of them. */
+/** Game phases. fgp_safe_point takes one value; fgp_command.phases is a mask of them.
+ *  FGP_PHASE_COMBAT_WAIT (F1, API version 4): the other combatants' turns. A host that ticks the
+ *  library while they act (fallout2-ce: its animation wait loop _combat_turn_run, never inside the
+ *  player's input loop) calls fgp_safe_point with it after that tick. The engine reads no player
+ *  input then, so the library gives this bit only to FGP_CMD_SCROLL_MAP (the engine's own map
+ *  edge scroll still works in an enemy turn) and drops every other command queued meanwhile
+ *  instead of running it on the player's next turn. A host that never ticks there never sees it. */
 typedef enum fgp_phase {
     FGP_PHASE_WORLD = 1,
     FGP_PHASE_COMBAT_TURN = 2,
-    FGP_PHASE_WORLDMAP = 4
+    FGP_PHASE_WORLDMAP = 4,
+    FGP_PHASE_COMBAT_WAIT = 8
 } fgp_phase;
 
 typedef struct fgp_command {
@@ -702,7 +709,9 @@ typedef enum fgp_notify_kind {
      * turn takes input, END right after it stops. a = unused (send 0). The library treats the
      * next combat.turn tick as a turn start (camera recentre, automatic focus re-pick) and
      * drops what ends with the turn (a destination left shown). Nothing else changes; a host
-     * that sends neither keeps the old behaviour. */
+     * that sends neither keeps the old behaviour. A host that also ticks during the other turns
+     * (FGP_PHASE_COMBAT_WAIT) still sends both: a turn whose combatants never animate gets no
+     * tick. */
     FGP_N_PLAYER_TURN_BEGIN,
     FGP_N_PLAYER_TURN_END
 } fgp_notify_kind;
@@ -731,7 +740,8 @@ typedef struct fgp_pointer {
 void fgp_get_pointer(fgp_ctx *ctx, fgp_pointer *out);
 
 /** Run queued commands whose phases include `phase` (calls host->perform). phase is exactly one
- *  fgp_phase value; anything else is logged and ignored. */
+ *  fgp_phase value; anything else is logged and ignored. At FGP_PHASE_COMBAT_WAIT, queued
+ *  commands without that bit are dropped rather than kept. */
 void fgp_safe_point(fgp_ctx *ctx, int32_t phase);
 
 /* ============================================================================================ */

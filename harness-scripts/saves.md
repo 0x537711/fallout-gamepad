@@ -274,7 +274,14 @@ then F6 into slot **2** on the next turn. Move `SLOT02` to `saves/fo2/temple-fig
   would end the fight: the script punches a rat once in round 1 first.
   Since B3 they also assert the turn-boundary rules at every turn start (camera recentre count,
   `context.turn_notify`, the round-3 `turn_end` clear), so they need an engine with the B3 hook
-  (`dev/turn-boundary-notify`, or a `main` that has it merged).
+  (`dev/turn-boundary-notify`, or a `main` that has it merged). With the F1 enemy-turn tick
+  (`dev/enemy-turn-tick`) the same asserts pass and `context.entered.combat.wait` reaches 6.
+- `{fo2,fo1in2}/wait-live.fgps` (F1, engine branch `dev/enemy-turn-tick`, library API 4):
+  `fo2/temple-fight`, `fo1in2/scene-fight` (slot 1), `-t 300`. `move_to` beyond the AP reach (fo2
+  30105; fo1in2 19900 after one punch) makes the engine end the turn and the enemies close in. In
+  that enemy turn (`context.base=combat.wait`) a Menu tap is dropped (`bindings.wait_dropped=1`,
+  toast "Enemy turn", no options screen), and LT plus the left stick pans the camera
+  (`engine.combat.wait.scrolls>0`). At the next turn nothing is carried over.
 - `{fo2,fo1in2}/t32-approach.fgps` (T3.2, engine branch `dev/gamepad-approach`): `fo2/temple-fight`,
   `fo1in2/scene-fight` (slot 1). The far ant in `temple-fight` is 11 hexes away (25507; a partial
   approach of 9 to 26107); next turn the other ant is 7 hexes away (27505, landing 27305). The

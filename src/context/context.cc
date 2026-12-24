@@ -65,6 +65,10 @@ struct State {
     /* B3: FGP_N_PLAYER_TURN_BEGIN / _END seen. turn_generation changes on each one. */
     uint32_t turn_generation = 0;
     uint32_t turn_begins = 0, turn_ends = 0;
+    /* F1: turn_generation as c_tick last saw it; turn changes (combat.turn <-> combat.wait) seen,
+     * and the resets combat.release_on_turn_change made at a turn boundary. */
+    uint32_t turn_generation_seen = 0;
+    uint32_t turn_changes = 0, turn_resets = 0;
 };
 
 const std::vector<int> kNoInts;
@@ -512,16 +516,34 @@ void c_start(Ctx &ctx, void *p) {
     ensure_loaded(ctx, *static_cast<State *>(p));
 }
 
+bool is_id(const State &st, int c, const char *id) {
+    return c >= 0 && c < int(st.defs.size()) && st.defs[size_t(c)].id == id;
+}
+
+/* F1: the player's turn ending or starting, seen by ticks on both sides (the host ticks during
+   the other combatants' turns). */
+bool is_turn_change(const State &st, int from, int to) {
+    return (is_id(st, from, "combat.turn") && is_id(st, to, "combat.wait")) ||
+           (is_id(st, from, "combat.wait") && is_id(st, to, "combat.turn"));
+}
+
 void c_tick(Ctx &ctx, void *p, uint64_t now_us) {
     State &st = *static_cast<State *>(p);
     ensure_loaded(ctx, st);
+    const bool release = tunables::get(ctx, "combat.release_on_turn_change", 0) != 0;
     int b = resolve_in(ctx, st, ctx.host_state);
-    if (b != st.base) {
+    const bool changed = b != st.base;
+    if (changed) {
         int old = st.base;
+        /* A turn change keeps everything held, as a turn with no tick in between always did,
+           unless combat.release_on_turn_change asks for the release. */
+        const bool turn_change = is_turn_change(st, old, b);
+        const bool keep = turn_change && !release;
         st.base = b;
         st.base_since = now_us;
         st.changed_tick = ctx.tick_count;
-        st.overlays.clear();
+        if (!keep)
+            st.overlays.clear();
         rebuild_chain(st);
         if (b >= 0) /* the first resolution counts too */
             ++st.entered[st.defs[size_t(b)].id];
@@ -529,8 +551,27 @@ void c_tick(Ctx &ctx, void *p, uint64_t now_us) {
              old >= 0 ? st.defs[size_t(old)].id.c_str() : "(none)",
              b >= 0 ? st.defs[size_t(b)].id.c_str() : "(none)");
         emit_change(ctx, st);
-        if (old >= 0) /* the very first resolution is not a change */
+        if (turn_change)
+            ++st.turn_changes;
+        if (old >= 0 && !turn_change) /* the very first resolution is not a change */
             reset_all(ctx, ResetReason::ContextChange);
+        else if (turn_change && release) {
+            ++st.turn_resets;
+            reset_all(ctx, ResetReason::TurnBoundary);
+        }
+    }
+    /* B3: a boundary the host reported with no tick in the other turns (they never animated, or
+       the host does not tick there): with the release asked for, release once, as a turn change
+       would have. */
+    const bool reported = st.turn_generation != st.turn_generation_seen;
+    st.turn_generation_seen = st.turn_generation;
+    if (reported && !changed && release && is_id(st, st.base, "combat.turn")) {
+        ++st.turn_resets;
+        if (!st.overlays.empty()) {
+            st.overlays.clear();
+            rebuild_chain(st);
+        }
+        reset_all(ctx, ResetReason::TurnBoundary);
     }
 }
 
@@ -577,6 +618,8 @@ void c_dump(Ctx &, void *p, cJSON *obj) {
     cJSON_AddNumberToObject(turns, "begin", double(st.turn_begins));
     cJSON_AddNumberToObject(turns, "end", double(st.turn_ends));
     cJSON_AddNumberToObject(turns, "generation", double(st.turn_generation));
+    cJSON_AddNumberToObject(turns, "changes", double(st.turn_changes));
+    cJSON_AddNumberToObject(turns, "resets", double(st.turn_resets));
 }
 
 void c_shutdown(Ctx &, void *p) {

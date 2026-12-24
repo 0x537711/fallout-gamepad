@@ -1,0 +1,88 @@
+# fgps v1
+# F1: the pad stays live while the other combatants act, on the fixture save fo1in2/scene-fight
+# (the Vault 13 cave, 6 AP, a Cave Rat beside the player and more farther off;
+# harness-scripts/saves.md).
+# Writes data/maps/*.SAV: run it in a scratch game dir.
+#   fo-dev-run -g <scratch dir> -L fo1in2/scene-fight -l 1 -t 300 -x <this> -o <dir>
+# Needs the engine's enemy-turn tick (fallout2-ce dev/enemy-turn-tick, library API 4).
+# Mechanics only.
+#   1. one RT punch first (at the fixture start the rats would let combat end, see
+#      soak-enemy-turns.fgps), then move_to 19900 (beyond the AP reach): the
+#      engine spends every AP and ends the turn itself, and the enemies close in (a long enemy turn)
+#   2. in the enemy turn (context.base=combat.wait, the library ticking: engine.combat.wait):
+#      tap Menu: host:options is queued and dropped at the COMBAT_WAIT safe point (no options
+#      screen; vanilla reads no keys then), the "Enemy turn" toast is drawn live
+#   3. hold LT and pan with the left stick: world.look over combat.wait, the camera scrolls
+#      (the engine's edge scroll works in an enemy turn, so map scrolls are allowed)
+#   4. back on the player's turn: nothing carried over (no options screen, no release_all, no
+#      held input), the adapter refused nothing (the library sent only scrolls)
+# Observations for the hand-off (wait-*.host.json combat.wait): ticks and frames during the
+# enemy turns against turn_ticks / turn_frames of the player's turn.
+profile fo1in2
+timeout 280s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+# slot 1, whatever data/savegame/slotdat.ini remembers: page 1, first slot
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 60s
+wait 2s
+wait_until context=combat.turn 60s
+wait 1s
+expect engine.combat.rounds=0 engine.player.ap=6 combat.active=true engine.combat.wait.ticks=0
+dump wait-r0
+
+# ---- the punch: the rats keep the fight on ----
+trigger rt 1 100ms
+wait_until engine.combat.attacks=1 5s
+wait 2500ms
+expect engine.combat.can_end=false
+
+# ---- 1. spend every AP: the engine ends the turn ----
+query_path 19900
+wait 200ms
+expect harness.path.reachable=true harness.path.length>3
+move_to 19900
+wait_until context.base=combat.wait 60s
+expect engine.combat.wait.ticks>0 engine.combat.in_combat=true
+
+# ---- 2. tap Menu in the enemy turn: nothing opens ----
+press menu
+wait 100ms
+expect context.base=combat.wait bindings.wait_dropped=1 hud.toast="Enemy turn" hud.drawn_cmds>0
+expect screen=none engine.combat.wait.refused=0
+dump wait-menu
+
+# ---- 3. hold LT and pan: the camera scrolls in the enemy turn ----
+trigger lt 1 700ms nowait
+wait 150ms
+stick left -1 0 400ms nowait
+wait 300ms
+expect context.base=combat.wait context=world.look camera.state=look engine.combat.wait.scrolls>0
+dump wait-look
+wait 400ms
+
+# ---- 4. the player's next turn: nothing carried over ----
+wait_until engine.combat.rounds=1 context=combat.turn 120s
+wait 1s
+expect conditions=combat,player_turn engine.combat.in_combat=true screen=none
+expect engine.player.hp>0 gestures.held[0]=none report.release_all=0 device.disconnects=0
+expect bindings.queued_commands=0 bindings.wait_dropped=1 engine.combat.wait.refused=0
+expect engine.combat.wait.keys_dropped=0 context.turn_notify.resets=0 camera.counters.wait_ignored=0
+dump wait-r1
+report wait-live
+exit

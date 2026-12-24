@@ -41,7 +41,8 @@ enum class ResetReason {
     TextInput,      /* FGP_N_TEXT_INPUT_BEGIN */
     MapChange,      /* FGP_N_MAP_CHANGED or a new map_generation */
     ScriptBoundary, /* harness script start or end */
-    RecoveryChord   /* View + Menu held */
+    RecoveryChord,  /* View + Menu held */
+    TurnBoundary    /* combat.turn <-> combat.wait with combat.release_on_turn_change on (F1) */
 };
 
 const char *reset_reason_name(ResetReason r);

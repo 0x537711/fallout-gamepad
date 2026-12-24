@@ -282,3 +282,79 @@ TEST_CASE("context: window-tag rules, mod rules first, and data errors with path
     CHECK(unknown == 1);
     CHECK(bad == 1);
 }
+
+namespace {
+double turn_notify(Rig &r, const char *key) {
+    char *json = nullptr;
+    REQUIRE(fgp_debug_state_json(r.ctx, &json) == FGP_OK);
+    cJSON *o = cJSON_Parse(json);
+    fgp_free(json);
+    const cJSON *tn = cJSON_GetObjectItem(
+        cJSON_GetObjectItem(cJSON_GetObjectItem(o, "modules"), "context"), "turn_notify");
+    const cJSON *v = cJSON_GetObjectItem(tn, key);
+    const double out = cJSON_IsNumber(v) ? v->valuedouble : -1;
+    cJSON_Delete(o);
+    return out;
+}
+} // namespace
+
+TEST_CASE("context: a turn change keeps what is held unless combat.release_on_turn_change (F1)") {
+    Rig r;
+    r.fh.state.player_tile = 120;
+    r.fh.state.cursor_mode = FGP_CURSOR_MOVE;
+    const uint64_t turn = r.cond("combat") | r.cond("player_turn");
+    const uint64_t wait = r.cond("combat");
+    r.fh.state.conditions = turn;
+    r.run(50);
+    /* hold LT: the world.look overlay (camera.look) */
+    r.pad.axes[FGP_AXIS_LT] = 1.0f;
+    r.run(400);
+    REQUIRE(r.chain() == "world.look>combat.turn>world>global");
+
+    SUBCASE("off (default): the overlay and the held LT survive the enemy turn") {
+        r.fh.state.conditions = wait; /* ticks during the other turns (F1) */
+        r.run(100);
+        CHECK(r.chain() == "world.look>combat.wait>global");
+        r.fh.state.conditions = turn;
+        r.run(100);
+        CHECK(r.chain() == "world.look>combat.turn>world>global");
+        CHECK(turn_notify(r, "changes") == 2);
+        CHECK(turn_notify(r, "resets") == 0);
+        CHECK(entered_count(r, "combat.wait") == 1);
+        /* combat ends: an ordinary context change still releases */
+        r.fh.state.conditions = 0;
+        r.run(100);
+        CHECK(r.chain() == "world.walk>world>global");
+    }
+    SUBCASE("on: both changes release; the overlay comes back only with a new LT press") {
+        REQUIRE(fgp_tunable_set(r.ctx, "combat.release_on_turn_change", 1) == FGP_OK);
+        r.fh.state.conditions = wait;
+        r.run(100);
+        CHECK(r.chain() == "combat.wait>global");
+        r.fh.state.conditions = turn;
+        r.run(100);
+        CHECK(r.chain() == "combat.turn>world>global");
+        CHECK(turn_notify(r, "changes") == 2);
+        CHECK(turn_notify(r, "resets") == 2);
+    }
+    SUBCASE("on, a boundary only the host reported (no tick in the other turns): one release") {
+        REQUIRE(fgp_tunable_set(r.ctx, "combat.release_on_turn_change", 1) == FGP_OK);
+        fgp_notify(r.ctx, FGP_N_PLAYER_TURN_END, 0, nullptr);
+        fgp_notify(r.ctx, FGP_N_PLAYER_TURN_BEGIN, 0, nullptr);
+        r.tick();
+        CHECK(r.chain() == "combat.turn>world>global");
+        r.run(100);
+        CHECK(turn_notify(r, "changes") == 0);
+        CHECK(turn_notify(r, "resets") == 1);
+    }
+    SUBCASE("on, with ticks in the other turns and the host's reports: no double release") {
+        REQUIRE(fgp_tunable_set(r.ctx, "combat.release_on_turn_change", 1) == FGP_OK);
+        fgp_notify(r.ctx, FGP_N_PLAYER_TURN_END, 0, nullptr);
+        r.fh.state.conditions = wait;
+        r.run(100);
+        fgp_notify(r.ctx, FGP_N_PLAYER_TURN_BEGIN, 0, nullptr);
+        r.fh.state.conditions = turn;
+        r.run(100);
+        CHECK(turn_notify(r, "resets") == 2);
+    }
+}

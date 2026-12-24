@@ -29,6 +29,7 @@ constexpr int kCx = 640, kCy = 310; /* view centre: 1280 x 620 iso window */
 struct CamRig : bindtest::Rig {
     size_t applied = 0;
     int scroll_cmds = 0, center_cmds = 0;
+    int32_t phase = FGP_PHASE_WORLD; /* the safe point step() runs */
 
     CamRig() {
         fh.state.screen_w = 1280;
@@ -47,7 +48,7 @@ struct CamRig : bindtest::Rig {
     /* one tick plus a safe point, then the fake engine applies what was performed */
     void step(uint64_t ms = 16) {
         tick(ms);
-        fgp_safe_point(ctx, FGP_PHASE_WORLD);
+        fgp_safe_point(ctx, phase);
         for (; applied < fh.performs.size(); ++applied) {
             const fgp_test::PerformRecord &p = fh.performs[applied];
             if (!p.result)
@@ -589,4 +590,78 @@ TEST_CASE("camera: combat start and turn start recentre; off the map nothing scr
             scrolled_right |= p.cmd.type == FGP_CMD_SCROLL_MAP && p.cmd.arg > 0;
         CHECK(scrolled_right);
     }
+}
+
+TEST_CASE("camera: in someone else's turn only scrolls run, and no input centres (F1)") {
+    CamRig r;
+    r.set_conditions({"combat", "player_turn"});
+    r.steps(50);
+    REQUIRE(r.center_cmds == 1); /* combat start */
+    /* the host ticks during the other combatants' turns and runs the COMBAT_WAIT safe point */
+    r.set_conditions({"combat"});
+    r.phase = FGP_PHASE_COMBAT_WAIT;
+    r.steps(50);
+    CHECK(r.top() == "combat.wait");
+
+    SUBCASE("LT held and the left stick pan: scrolls (the engine's edge scroll works then)") {
+        r.lt(true);
+        r.step();
+        CHECK(r.top() == "world.look");
+        r.pad.axes[FGP_AXIS_LX] = 1.0f;
+        r.steps(300);
+        r.pad.axes[FGP_AXIS_LX] = 0;
+        r.step();
+        CHECK(r.scroll_cmds > 0);
+        CHECK(r.dx() < 0);
+        for (const auto &p : r.fh.performs)
+            if (p.cmd.type == FGP_CMD_SCROLL_MAP)
+                CHECK((p.cmd.phases & FGP_PHASE_COMBAT_WAIT) != 0);
+        r.lt(false);
+        r.steps(50);
+    }
+    SUBCASE("tap LT does not centre; counted") {
+        r.walk_hex(300, 0); /* knocked back, say: off the follow box */
+        const int centers = r.center_cmds;
+        r.lt(true);
+        r.step();
+        r.lt(false);
+        r.steps(50);
+        CHECK(r.center_cmds == centers);
+        char *json = nullptr;
+        REQUIRE(fgp_debug_state_json(r.ctx, &json) == FGP_OK);
+        CHECK(std::string(json).find("\"wait_ignored\":1") != std::string::npos);
+        std::free(json);
+    }
+    SUBCASE("the next turn start still recentres once, at the player's safe point") {
+        r.walk_hex(300, 0);
+        r.steps(50);
+        r.set_conditions({"combat", "player_turn"});
+        r.phase = FGP_PHASE_COMBAT_TURN;
+        r.steps(50);
+        CHECK(r.center_cmds == 2);
+        /* two more rounds with ticks in the enemy turns: one recentre per turn start */
+        for (int i = 0; i < 2; ++i) {
+            r.set_conditions({"combat"});
+            r.phase = FGP_PHASE_COMBAT_WAIT;
+            r.steps(50);
+            fgp_notify(r.ctx, FGP_N_PLAYER_TURN_BEGIN, 0, nullptr); /* B3, as the host sends it */
+            r.set_conditions({"combat", "player_turn"});
+            r.phase = FGP_PHASE_COMBAT_TURN;
+            r.steps(50);
+        }
+        CHECK(r.center_cmds == 4);
+    }
+}
+
+TEST_CASE("camera: combat that starts in an enemy turn recentres at the player's turn (F1)") {
+    CamRig r;
+    r.walk_hex(300, 0);
+    r.set_conditions({"combat"});
+    r.phase = FGP_PHASE_COMBAT_WAIT;
+    r.steps(100);
+    CHECK(r.center_cmds == 0); /* pending: no CENTER_ON in the other turns */
+    r.set_conditions({"combat", "player_turn"});
+    r.phase = FGP_PHASE_COMBAT_TURN;
+    r.steps(50);
+    CHECK(r.center_cmds == 1);
 }
