@@ -1,0 +1,59 @@
+# fgps v1
+# T3.1: the mouse path is untouched by walk.seamless, on the fixture save fo2/arroyo-village
+# (player tile 20517; harness-scripts/saves.md). Run it with walk.seamless on:
+#   fo-dev-run -g fallout2 -L fo2/arroyo-village -l 1 -T walk-seamless -t 300 -x <this> -o <dir>
+# Mechanics only. Mouse clicks through the pointer (hex_probe click=, the engine's own
+# game_mouse.cc move click → _dude_move / _dude_run): one walk to rest, then a far click and a
+# second click while that move runs (the engine's interrupt_walk clear, a vanilla stand). The
+# engine's seamless counters stay 0 and the player ends standing.
+profile fo2
+timeout 280s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+# slot 1, whatever slot data/savegame/slotdat.ini remembers: page 1, first slot
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+expect host.player_tile=20517 walk.phase=idle engine.walk.seamless.requested=0
+# pad mode for the pointer (the driver clicks only in pad mode); D-pad right only steps the focus
+press dpad_right
+wait 300ms
+
+# ---- one click three hexes east, to rest ----
+hex_probe click=@96,0
+wait_until host.player_moving=true 3s
+wait_until host.player_moving=false 10s
+wait 500ms
+expect host.player_moving=false engine.walk.moving=false engine.walk.seamless.requested=0
+dump t31-mouse-rest
+
+# ---- a far click west, a second click while it runs ----
+hex_probe click=@-224,0
+wait_until host.player_moving=true 3s
+wait 500ms
+expect host.player_moving=true
+hex_probe click=@-128,96
+wait 300ms
+wait_until host.player_moving=false 15s
+wait 500ms
+expect host.player_moving=false engine.walk.moving=false
+expect engine.walk.seamless.requested=0 engine.walk.seamless.continued=0 engine.walk.seamless.fallback_stand=0
+expect walk.measure.seamless_sent=0 walk.measure.restarts=0
+dump t31-mouse-reclick
+hex_probe off
+exit

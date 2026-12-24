@@ -280,7 +280,16 @@ then F6 into slot **2** on the next turn. Move `SLOT02` to `saves/fo2/temple-fig
   approach of 9 to 26107); next turn the other ant is 7 hexes away (27505, landing 27305). The
   second rat in `scene-fight` is 13 hexes away (19502; 6 hexes to 19294). The fo2 dev dir has
   `running=0`, the fo1in2 one `running=1`, so the approach walks in one and runs in the other.
-- All seven write `data/maps/*.SAV`: run them in a scratch game dir. The engine seeds its random
+- `fo2/t31-combat-ap.fgps` (T3.1, engine branch `dev/seamless-walk`): `fo2/temple-fight` (slot 1),
+  run with `-T walk-seamless` and without. Three pushes west put the destination on 27308 (3 hexes,
+  3 AP); after `host load` (Ctrl+L, the same slot keys) `hex_probe click=27308` walks there by the
+  mouse's move click: 9 -> 6 AP both ways.
+- `fo2/t31-mouse-walk.fgps`, `fo2/t31-sneak-walk.fgps` (T3.1): `fo2/arroyo-village` (slot 1), the
+  same with and without `-T walk-seamless`. Mouse clicks (`hex_probe click=@96,0`, then
+  `@-224,0` and a re-click `@-128,96` while that walk runs) leave `engine.walk.seamless.*` at 0.
+  Hold D-pad down sneaks; full pushes east and west then walk (`host.player_flags` 5) and the
+  player still sneaks at rest (4), with four re-issues each way.
+- All of these write `data/maps/*.SAV`: run them in a scratch game dir. The engine seeds its random
   numbers with the milliseconds since start, so under the harness the rolls repeat from run to run;
   the fo2 script attacks over four turns so that one punch hits.
 

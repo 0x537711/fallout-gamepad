@@ -1,0 +1,83 @@
+# fgps v1
+# T3.1: AP per hex in combat, pad against mouse, on the fixture save fo2/temple-fight (Temple of
+# Trials foyer, in combat on the player's turn with 9 AP; harness-scripts/saves.md). Run it with
+# walk.seamless on and off:
+#   fo-dev-run -g fallout2 -L fo2/temple-fight -l 1 [-T walk-seamless] -t 300 -x <this> -o <dir>
+# Mechanics only. A 3-hex destination by the left stick (three pushes west) and A walks there:
+# 3 AP (the engine's per-hex cost, dudeMoveGetLandingTile / _object_move). Reload, and the same
+# hex by a mouse click (hex_probe click=, the engine's game_mouse.cc move click): the same 3 AP.
+# Combat moves never ask for a seamless re-issue (engine.walk.seamless.requested stays 0).
+profile fo2
+timeout 280s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+# slot 1, whatever slot data/savegame/slotdat.ini remembers: page 1, first slot
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 60s
+wait_until context=combat.turn 60s
+wait 1s
+expect host.player_tile=27705 engine.player.ap=9 dest.shown=false
+
+# ---- pad: three pushes west, A walks there ----
+stick left -1 0 60ms
+wait 250ms
+stick left -1 0 60ms
+wait 250ms
+stick left -1 0 60ms
+wait 500ms
+expect dest.shown=true dest.ap_cost=3 dest.path_len=3 dest.tile=27308
+dump t31-ap-pad-dest
+press a
+wait 500ms
+wait_until host.player_moving=false 10s
+wait 500ms
+expect host.player_tile=27308 engine.player.ap=6 engine.walk.last_move.to=27308
+expect engine.walk.seamless.requested=0 engine.walk.seamless.ignored_combat=0 walk.measure.seamless_sent=0
+dump t31-ap-pad-walked
+
+# ---- reload: the same hex by a mouse click ----
+host load
+wait_until conditions=load_game 20s
+wait 1s
+# slot 1, whatever slot data/savegame/slotdat.ini remembers: page 1, first slot
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile=27705 60s
+wait_until context=combat.turn 60s
+wait 1s
+expect host.player_tile=27705 engine.player.ap=9
+hex_probe click=27308
+wait 500ms
+wait_until host.player_moving=false 10s
+wait 500ms
+expect host.player_tile=27308 engine.player.ap=6
+expect engine.walk.seamless.requested=0 engine.walk.seamless.ignored_combat=0
+dump t31-ap-mouse-walked
+hex_probe off
+exit

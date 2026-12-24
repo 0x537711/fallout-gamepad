@@ -105,6 +105,67 @@ K01 camera trace (`harness-scripts/<profile>/k01-camera-trace.fgps`, both exit 0
 Reports: `k01-fo2-arroyo-temple.trace.json`, `k01-fo1in2-vault13.trace.json`
 (`data/schema/trace-report.schema.json`).
 
+## T3.1 seamless re-issue
+
+The same R02 runs with `walk.seamless` on (`-T walk-seamless`) and off (no `-T`), 3 of each per
+map. Numbers only, no verdict; whether to turn it on is the owner's call (default off).
+
+- **Build:** library `4d92a49` (T3.1), engine fork `dev/seamless-walk` `d3f79d76` (on fork `main`
+  `00393e89`, built against that library). Run on 2026-12-24 through `fo-dev-run`, muted, in
+  scratch copies of the dev game dirs, one fallout2 and one fallout1in2 run at a time.
+- **Per run:** `route-<map>-walk-seamless-run<N>.{json,md}` (on) and
+  `route-<map>-default-t31-run<N>.{json,md}` (off, the same binary). Trace CSVs not committed.
+
+| Map | Preset | Completed | Bounds | Stuck | Map changes | Overshoot, hexes (min / median / max, n) | Latency from rest, ms (median / worst) | Latency on a turn, ms (median / worst) | Path requests accepted | Restarts per 20 hexes | Pose drops per 20 hexes | Camera steps per frame 0/1/2/3+ | Hitches (worst ms) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| arroyo-village (fo2) | walk-seamless | yes | 0 | 0 | 0 | 0 / 1 / 2 (n=27) | 33 / 150 | 83 / 217 | 75.8% of 182 | 5.34 | 3.79 (re-issue 0) | 3854 / 72 / 0 / 0 | 0 (18.5) |
+| arroyo-village (fo2) | walk-seamless | yes | 0 | 0 | 0 | 0 / 1 / 2 (n=28) | 33 / 133 | 83 / 233 | 93.9% of 179 | 6.78 | 2.37 (re-issue 0) | 3795 / 116 / 0 / 0 | 0 (26.9) |
+| arroyo-village (fo2) | walk-seamless | yes | 0 | 0 | 0 | 0 / 1 / 2 (n=28) | 33 / 367 | 83 / 283 | 94.5% of 181 | 6.96 | 2.32 (re-issue 0) | 3752 / 120 / 0 / 0 | 0 (17) |
+| arroyo-village (fo2) | default | yes | 0 | 0 | 0 | 1 / 1 / 2 (n=28) | 33 / 333 | 83 / 283 | 88.5% of 191 | 6.07 | 8.81 (re-issue 5.83) | 3874 / 110 / 0 / 0 | 0 (16.8) |
+| arroyo-village (fo2) | default | yes | 0 | 0 | 0 | 1 / 1 / 2 (n=29) | 33 / 333 | 67 / 200 | 95.9% of 197 | 9.36 | 9.46 (re-issue 9.26) | 3852 / 133 / 0 / 1 | 0 (18.9) |
+| arroyo-village (fo2) | default | yes | 0 | 0 | 0 | 1 / 1 / 2 (n=28) | 33 / 333 | 67 / 183 | 88.4% of 190 | 6.59 | 9.34 (re-issue 6.59) | 3915 / 116 / 0 / 0 | 0 (18.8) |
+| junktown (fo1in2) | walk-seamless | yes | 0 | 0 | 0 | 0 / 1 / 2 (n=24) | 33 / 133 | 50 / 200 | 75.8% of 182 | 7.76 | 0.9 (re-issue 0.15) | 3808 / 103 / 0 / 0 | 0 (18.2) |
+| junktown (fo1in2) | walk-seamless | yes | 0 | 0 | 0 | 0 / 1 / 2 (n=26) | 33 / 133 | 33 / 217 | 76.7% of 180 | 7.91 | 0.45 (re-issue 0) | 3835 / 103 / 0 / 0 | 0 (16.8) |
+| junktown (fo1in2) | walk-seamless | yes | 0 | 0 | 0 | 0 / 1 / 2 (n=25) | 33 / 133 | 50 / 150 | 74.3% of 183 | 7.66 | 0.63 (re-issue 0) | 3808 / 101 / 0 / 0 | 0 (18.1) |
+| junktown (fo1in2) | default | yes | 0 | 0 | 0 | 1 / 1 / 2 (n=24) | 33 / 150 | 67 / 233 | 71.8% of 195 | 7.46 | 7.97 (re-issue 7.46) | 3889 / 111 / 0 / 0 | 0 (16.7) |
+| junktown (fo1in2) | default | yes | 0 | 0 | 0 | 1 / 1 / 2 (n=25) | 33 / 133 | 67 / 233 | 75.1% of 189 | 7.5 | 7.97 (re-issue 7.5) | 3891 / 118 / 0 / 0 | 0 (16.7) |
+| junktown (fo1in2) | default | yes | 0 | 0 | 0 | 1 / 1 / 2 (n=24) | 33 / 133 | 67 / 267 | 71.9% of 196 | 7.69 | 8.21 (re-issue 7.69) | 3856 / 111 / 0 / 0 | 0 (16.7) |
+
+| Map | Mode | Steady hexes | Re-issue pose drops on steady legs (per 20 hexes) | Path-end pose drops (steady / all) | Cycle resets, steady | Snap-backs | Unshown samples |
+|---|---|---|---|---|---|---|---|
+| arroyo-village | on | 116 / 177 / 181 | 0 / 0 / 0 (0 / 0 / 0) | 22/22, 21/21, 21/21 | 0 / 0 / 0 | 25 / 27 / 28 | 0 / 0 / 0 |
+| junktown | on | 134 / 134 / 128 | 1 / 0 / 0 (0.15 / 0 / 0) | 5/11, 3/7, 4/10 | 0 / 0 / 0 | 17 / 18 / 18 | 0 / 0 / 0 |
+| arroyo-village | off | 168 / 203 / 167 | 49 / 94 / 55 (5.83 / 9.26 / 6.59) | 25/26, 2/2, 23/23 | 0 / 0 / 0 | 76 / 129 / 85 | 0 / 0 / 0 |
+| junktown | off | 118 / 128 / 117 | 44 / 48 / 45 (7.46 / 7.5 / 7.69) | 3/6, 3/7, 3/6 | 0 / 0 / 0 | 74 / 77 / 75 | 0 / 0 / 0 |
+
+- **Medians**, re-issue pose drops per 20 steady hexes: on 0 and 0; off 6.59 and 7.5 (T1.1: 8.86
+  and 7.5). Defects (bounds, stuck): 0 in all twelve.
+- **Engine counters** (host JSON `walk.seamless`, on): requested = the library's `seamless_sent`
+  in every run (89 / 118 / 122 and 97 / 98 / 95); continued 69 / 84 / 91 and 68 / 70 / 69; turned
+  at a hex centre 6 / 20 / 17 and 14 / 14 / 13; mid-hex snaps 10 / 9 / 8 and 10 / 12 / 10; no
+  running pad move 0 / 0 / 0 and 1 / 0 / 0; chained, lost, fallback stands, refused, ignored in
+  combat: 0. Off: every counter 0.
+- **The one remaining re-issue drop** (junktown run 1, 56.4 s, tile 25530): the old move reached
+  its last hex in the animation ticker of the same loop whose safe point sent the re-issue, so no
+  pad move was running any more (`no_move` 1) and the player stood as at any path end. The same
+  spot shows up as a path-end drop (the library saw the end first) in other runs (20.9 s, tile
+  26709: path end in run 1, re-issue in a later smoke run).
+- **Path-end drops at arroyo-village 55–60 s** (about 17 per run, on and off alike: 3 of 3 on,
+  2 of 3 off here): pushing west at a wall the wall slide alternates between 18517 and 18718, a
+  two-hex move from rest each time. It is the stick-walk's own slide rule, not T3.1: from
+  `move_to 18517` a 5 s push west makes 19 slide moves with `walk.seamless` off and on alike.
+  T1.1's three runs did not reach that spot. Not a stuck event (the tile changes).
+- **Mouse path** (`harness-scripts/fo2/t31-mouse-walk.fgps`, on): a click to rest and a re-click
+  while walking; `engine.walk.seamless.*` stay 0, `walk.measure.seamless_sent` 0, the player
+  ends standing. Exit 0.
+- **Combat AP** (`harness-scripts/fo2/t31-combat-ap.fgps`, on and off): three pushes west and A
+  walk 27705 -> 27308 for 9 -> 6 AP; after a reload, `hex_probe click=27308` (the mouse's move
+  click) the same 9 -> 6 AP. 3 AP = 3 hexes x 1 AP, the engine's cost. `engine.walk.seamless`
+  requested and ignored_combat 0. Exit 0 both. `fo2/x01-combat.fgps` exit 0 on and off.
+- **Sneak** (`harness-scripts/fo2/t31-sneak-walk.fgps`, on and off): sneaking, full pushes walk
+  (`player_flags` 5) and the player still sneaks at rest (4); on: 4 seamless re-issues, all
+  continued. Same end tile (20317) both ways. Exit 0 both.
+
 ## Defects found and fixed in R02
 
 1. **Stuck while turning (Arroyo village).** Each re-issue restarted the hex in progress, so with
