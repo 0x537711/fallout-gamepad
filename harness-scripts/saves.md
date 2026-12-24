@@ -287,18 +287,48 @@ then F6 into slot **2** on the next turn. Move `SLOT02` to `saves/fo2/temple-fig
   approach of 9 to 26107); next turn the other ant is 7 hexes away (27505, landing 27305). The
   second rat in `scene-fight` is 13 hexes away (19502; 6 hexes to 19294). The fo2 dev dir has
   `running=0`, the fo1in2 one `running=1`, so the approach walks in one and runs in the other.
-- `fo2/t31-combat-ap.fgps` (T3.1, engine branch `dev/seamless-walk`): `fo2/temple-fight` (slot 1),
-  run with `-T walk-seamless` and without. Three pushes west put the destination on 27308 (3 hexes,
-  3 AP); after `host load` (Ctrl+L, the same slot keys) `hex_probe click=27308` walks there by the
-  mouse's move click: 9 -> 6 AP both ways.
-- `fo2/t31-mouse-walk.fgps`, `fo2/t31-sneak-walk.fgps` (T3.1): `fo2/arroyo-village` (slot 1), the
-  same with and without `-T walk-seamless`. Mouse clicks (`hex_probe click=@96,0`, then
-  `@-224,0` and a re-click `@-128,96` while that walk runs) leave `engine.walk.seamless.*` at 0.
-  Hold D-pad down sneaks; full pushes east and west then walk (`host.player_flags` 5) and the
-  player still sneaks at rest (4), with four re-issues each way.
+- `{fo2,fo1in2}/t31-combat-ap.fgps` (T3.1): `fo2/temple-fight`, `fo1in2/scene-fight` (slot 1),
+  run as they are (`walk.seamless` is on by default since F2) and with `-T walk-seamless-off`.
+  fo2: three pushes west put the destination on 27308 (3 hexes, 3 AP); after `host load` (Ctrl+L,
+  the same slot keys) `hex_probe click=27308` walks there by the mouse's move click: 9 -> 6 AP both
+  ways. fo1in2: three pushes east, 19085, 6 -> 3 AP both ways (the M02 destination).
+- `{fo2,fo1in2}/t31-mouse-walk.fgps` (T3.1): `fo2/arroyo-village`, `fo1in2/junktown` (slot 1), with
+  the default `walk.seamless` on. Mouse clicks (`hex_probe click=@96,0`, then `@-224,0` and a
+  re-click `@-128,96` while that walk runs) leave `engine.walk.seamless.*` at 0.
+- `{fo2,fo1in2}/t31-sneak-walk.fgps` (T3.1): `fo2/arroyo-village`, `fo1in2/shady-sands` (slot 1;
+  not Junktown: Kalnor starts a dialogue with a sneaking player), with and without
+  `-T walk-seamless-off`. Hold D-pad down sneaks; full pushes east and west then walk
+  (`host.player_flags` 5) and the player still sneaks at rest (4), with four (fo2) or six (fo1in2)
+  re-issues.
+- `{fo2,fo1in2}/f2-overloaded-run.fgps` (F2): `fo2/overloaded`, `fo1in2/overloaded` (slot 1, below).
+  Full pushes walk (`host.player_flags` 9: no `RUNNING`) and each push adds one "You are
+  overloaded." (`engine.messages.count` 1 -> 2 -> 3), whatever the re-issues; a light push adds
+  none. Then two mouse clicks on one tile (fo2 20916, fo1in2 27507): +1 in fo2 (`running=0`: the
+  second click runs), +2 in fo1in2 (`running=1`: both clicks run).
 - All of these write `data/maps/*.SAV`: run them in a scratch game dir. The engine seeds its random
   numbers with the milliseconds since start, so under the harness the rolls repeat from run to run;
   the fo2 script attacks over four turns so that one punch hits.
+
+## `fo2/overloaded`, `fo1in2/overloaded` (F2)
+
+`fo2/arroyo-village` (player tile 20517) and `fo1in2/junktown` (27707) with the player carrying
+more than the carry weight (`critterIsEncumbered`; host JSON `engine.player.encumbered=true`):
+36 and 33 Leather Armor (pid 1) added to the first premade characters. Made in scratch game dirs
+with a one-off engine patch (not committed, any branch): under `FGP_DEV_OVERLOAD=<pid>`,
+`gamepadAdapterSafePoint` once, on the first hex-map safe point, adds that item
+(`objectCreateWithProtoId` + `itemAdd`) until `critterIsEncumbered(gDude)`, plus one more. The patch
+needs the host JSON field `player.encumbered` (engine branch `dev/overloaded-run`) for the make-save
+check. Then:
+
+```sh
+FGP_DEV_OVERLOAD=1 $WS/fallout-gamepad/tools/fo-dev-run -g <scratch fallout2 dir> -b <patched build> \
+  -L fo2/arroyo-village -l 1 -x $WS/fallout-gamepad/harness-scripts/fo2/make-save-overloaded.fgps -o /tmp/mk
+mv <scratch dir>/data/savegame/SLOT02 ~/Games/fo-ce-dev/saves/fo2/overloaded
+# fo1in2: -g <scratch fallout1in2 dir> -L fo1in2/junktown, fo1in2/make-save-overloaded.fgps
+```
+
+The script expects the start tile and `engine.player.encumbered=true`, then quick saves (F6) into
+slot 2 ("heavy").
 
 ## `fo2/party-sulik`, `fo1in2/party-ian`, `fo2/long-speech` (S-dialog)
 

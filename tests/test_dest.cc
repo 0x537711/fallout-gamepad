@@ -500,6 +500,7 @@ TEST_CASE("dest: combat moves never carry FGP_MOVE_SEAMLESS") {
     REQUIRE(mv.size() >= 1);
     for (const auto &p : mv) {
         CHECK((p.cmd.arg2 & FGP_MOVE_SEAMLESS) == 0);
+        CHECK((p.cmd.arg2 & FGP_MOVE_RUN_REPEAT) == 0); /* each A is a new click (F2) */
         CHECK(p.cmd.phases == FGP_PHASE_COMBAT_TURN);
     }
     CHECK(r.w.seamless_replaced == 0);

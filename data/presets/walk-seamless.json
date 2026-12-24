@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/preset.schema.json",
   "name": "walk-seamless",
-  "description": "Stick-walk re-issues continue the running walk cycle (T3.1 comparison runs). Not a recommendation.",
+  "description": "Stick-walk re-issues continue the running walk cycle (walk.seamless on, the default since F2; kept for the T3.1 comparison runs). Not a recommendation.",
   "values": {
     "walk.seamless": true
   }

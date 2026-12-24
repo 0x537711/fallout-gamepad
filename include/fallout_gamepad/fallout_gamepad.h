@@ -112,7 +112,7 @@ extern "C" {
 /* ============================================================================================ */
 
 /** API (header) version. Bumped on every append to this header. */
-#define FGP_API_VERSION 4
+#define FGP_API_VERSION 5
 
 /** Library release version. */
 #define FGP_VERSION_MAJOR 0
@@ -248,6 +248,9 @@ enum {
     FGP_PF_MOVING = 1u << 0,
     FGP_PF_RUNNING = 1u << 1,
     FGP_PF_SNEAKING = 1u << 2,
+    /* the pad may ask for a run. Clear while a run request would end sneaking (Fallout:
+     * sneaking without Silent Running). Rules the host applies to the run request itself
+     * (overloaded, crippled leg: it walks) need not clear it. */
     FGP_PF_CAN_RUN = 1u << 3,
     FGP_PF_KNOCKED_DOWN = 1u << 4
 };
@@ -489,8 +492,13 @@ typedef enum fgp_command_type {
  * host may continue the running walk cycle into it (no standing frame, no restart at frame 0)
  * instead of the native stop-then-start. Walk or run, AP and the path stay the host's own. Sent
  * only when the host answers query_int "move.seamless" with 1 (walk.seamless); a host that does
- * not answer never sees the bit. */
-enum { FGP_MOVE_RUN = 1u << 0, FGP_MOVE_SEAMLESS = 1u << 1 };
+ * not answer never sees the bit.
+ * FGP_MOVE_RUN_REPEAT (API version 5): set only with FGP_MOVE_RUN, on a run request that repeats
+ * the previous run request of the same stick engagement (a re-issue while the stick still asks
+ * for a run). It is not a new run click: the host may skip the notices a run click gives once per
+ * click (Fallout's "You are overloaded."). Walk or run is still the host's decision. Hosts that do
+ * not know the bit ignore it. */
+enum { FGP_MOVE_RUN = 1u << 0, FGP_MOVE_SEAMLESS = 1u << 1, FGP_MOVE_RUN_REPEAT = 1u << 2 };
 
 /** Game phases. fgp_safe_point takes one value; fgp_command.phases is a mask of them.
  *  FGP_PHASE_COMBAT_WAIT (F1, API version 4): the other combatants' turns. A host that ticks the

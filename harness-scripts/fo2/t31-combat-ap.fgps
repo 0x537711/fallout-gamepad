@@ -1,8 +1,8 @@
 # fgps v1
 # T3.1: AP per hex in combat, pad against mouse, on the fixture save fo2/temple-fight (Temple of
 # Trials foyer, in combat on the player's turn with 9 AP; harness-scripts/saves.md). Run it with
-# walk.seamless on and off:
-#   fo-dev-run -g fallout2 -L fo2/temple-fight -l 1 [-T walk-seamless] -t 300 -x <this> -o <dir>
+# walk.seamless on (the default since F2) and off:
+#   fo-dev-run -g <scratch dir> -L fo2/temple-fight -l 1 [-T walk-seamless-off] -t 300 -x <this> -o <dir>
 # Mechanics only. A 3-hex destination by the left stick (three pushes west) and A walks there:
 # 3 AP (the engine's per-hex cost, dudeMoveGetLandingTile / _object_move). Reload, and the same
 # hex by a mouse click (hex_probe click=, the engine's game_mouse.cc move click): the same 3 AP.

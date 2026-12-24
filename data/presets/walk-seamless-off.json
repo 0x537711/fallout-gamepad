@@ -1,0 +1,8 @@
+{
+  "$schema": "../schema/preset.schema.json",
+  "name": "walk-seamless-off",
+  "description": "Stick-walk re-issues stop and restart as a plain move does (walk.seamless off, the behaviour before F2). For comparison runs. Not a recommendation.",
+  "values": {
+    "walk.seamless": false
+  }
+}

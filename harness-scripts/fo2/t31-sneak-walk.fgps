@@ -1,7 +1,8 @@
 # fgps v1
 # T3.1: sneaking and the stick-walk's re-issues, on the fixture save fo2/arroyo-village (player
-# tile 20517; harness-scripts/saves.md). Run it with walk.seamless on and off and compare:
-#   fo-dev-run -g fallout2 -L fo2/arroyo-village -l 1 [-T walk-seamless] -t 300 -x <this> -o <dir>
+# tile 20517; harness-scripts/saves.md). Run it with walk.seamless on (the default since F2) and
+# off and compare:
+#   fo-dev-run -g fallout2 -L fo2/arroyo-village -l 1 [-T walk-seamless-off] -t 300 -x <this> -o <dir>
 # Mechanics only. Hold D-pad down sneaks (no Silent Running: the host clears FGP_PF_CAN_RUN), then
 # a full push east and west re-issues while walking: the player walks (no FGP_PF_RUNNING) and is
 # still sneaking afterwards (host.player_flags 5 while walking, 4 at rest), either way.

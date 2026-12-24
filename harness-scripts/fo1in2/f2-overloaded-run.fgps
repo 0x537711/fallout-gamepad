@@ -1,0 +1,79 @@
+# fgps v1
+# F2: an overloaded player and the pad's run requests, on the fixture save fo1in2/overloaded (player
+# tile 27707, overloaded; harness-scripts/saves.md):
+#   fo-dev-run -g <scratch dir> -L fo1in2/overloaded -l 1 -t 300 -x <this> -o <dir>
+# Mechanics only. At full deflection the pad asks for a run (FGP_PF_CAN_RUN stays set while
+# overloaded), the engine walks and prints its own "You are overloaded." (animationRegisterRunToTile
+# -> reportOverloaded): once per stick push, not per re-issue (FGP_MOVE_RUN_REPEAT; the engine counts
+# the skipped repeats in engine.walk.runs.overloaded_skipped). A light push walks: no message. The
+# mouse for comparison: the fo1in2 dev dir has running=1: every click is a run click (_dude_run), one message each.
+# engine.messages.count counts the message window's lines since start: 1 after the load ("Game Loaded.").
+profile fo1in2
+timeout 280s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+# slot 1, whatever slot data/savegame/slotdat.ini remembers: page 1, first slot
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+expect host.player_tile=27707 engine.player.encumbered=true host.player_flags=8 walk.measure.runs_sent=0 engine.messages.count=1
+dump f2-start
+
+# ---- push 1: full deflection east, re-issues while it walks ----
+stick left 1 0 2500ms nowait
+wait 1200ms
+# MOVING | CAN_RUN, no RUNNING: the engine walks the run request
+expect host.player_flags=9
+wait 1500ms
+wait_until host.player_moving=false 5s
+wait 500ms
+expect "engine.messages.last=You are overloaded." engine.messages.count=2
+expect walk.measure.runs_sent>1 engine.walk.runs.repeats>0 engine.walk.runs.overloaded_skipped>0
+dump f2-push1
+
+# ---- push 2: full deflection west, a new push: one more message ----
+stick left -1 0 2500ms nowait
+wait 1200ms
+expect host.player_flags=9
+wait 1500ms
+wait_until host.player_moving=false 5s
+wait 500ms
+expect engine.messages.count=3
+dump f2-push2
+
+# ---- push 3: a light push walks, no run request, no message ----
+stick left 0.5 0 2000ms
+wait_until host.player_moving=false 5s
+wait 500ms
+expect engine.messages.count=3
+dump f2-walk
+
+# ---- the mouse: a move click five hexes west (an absolute tile), and a second click on the same
+# tile while it walks ----
+press dpad_right
+wait 300ms
+hex_probe click=27507
+wait 400ms
+hex_probe click=27507
+wait 300ms
+wait_until host.player_moving=false 15s
+wait 500ms
+expect "engine.messages.last=You are overloaded." engine.messages.count=5
+dump f2-mouse
+hex_probe off
+exit

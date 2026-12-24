@@ -104,8 +104,8 @@ stop, X town map, B cancel. LT does nothing yet.
   `walk.seamless`.
 - **Changes are live.** Change a value, close the page, play.
 - **Presets:** `walk-short`, `walk-medium`, `walk-long` (walk look-ahead values; starting points to
-  compare, not recommendations); `walk-seamless` (`walk.seamless` on; it does nothing until the
-  engine answers `move.seamless`, which the fork's `main` does not yet); `click-hover-2`
+  compare, not recommendations); `walk-seamless` (`walk.seamless` on, the default since F2) and
+  `walk-seamless-off` (the plain stop-and-start re-issue, for comparison); `click-hover-2`
   (diagnosis only). *Compare A* / *Compare B* pick two; A applies one now; *Switch A/B* alternates
   them. The header shows the active preset.
 - *Drop session changes* returns to the file and defaults. *Save to file* writes only the changed

@@ -197,6 +197,9 @@ struct WalkState {
     /* stick */
     bool engaged = false;
     bool run = false;
+    /* a run request of this engagement was accepted, and the stick has asked for a run ever
+     * since: the next run requests repeat it (FGP_MOVE_RUN_REPEAT) */
+    bool run_announced = false;
     int32_t pref_running = -1; /* last query_pref_running of a game_pref tick; -1 not asked */
     double run_on = -1, run_off = -1; /* the walk/run band of the last engaged tick; -1 none yet */
     double angle = 0, deflection = 0;
@@ -987,6 +990,7 @@ void w_tick(Ctx &ctx, void *p, uint64_t now) {
         if (!s.engaged) {
             s.engaged = true;
             s.run = false;
+            s.run_announced = false;
             s.attempted_since_engage = false;
             s.blocked = false;
             s.stop_open = false; /* re-engaged before rest: that overshoot trial is void */
@@ -1006,6 +1010,8 @@ void w_tick(Ctx &ctx, void *p, uint64_t now) {
         s.run_off = tv(ctx, pref_band ? s.t.pref_run_off : s.t.run_off);
         s.run = decide_run(s.run, defl, s.run_on, s.run_off, tv(ctx, s.t.always_run) != 0,
                            (hs.player_flags & FGP_PF_CAN_RUN) != 0);
+        if (!s.run)
+            s.run_announced = false; /* the next run is a new run engagement */
 
         bool want = false;
         Why why = Why::Start;
@@ -1182,6 +1188,10 @@ void w_safe_point(Ctx &ctx, void *p, fgp_phase phase) {
         c.target = FGP_HANDLE_NONE;
         c.arg = s.pend_tile;
         c.arg2 = s.pend_run ? int32_t(FGP_MOVE_RUN) : 0;
+        /* a run re-issue of the same engagement is not a new run click: the host gives its
+         * once-per-click run notices ("You are overloaded.") only for the first one */
+        if (s.pend_run && s.run_announced)
+            c.arg2 |= int32_t(FGP_MOVE_RUN_REPEAT);
         /* walk.seamless: a re-issue over a running move of ours may continue its walk cycle
          * (T3.1); the host still decides walk or run, AP and the path */
         if (s.move_active && s.t.seamless >= 0 && tv(ctx, s.t.seamless) != 0) {
@@ -1203,6 +1213,12 @@ void w_safe_point(Ctx &ctx, void *p, fgp_phase phase) {
                 s.m.restarts++;
             if ((c.arg2 & int32_t(FGP_MOVE_SEAMLESS)) != 0)
                 s.m.seamless_sent++;
+            if (s.pend_run) {
+                s.m.runs_sent++;
+                if ((c.arg2 & int32_t(FGP_MOVE_RUN_REPEAT)) != 0)
+                    s.m.run_repeats_sent++;
+                s.run_announced = true;
+            }
             s.move_active = true;
             s.seen_moving = false;
             s.move_tick = ctx.tick_count;
@@ -1375,6 +1391,8 @@ void w_dump(Ctx &ctx, void *p, cJSON *o) {
     cJSON_AddNumberToObject(mj, "hexes_entered", double(m.hexes_entered));
     cJSON_AddNumberToObject(mj, "restarts", double(m.restarts));
     cJSON_AddNumberToObject(mj, "seamless_sent", double(m.seamless_sent));
+    cJSON_AddNumberToObject(mj, "runs_sent", double(m.runs_sent));
+    cJSON_AddNumberToObject(mj, "run_repeats_sent", double(m.run_repeats_sent));
     cJSON_AddNumberToObject(mj, "stuck", double(m.stuck));
     cJSON_AddNumberToObject(mj, "last_stuck_tile", m.last_stuck_tile);
     cJSON_AddNumberToObject(mj, "stuck_after_release", double(m.stuck_after_release));

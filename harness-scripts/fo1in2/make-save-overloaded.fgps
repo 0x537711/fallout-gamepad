@@ -1,0 +1,57 @@
+# fgps v1
+# F2: makes the fixture save fo1in2/overloaded (fo1in2/junktown with the player overloaded; harness-scripts/saves.md).
+# Needs the one-off FGP_DEV_OVERLOAD engine patch described there (not committed):
+#   FGP_DEV_OVERLOAD=1 fo-dev-run -g <scratch dir> -b <patched build> -L fo1in2/junktown -l 1 -x <this> -o <dir>
+# Then move SLOT02 to ~/Games/fo-ce-dev/saves/fo1in2/overloaded.
+profile fo1in2
+timeout 200s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+# slot 1, whatever slot data/savegame/slotdat.ini remembers: page 1, first slot
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+expect host.player_tile=27707 engine.player.encumbered=true
+dump overloaded-before-save
+key f6
+wait 2s
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+key arrow_down
+wait 500ms
+key enter
+wait 2s
+key h
+key e
+key a
+key v
+key y
+key enter
+wait 3s
+expect conditions=!save_game
+dump overloaded-saved
+exit

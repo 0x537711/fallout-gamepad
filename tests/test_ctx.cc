@@ -492,7 +492,7 @@ TEST_CASE("stubs answer with defaults") {
     CHECK(fgp_debug_state_json(ctx, &json) == FGP_OK);
     REQUIRE(json);
     std::string s = json;
-    CHECK(contains(s, "\"api_version\":4"));
+    CHECK(contains(s, "\"api_version\":5"));
     CHECK(contains(s, "\"screen_tag\":\"main\\\"menu\""));
     CHECK(contains(s, "\"combat\":true"));
     CHECK(contains(s, "\"tick\":1"));

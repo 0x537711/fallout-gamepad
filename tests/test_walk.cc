@@ -666,8 +666,9 @@ TEST_CASE("walk: walk and run by deflection with hysteresis, never when the host
     CHECK(r.issues.back().why == wk::Why::Run);
     r.push(0, 0.7); /* between run_off and run_on: still running */
     r.run(300);
-    CHECK(r.moves().back().cmd.arg2 == 1);
-    r.push(0, 0.6); /* below run_off */
+    CHECK(r.moves().back().cmd.arg2 ==
+          int32_t(FGP_MOVE_RUN | FGP_MOVE_RUN_REPEAT)); /* a re-issue */
+    r.push(0, 0.6);                                     /* below run_off */
     r.run(200);
     CHECK(r.moves().back().cmd.arg2 == 0);
 
@@ -704,8 +705,9 @@ void check_deflection_hysteresis(WalkRig &r) {
     CHECK(r.issues.back().why == wk::Why::Run);
     r.push(0, 0.7); /* between run_off and run_on: still running */
     r.run(300);
-    CHECK(r.moves().back().cmd.arg2 == 1);
-    r.push(0, 0.6); /* below run_off */
+    CHECK(r.moves().back().cmd.arg2 ==
+          int32_t(FGP_MOVE_RUN | FGP_MOVE_RUN_REPEAT)); /* a re-issue */
+    r.push(0, 0.6);                                     /* below run_off */
     r.run(200);
     CHECK(r.moves().back().cmd.arg2 == 0);
 }
@@ -769,20 +771,20 @@ TEST_CASE("walk: run source game_pref uses the game's preference, deflection ign
         r.push(0, raw_for(r, 0.5)); /* >= pref_run_on, well below walk.run_on (0.75) */
         size_t before = r.issues.size();
         r.run(800);
-        CHECK(r.moves().back().cmd.arg2 == 1);
+        CHECK((r.moves().back().cmd.arg2 & FGP_MOVE_RUN) != 0);
         bool run_why = false;
         for (size_t i = before; i < r.issues.size(); ++i)
             run_why = run_why || (r.issues[i].why == wk::Why::Run && r.issues[i].run);
         CHECK(run_why);
         r.push(0, raw_for(r, 0.3)); /* between off and on, from running: still runs */
         r.run(800);
-        CHECK(r.moves().back().cmd.arg2 == 1);
+        CHECK((r.moves().back().cmd.arg2 & FGP_MOVE_RUN) != 0);
         r.push(0, raw_for(r, 0.2)); /* below pref_run_off: walks again */
         r.run(800);
         CHECK(r.moves().back().cmd.arg2 == 0);
         r.push(0, 1.0); /* full push runs */
         r.run(800);
-        CHECK(r.moves().back().cmd.arg2 == 1);
+        CHECK((r.moves().back().cmd.arg2 & FGP_MOVE_RUN) != 0);
         CHECK(r.m().stuck == 0);
     }
     SUBCASE("(b2) game_pref, preference on, pref band 0/0: always runs (the T2.2 behaviour)") {
@@ -795,7 +797,7 @@ TEST_CASE("walk: run source game_pref uses the game's preference, deflection ign
         r.run(300);
         REQUIRE(!r.moves().empty());
         for (const auto &p : r.moves())
-            CHECK(p.cmd.arg2 == 1);
+            CHECK((p.cmd.arg2 & FGP_MOVE_RUN) != 0); /* plus FGP_MOVE_RUN_REPEAT on re-issues */
     }
     SUBCASE("(b3) game_pref, preference on: walk.always_run still wins") {
         WalkRig r;
@@ -865,7 +867,7 @@ TEST_CASE("walk: run source game_pref uses the game's preference, deflection ign
         REQUIRE(r.issues.size() > before);
         CHECK(r.issues[before].why == wk::Why::Run); /* the next issue sends it */
         CHECK(r.issues[before].run);
-        CHECK(r.moves().back().cmd.arg2 == 1);
+        CHECK((r.moves().back().cmd.arg2 & FGP_MOVE_RUN) != 0);
     }
 }
 
@@ -1067,6 +1069,69 @@ TEST_CASE("walk: tapping A while walking hands the movement over; no stop, no re
     CHECK(r.moves().size() == 1);
 }
 
+/* ------------------------------------------------- run requests and FGP_MOVE_RUN_REPEAT (F2) */
+
+TEST_CASE("walk: FGP_MOVE_RUN_REPEAT marks the run re-issues of one run engagement only") {
+    WalkRig r;
+    auto runs_since = [&](size_t from, int *first_repeat, int *repeats, int *walks) {
+        const auto mv = r.moves();
+        *first_repeat = -1;
+        *repeats = 0;
+        *walks = 0;
+        for (size_t i = from; i < mv.size(); ++i) {
+            const int32_t a = mv[i].cmd.arg2;
+            if ((a & FGP_MOVE_RUN) == 0) {
+                CHECK((a & FGP_MOVE_RUN_REPEAT) == 0); /* never on a walk */
+                ++*walks;
+                continue;
+            }
+            if (*first_repeat < 0)
+                *first_repeat = (a & FGP_MOVE_RUN_REPEAT) != 0;
+            *repeats += (a & FGP_MOVE_RUN_REPEAT) != 0;
+        }
+        return int(mv.size() - from);
+    };
+    int first = 0, rep = 0, walks = 0;
+
+    /* a full push: the first run is a new run click, its re-issues repeat it */
+    r.push(0, 1.0);
+    r.run(1500);
+    const int n1 = runs_since(0, &first, &rep, &walks);
+    REQUIRE(n1 > 2);
+    CHECK(first == 0);
+    CHECK(walks == 0);
+    CHECK(rep == n1 - 1);
+    CHECK(r.m().restarts > 0);
+
+    /* down to a walk, then a full push again: a new run engagement */
+    size_t from = r.moves().size();
+    r.push(0, 0.5);
+    r.run(600);
+    REQUIRE(r.moves().size() > from);
+    CHECK((r.moves()[from].cmd.arg2 & FGP_MOVE_RUN) == 0);
+    from = r.moves().size();
+    r.push(0, 1.0);
+    r.run(1200);
+    const int n2 = runs_since(from, &first, &rep, &walks);
+    REQUIRE(n2 > 1);
+    CHECK(first == 0);
+    CHECK(rep == n2 - 1);
+
+    /* released, then pushed again: a new run engagement */
+    r.stick(0, 0);
+    r.run(1500);
+    from = r.moves().size();
+    r.push(180, 1.0);
+    r.run(1200);
+    const int n3 = runs_since(from, &first, &rep, &walks);
+    REQUIRE(n3 > 1);
+    CHECK(first == 0);
+    CHECK(rep == n3 - 1);
+
+    CHECK(r.m().runs_sent == uint64_t(n1 + n2 + n3));
+    CHECK(r.m().run_repeats_sent == uint64_t(n1 + n2 + n3 - 3));
+}
+
 /* ---------------------------------------------------------------- walk.seamless (T3.1) */
 
 namespace {
@@ -1089,18 +1154,29 @@ int count_bits(const std::vector<fgp_test::PerformRecord> &mv, int32_t bit) {
 }
 } // namespace
 
-TEST_CASE("walk: seamless off sends today's MOVE_TO_TILE (arg2 0/1 only)") {
+TEST_CASE("walk: walk.seamless defaults to on (F2)") {
+    WalkRig r(true);
+    double v = 0;
+    REQUIRE(fgp_tunable_get(r.ctx, "walk.seamless", &v) == FGP_OK);
+    CHECK(v == 1);
+    seamless_route(r);
+    CHECK(r.m().restarts > 0);
+    CHECK(r.m().seamless_sent == r.m().restarts);
+}
+
+TEST_CASE("walk: seamless off sends the plain MOVE_TO_TILE (no FGP_MOVE_SEAMLESS)") {
     for (const bool host : {false, true}) {
         CAPTURE(host);
         WalkRig r(host);
+        r.set("walk.seamless", 0);
         seamless_route(r);
         const auto mv = r.moves();
         REQUIRE(mv.size() > 3);
         CHECK(r.m().restarts > 0);
         bool ran = false;
         for (const auto &p : mv) {
-            CHECK((p.cmd.arg2 == 0 || p.cmd.arg2 == 1));
-            ran = ran || p.cmd.arg2 == 1;
+            CHECK((p.cmd.arg2 & ~int32_t(FGP_MOVE_RUN | FGP_MOVE_RUN_REPEAT)) == 0);
+            ran = ran || (p.cmd.arg2 & FGP_MOVE_RUN) != 0;
         }
         CHECK(ran);
         CHECK(r.m().seamless_sent == 0);

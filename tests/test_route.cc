@@ -501,9 +501,10 @@ TEST_CASE("walk: with seamless and stand_on_replace, a route of re-issues shows 
      * continues the running move instead */
     for (const bool seamless : {true, false}) {
         CAPTURE(seamless);
-        const std::string script = std::string("# fgps v1\nprofile fo2\n") +
-                                   (seamless ? "preset walk-seamless\n" : "") +
-                                   "walk_route routes/r.json report=s trace_csv=off\nexit\n";
+        const std::string script =
+            std::string("# fgps v1\nprofile fo2\n") +
+            (seamless ? "preset walk-seamless\n" : "preset walk-seamless-off\n") +
+            "walk_route routes/r.json report=s trace_csv=off\nexit\n";
         RouteRig rig(script, kRoute);
         rig.w.stand_on_replace = true;
         rig.w.seamless_supported = true;

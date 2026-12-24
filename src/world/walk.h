@@ -48,7 +48,7 @@
  *      re-issue that lands on the current destination with the same walk/run, or a "remaining"
  *      re-issue whose path is no longer than what is left of the running one, is skipped (it
  *      would only restart the animation; W02 live run: a 2-hex destination by a wall restarted
- *      every 120 ms without the player entering a hex). With walk.seamless (T3.1, default off) and
+ *      every 120 ms without the player entering a hex). With walk.seamless (T3.1, default on) and
  *      a host answering query_int "move.seamless" = 1 (asked once per map), a re-issue over a
  *      running move of ours carries FGP_MOVE_SEAMLESS: the host continues the running walk cycle
  *      instead of standing and restarting. The cadence is the same either way; without host
@@ -57,9 +57,13 @@
  *      always runs. With walk.run_source = game_pref and the game's Preferences > Running on
  *      (T2.2), the band is walk.pref_run_on/off instead (F3): a light push walks, a fuller push
  *      runs, the mouse's Shift-click-walks inverted onto deflection; never when
- * the host clears FGP_PF_CAN_RUN (sneaking without the game's permission, crippled, overloaded: W01
- * pitfall 2, a run would end sneaking). The run request is FGP_MOVE_RUN in arg2; the host's own
- * walk/run rules still decide the gait (an adapter copy of them gates FGP_PF_CAN_RUN, T3.1 §2).
+ * the host clears FGP_PF_CAN_RUN (sneaking without the game's permission: W01 pitfall 2, a run
+ * would end sneaking). The run request is FGP_MOVE_RUN in arg2, and the host's own walk/run rules
+ * decide the gait: overloaded or with a crippled leg the engine walks, and an overloaded player
+ * gets its "You are overloaded." (F2). A run request that repeats the accepted run of the same
+ * engagement (the stick has asked for a run since) carries FGP_MOVE_RUN_REPEAT, so the host gives
+ * such once-per-click notices once per stick push or walk-to-run change, as the mouse gives them
+ * once per run click.
  *   6. Release (stick neutral), and any loss of the walk role (a screen, dialogue, combat, the
  *      hold-A action wheel taking the left stick, release-all): STOP_MOVE once, which ends the
  *      walk when the player enters the next hex. The stick must then pass through neutral before
@@ -235,8 +239,10 @@ struct Measure {
     std::vector<int32_t> violation_tiles; /* distinct, in order of the first violation */
     uint64_t hexes_entered = 0;           /* player tile changes during active frames */
     uint64_t restarts = 0;                /* accepted issues that replaced a running move of ours */
-    uint64_t seamless_sent = 0; /* accepted issues sent with FGP_MOVE_SEAMLESS (walk.seamless) */
-    uint64_t stuck = 0;         /* engaged, a destination accepted, no tile change for 1 s */
+    uint64_t seamless_sent = 0;    /* accepted issues sent with FGP_MOVE_SEAMLESS (walk.seamless) */
+    uint64_t runs_sent = 0;        /* accepted issues sent with FGP_MOVE_RUN */
+    uint64_t run_repeats_sent = 0; /* of those, with FGP_MOVE_RUN_REPEAT (F2) */
+    uint64_t stuck = 0;            /* engaged, a destination accepted, no tile change for 1 s */
     int32_t last_stuck_tile = -1;
     uint64_t stuck_after_release = 0; /* still moving 1 s after a stop was performed */
     uint64_t map_changes = 0;         /* map_generation changed while the walk was active */

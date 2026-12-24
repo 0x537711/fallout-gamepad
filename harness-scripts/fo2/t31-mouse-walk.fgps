@@ -1,7 +1,7 @@
 # fgps v1
 # T3.1: the mouse path is untouched by walk.seamless, on the fixture save fo2/arroyo-village
-# (player tile 20517; harness-scripts/saves.md). Run it with walk.seamless on:
-#   fo-dev-run -g fallout2 -L fo2/arroyo-village -l 1 -T walk-seamless -t 300 -x <this> -o <dir>
+# (player tile 20517; harness-scripts/saves.md). walk.seamless is on by default (F2):
+#   fo-dev-run -g fallout2 -L fo2/arroyo-village -l 1 -t 300 -x <this> -o <dir>
 # Mechanics only. Mouse clicks through the pointer (hex_probe click=, the engine's own
 # game_mouse.cc move click → _dude_move / _dude_run): one walk to rest, then a far click and a
 # second click while that move runs (the engine's interrupt_walk clear, a vanilla stand). The
