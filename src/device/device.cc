@@ -22,7 +22,7 @@ namespace device {
 namespace {
 
 struct DeviceTuning {
-    double dz_l, dz_r, outer_l, outer_r, curve_l, curve_r, menu_engage, menu_release, trig_engage,
+    double dz_l, dz_r, outer_l, outer_r, curve, menu_engage, menu_release, trig_engage,
         trig_release;
 };
 
@@ -58,8 +58,7 @@ void load_tuning(Ctx &ctx, DeviceState &s) {
     t.dz_r = tunables::get(ctx, "stick.r.deadzone", 0.0);
     t.outer_l = tunables::get(ctx, "stick.l.outer_deadzone", 1.0);
     t.outer_r = tunables::get(ctx, "stick.r.outer_deadzone", 1.0);
-    t.curve_l = tunables::get(ctx, "stick.l.curve", 1.0);
-    t.curve_r = tunables::get(ctx, "stick.r.curve", 1.0);
+    t.curve = tunables::get(ctx, "stick.curve", 1.0); /* one exponent for both sticks (F3) */
     t.menu_engage = tunables::get(ctx, "stick.menu_engage", 1.0);
     t.menu_release = tunables::get(ctx, "stick.menu_release", 1.0);
     t.trig_engage = tunables::get(ctx, "trigger.engage", 1.0);
@@ -145,7 +144,7 @@ void device_tick(Ctx &ctx, void *p, uint64_t now_us) {
         float ox, oy;
         radial_deadzone(lx, ly, static_cast<float>(t.dz_l), static_cast<float>(t.outer_l), &ox,
                         &oy);
-        response_curve(&ox, &oy, static_cast<float>(t.curve_l));
+        response_curve(&ox, &oy, static_cast<float>(t.curve));
         if (mag(ox, oy) >= best_l) {
             best_l = mag(ox, oy);
             next.lx = ox;
@@ -153,7 +152,7 @@ void device_tick(Ctx &ctx, void *p, uint64_t now_us) {
         }
         radial_deadzone(rx, ry, static_cast<float>(t.dz_r), static_cast<float>(t.outer_r), &ox,
                         &oy);
-        response_curve(&ox, &oy, static_cast<float>(t.curve_r));
+        response_curve(&ox, &oy, static_cast<float>(t.curve));
         if (mag(ox, oy) >= best_r) {
             best_r = mag(ox, oy);
             next.rx = ox;

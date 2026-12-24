@@ -54,8 +54,9 @@
  *      instead of standing and restarting. The cadence is the same either way; without host
  *      support the walk logs once and sends plain moves (Measure.seamless_sent counts the bit).
  *   5. Walk/run: deflection >= walk.run_on runs, below walk.run_off walks again, walk.always_run
- *      always runs, and so does the game's Preferences > Running when walk.run_source = game_pref
- *      (pref_run, T2.2: as a plain mouse click; no Shift on the pad, so it always runs); never when
+ *      always runs. With walk.run_source = game_pref and the game's Preferences > Running on
+ *      (T2.2), the band is walk.pref_run_on/off instead (F3): a light push walks, a fuller push
+ *      runs, the mouse's Shift-click-walks inverted onto deflection; never when
  * the host clears FGP_PF_CAN_RUN (sneaking without the game's permission, crippled, overloaded: W01
  * pitfall 2, a run would end sneaking). The run request is FGP_MOVE_RUN in arg2; the host's own
  * walk/run rules still decide the gait (an adapter copy of them gates FGP_PF_CAN_RUN, T3.1 §2).
@@ -128,7 +129,8 @@ int32_t query_pref_running(Ctx &ctx);
 /** True only when walk.run_source = game_pref and the game's Running preference is on, the
  *  preference that makes a plain mouse move click run (engine game_mouse.cc:1081-1093). Asks the
  *  host only with game_pref; an unknown answer is false (deflection rules). The FGP_PF_CAN_RUN
- *  gate is the caller's (decide_run, dest.cc). */
+ *  gate is the caller's. Used by the combat destination commit (dest.cc), which has no
+ *  deflection; stick-walk uses the walk.pref_run_on/off band instead. */
 bool pref_run(Ctx &ctx);
 
 /** Absolute difference of two angles in degrees, 0..180. */

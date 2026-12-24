@@ -9,7 +9,8 @@
  *   - all connected slots merge into one input (buttons OR, the larger stick deflection, the
  *     larger trigger travel)
  *   - radial inner/outer deadzones per stick, rescaled so the live range is 0..1, then the
- *     rescaled magnitude raised to stick.l/r.curve (direction kept; 1 = linear)
+ *     rescaled magnitude raised to stick.curve, one exponent for both sticks (direction kept;
+ *     1 = linear)
  *   - analog to digital with hysteresis: triggers (trigger.engage/release) and the four menu
  *     directions of the left stick (stick.menu_engage/release)
  *   - the glyph family follows the pad that was used last. Sub-deadzone input never counts as
@@ -18,7 +19,7 @@
  *     reset hooks (ResetReason::Disconnect)
  *
  * Tunables: stick.l.deadzone, stick.r.deadzone, stick.l.outer_deadzone, stick.r.outer_deadzone,
- * stick.l.curve, stick.r.curve, stick.menu_engage, stick.menu_release, trigger.engage,
+ * stick.curve, stick.menu_engage, stick.menu_release, trigger.engage,
  * trigger.release.
  *
  * Module `device` runs first in the pipeline. While the script device is active it replaces

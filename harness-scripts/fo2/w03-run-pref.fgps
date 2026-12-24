@@ -5,7 +5,8 @@
 #   FGP_USER_DIR=/tmp/t22-user fo-dev-run -g fallout2 -L fo2/arroyo-temple -l 1 -t 240 -x <this> -o <dir>
 # The dev dir's fallout2.cfg must have [preferences] running=0 (today it does; fallout1in2/fallout2.cfg has running=1,
 # see the other game's w03-run-pref). The script does not change it: the first expect fails if it
-# differs. Mechanical checks: a light push (0.5) walks with walk.run_source = deflection and
+# differs. (F3: the value that counts is the save's, loadsave.cc:283 preferencesLoad; the fixture
+# save matches the dev dir.) Mechanical checks: a light push (0.5) walks with walk.run_source = deflection and
 # still walks with game_pref (Preferences > Running off, as a plain mouse click); no
 # bounds violation, no stuck state.
 profile fo2

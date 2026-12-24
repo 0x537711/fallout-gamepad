@@ -321,7 +321,7 @@ tools/fgp-validate.cc, tools/fo-dev-run (extended), tools/build_glyphs.py, tools
 - All pads feed one input state (single player). The glyph family follows the last pad used.
 - Deck detection: VID `0x28DE`, the physical device scored above Steam's virtual pad, plus the `SteamDeck=1` env.
 - Radial inner/outer deadzones per stick (tunables `stick.l.deadzone` …) are applied here.
-- After the deadzone rescale, the magnitude is raised to the per-stick response exponent (`stick.l.curve`, `stick.r.curve`, default 1.0 = linear; direction kept). Every consumer and every threshold (menu directions, run, select, radial) sees the curved value; the activity/drift rule and the pointer arbiter stay on raw input.
+- After the deadzone rescale, the magnitude is raised to the response exponent `stick.curve`, one value for both sticks (default 1.0 = linear; direction kept; F3). The old per-stick keys `stick.l.curve` / `stick.r.curve` are aliases of it: within one file or preset the key beats an alias and `stick.l.curve` beats `stick.r.curve` whatever their order (`name_rank` in `src/tuning/tunables.cc`, the losing name is logged), and a save writes `stick.curve` only. Every consumer and every threshold (menu directions, run, select, radial) sees the curved value; the activity/drift rule and the pointer arbiter stay on raw input.
 - Analog-to-digital conversion uses hysteresis. Triggers engage at 0.35 and release at 0.20; menu stick directions engage at 0.5 and release at 0.35. All are tunables.
 - A disconnect releases everything and shows the toast.
 
@@ -693,7 +693,7 @@ UX §1.3 contract. All values are `walk.*` tunables.
 1. **Projection.** Each update projects a screen point `walk.lookahead_hexes` (4) hex-widths from the player's screen position along the stick angle, and converts it with `screen_to_tile`.
 2. **Validity.** `query_tile`: walkable **and** `in_scroll_bounds` (the clamp uses the scrollable area, not the current view, so walking works while the camera is panned away). Otherwise shorten hex by hex along the ray. If nothing is valid → `STOP_MOVE`.
 3. **Detour limit.** `query_path`: reject if `length > walk.detour_factor (1.5) × straight + walk.detour_add (2)`. Then try the two rays at ±`walk.slide_deg` (≤ 60°) for a wall-slide. Otherwise stop.
-4. **Re-issue cadence.** Issue `MOVE_TO_TILE(run = deflection ≥ walk.run_on (0.75), release at walk.run_off (0.65), or Always run, or the game's Running preference when walk.run_source = game_pref (query_int "prefs.running", asked once per tick and only then); never run when sneaking forbids it)` when:
+4. **Re-issue cadence.** Issue `MOVE_TO_TILE(run = deflection ≥ walk.run_on (0.75), release at walk.run_off (0.65), or Always run; with walk.run_source = game_pref and the game's Running preference on (query_int "prefs.running", asked once per tick and only then) the band is walk.pref_run_on (0.35) / walk.pref_run_off (0.25) instead, so a light push walks and a fuller one runs (F3, the mouse's Shift inverted onto deflection); never run when sneaking forbids it)` when:
    - no move is running, or
    - the angle changed by > `walk.reissue_deg` (20°), or
    - ≤ `walk.reissue_remaining_hexes` (2) remain, or

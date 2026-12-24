@@ -118,8 +118,8 @@ Source of truth for behaviour: [`../design/ux-spec.md`](../design/ux-spec.md) v4
 | T1.4 | **done**: the right stick waits for neutral after every release-all and after a wheel closes; `harness-scripts/fo2/t14-rs-neutral.fgps` | `aacb9e6`, `a198227` |
 | T1.5 | **done**: enemy-turn soak `harness-scripts/{fo2,fo1in2}/soak-enemy-turns.fgps`, debug counters `modules.context.entered`, `report.release_all`. Finding: the library does not tick during enemy turns, so `combat.wait` is never entered | `7ba658d` |
 | T1.6 | **done**: `frame_check` compares the composited output with the raw frame; `harness-scripts/fo2/frame-check.fgps` (run with `fo-dev-run -w`, B4) | `9131ff2` |
-| T2.1 | **done**: stick response curves `stick.l.curve` / `stick.r.curve` (default 1.0) | `4073967` |
-| T2.2 | **done**: `walk.run_source` (`deflection` default, or `game_pref`); `harness-scripts/{fo2,fo1in2}/w03-run-pref.fgps` | `daa3357`; fork `dev/prefs-running-query` (merged) |
+| T2.1 | **done**: stick response curve, default 1.0; F3: one shared `stick.curve` (old `stick.l.curve` / `stick.r.curve` read as aliases) | `4073967`, F3 |
+| T2.2 | **done**: `walk.run_source` (`deflection` default, or `game_pref`); `harness-scripts/{fo2,fo1in2}/w03-run-pref.fgps`. F3: with the preference on a light push walks (`walk.pref_run_on/off`); `fo2/w04-run-pref-on.fgps` | `daa3357`; fork `dev/prefs-running-query` (merged) |
 | T2.3 | **done**: `cycle.empty_loot` off / demote / skip (default off); choose-audit reach gate | `7cd44f3`, `fb843de`, `620450c` |
 | T2.4 | **done**: host notices as toasts (`overlay.host_notices`); first producer the level-up editor's refusal reason; `harness-scripts/{fo2,fo1in2}/chareditor-refusal.fgps` | `0c19e2f`; fork `dev/editor-refusal-toast` (merged) |
 | T2.5 | **done**: the adapter's player-visible text in the fork's `gamepad.msg` (architecture §4) | `aeb0825`; fork `dev/gamepad-msg` (merged) |

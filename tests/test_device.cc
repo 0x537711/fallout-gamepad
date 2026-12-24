@@ -98,8 +98,7 @@ TEST_CASE("radial deadzone rescales inner..outer to 0..1") {
 
 TEST_CASE("curve: 1.0 is bit-identical to the linear rescale") {
     Rig r;
-    REQUIRE(r.tun("stick.l.curve") == 1.0);
-    REQUIRE(r.tun("stick.r.curve") == 1.0);
+    REQUIRE(r.tun("stick.curve") == 1.0);
     REQUIRE(fgp_tunable_set(r.ctx, "stick.l.deadzone", 0.15) == FGP_OK);
     REQUIRE(fgp_tunable_set(r.ctx, "stick.r.deadzone", 0.15) == FGP_OK);
     REQUIRE(fgp_tunable_set(r.ctx, "stick.l.outer_deadzone", 0.97) == FGP_OK);
@@ -191,10 +190,9 @@ TEST_CASE("curve: 2.0 at half the rescaled range gives a quarter, direction kept
     CHECK(y == -0.654321f);
 }
 
-TEST_CASE("curve: per stick, and judged before the menu threshold") {
+TEST_CASE("curve: one shared exponent for both sticks, judged before the menu threshold") {
     Rig r;
-    REQUIRE(fgp_tunable_set(r.ctx, "stick.l.curve", 2.0) == FGP_OK);
-    REQUIRE(fgp_tunable_set(r.ctx, "stick.r.curve", 1.0) == FGP_OK);
+    REQUIRE(fgp_tunable_set(r.ctx, "stick.curve", 2.0) == FGP_OK);
     REQUIRE(fgp_tunable_set(r.ctx, "stick.menu_engage", 0.5) == FGP_OK);
     const float dz = static_cast<float>(r.tun("stick.l.deadzone"));
     const float outer = static_cast<float>(r.tun("stick.l.outer_deadzone"));
@@ -208,8 +206,16 @@ TEST_CASE("curve: per stick, and judged before the menu threshold") {
     CHECK(in.lx == doctest::Approx(0.36f).epsilon(1e-4));
     CHECK(in.ly == 0.0f);
     CHECK((in.menu_dirs & dev::kMenuRight) == 0);
-    CHECK(in.rx == doctest::Approx(0.6f).epsilon(1e-4));
+    CHECK(in.rx == doctest::Approx(0.36f).epsilon(1e-4)); /* the same curve on the right stick */
     CHECK(in.ry == 0.0f);
+
+    /* the old per-stick names reach the shared exponent (F3 back-compat) */
+    REQUIRE(fgp_tunable_set(r.ctx, "stick.r.curve", 1.0) == FGP_OK);
+    CHECK(r.tun("stick.curve") == 1.0);
+    r.feed(0, d);
+    const dev::Input &lin = r.poll();
+    CHECK(lin.lx == doctest::Approx(0.6f).epsilon(1e-4));
+    CHECK(lin.rx == doctest::Approx(0.6f).epsilon(1e-4));
 }
 
 TEST_CASE("hysteresis helper") {

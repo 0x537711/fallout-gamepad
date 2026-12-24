@@ -130,7 +130,7 @@ The one thing walk cannot do is stop on one exact hex; it stops within a hex of 
 | No detours | Reject a path longer than 1.5× the straight-line distance plus 2 hexes. Pushing into a wall must not send the character round the building. Try the two neighbouring hex directions within 60° of the stick for a wall-slide; otherwise stop. |
 | Re-issue cadence | Do not re-issue every frame. Issue a new destination when no move is running, when the stick angle has changed by more than 20°, when two or fewer hexes of the current path remain, or when walk/run changes. Minimum 120 ms between issues. |
 | Release | Letting go stops the character at the **next hex**. Overshoot is measured in hexes and reported (step 1 below). |
-| Walk and run | Deflection below 0.75 walks; at or above 0.75 runs (release at 0.65). Sneaking never runs unless the game allows it. Option: *Always run*, or the game's Running preference (`walk.run_source` = `game_pref`: with Preferences → Running on, the pad always runs, as a plain mouse click does; default `deflection`). |
+| Walk and run | Deflection below 0.75 walks; at or above 0.75 runs (release at 0.65). Sneaking never runs unless the game allows it. Option: *Always run*, or the game's Running preference (`walk.run_source` = `game_pref`: with Preferences → Running on, the run band moves down to `walk.pref_run_on`/`walk.pref_run_off` (0.35 / 0.25), so a light push still walks and a fuller push runs, the mouse's Shift-click-walks inverted onto deflection; with it off, as `deflection`; default `deflection`). |
 | Camera | The camera follows the player inside a central dead box (about 100×75 px at 640×480). Native scroll limits are respected. Hold LT suspends following (§4.3, camera rules). |
 | Exit grids | Walking onto an exit grid leaves the map, as a click would. Exit grids are also focusable ("A Leave to Wasteland"). No exit-grid guard (owner decision, 2026-12-19): walking into an exit leaves, as with the mouse. The session report counts map changes during stick-walk, so it can be revisited if accidental exits happen in play. |
 | Interrupts | Any screen, dialogue or combat start stops walking. The sticks must return to neutral before they count in the new context (both sticks: a right stick held through a screen never starts a browse). Held triggers count again only once released. |
@@ -1139,7 +1139,7 @@ Every way the original games use the mouse, and its gamepad path. No row relies 
 | Original mouse interaction | Gamepad path |
 |---|---|
 | Click a hex to walk there | Walk with LS |
-| Shift-click to run | Push the stick past 0.75; *Always run* option, or the game's Running preference (`walk.run_source`) |
+| Shift-click to run | Push the stick past 0.75; *Always run* option, or the game's Running preference (`walk.run_source`: with it on, a push past 0.35 runs and a light push walks, as Shift-click walks) |
 | Walk to one exact hex | Hold Y to enter combat mode, choose the destination hex, A; hold Y to leave |
 | Click an object for its default action | Walk up to it (automatic focus), or step to it with D-pad ←/→, or point the right stick at it; then A |
 | Hold-click for the action menu | Hold A (left stick steers) or hold RB (right stick steers): action wheel |
@@ -1382,9 +1382,9 @@ Everything here lives in Controller settings (Options, Y) and is stored in the u
 | **Sticks** | Inner deadzone, per stick | 0.15 | 0.05–0.40, wheel. A live test picture shows raw and filtered input, so drift is visible |
 | | Outer deadzone | 0.97 | 0.80–1.00, for worn sticks that no longer reach the edge |
 | | Destination step rate (combat) | 12 hexes/s at full push | 4–20 |
-| | Stick response curve, per stick (`stick.l.curve`, `stick.r.curve`) | 1.0 (linear) | 1.0–3.0; applies to every stick use; thresholds are judged on the curved value |
+| | Stick response curve, one for both sticks (`stick.curve`; the old per-stick keys `stick.l.curve` / `stick.r.curve` are read as aliases, the left one winning when a file has both) | 1.0 (linear) | 1.0–3.0; applies to every stick use; thresholds are judged on the curved value |
 | | Camera pan speed (LT + LS) | 1.0 | 0.4–2.5 |
-| | Run threshold | 0.75 | 0.4–0.95; *Always run* on/off; or the game's Running preference (`walk.run_source`: `deflection` / `game_pref`) |
+| | Run threshold | 0.75 | 0.4–0.95; *Always run* on/off; or the game's Running preference (`walk.run_source`: `deflection` / `game_pref`); with `game_pref` and the preference on, `walk.pref_run_on` 0.35 (0–0.95) and `walk.pref_run_off` 0.25 (0 = always run) |
 | | Seamless re-issue (`walk.seamless`) | Off | On: a re-issue while walking continues the running walk cycle in place (no standing frame between hexes; needs the host's `move.seamless`). The default is the owner's call (T3.1) |
 | | Invert camera X / Y | Off | |
 | **Triggers** | Engage / release threshold | 0.35 / 0.20 | For hair triggers and digital triggers |

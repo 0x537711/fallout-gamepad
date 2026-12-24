@@ -11,6 +11,7 @@
 #include "core/ctx_internal.h"
 #include "fake_host/hex_world.h"
 #include "fallout_gamepad/fallout_gamepad.h"
+#include "tuning/tunables.h"
 #include "world/lattice.h"
 #include "world/walk.h"
 
@@ -718,7 +719,16 @@ std::string state_json(fgp_ctx *ctx) {
 }
 } // namespace
 
-TEST_CASE("walk: run source game_pref runs on the game's preference, deflection ignores it") {
+namespace {
+/* the raw push that rescales to deflection `d` through the left stick's deadzones */
+double raw_for(WalkRig &r, double d) {
+    const double dz = fgp::tunables::get(*r.ctx, "stick.l.deadzone", 0.0);
+    const double outer = fgp::tunables::get(*r.ctx, "stick.l.outer_deadzone", 1.0);
+    return dz + d * (outer - dz);
+}
+} // namespace
+
+TEST_CASE("walk: run source game_pref uses the game's preference, deflection ignores it") {
     SUBCASE("(a) deflection ignores the preference") {
         WalkRig r;
         r.w.pref_running = 1;
@@ -731,19 +741,79 @@ TEST_CASE("walk: run source game_pref runs on the game's preference, deflection 
         CHECK(s.find("\"run_source\":\"deflection\"") != std::string::npos);
         CHECK(s.find("\"pref_running\":-1") != std::string::npos);
     }
-    SUBCASE("(b) game_pref with the preference on runs at a light push") {
+    SUBCASE("(b) game_pref with the preference on: a light push walks, a fuller one runs") {
+        /* F3: the band moves to walk.pref_run_on/off (0.35 / 0.25), Shift inverted */
         WalkRig r;
         r.set("walk.run_source", 1);
         r.w.pref_running = 1;
-        r.push(0, 0.5);
+        const double on = fgp::tunables::get(*r.ctx, "walk.pref_run_on", -1);
+        const double off = fgp::tunables::get(*r.ctx, "walk.pref_run_off", -1);
+        REQUIRE(on == doctest::Approx(0.35));
+        REQUIRE(off == doctest::Approx(0.25));
+        r.push(0, raw_for(r, 0.2)); /* light: below pref_run_off */
+        r.tick();
+        REQUIRE(!r.moves().empty());
+        CHECK(r.moves().back().cmd.arg2 == 0);
+        REQUIRE(!r.issues.empty());
+        CHECK_FALSE(r.issues.back().run);
+        std::string s = state_json(r.ctx);
+        CHECK(s.find("\"run_source\":\"game_pref\"") != std::string::npos);
+        CHECK(s.find("\"pref_running\":1") != std::string::npos);
+        CHECK(s.find("\"run_on\":0.35") != std::string::npos);
+        CHECK(s.find("\"run_off\":0.25") != std::string::npos);
+        r.run(200);
+        r.push(0, raw_for(r, 0.3)); /* between off and on, from walking: still walks */
+        r.run(300);
+        CHECK(r.moves().back().cmd.arg2 == 0);
+        /* each change lands within one hex wait (walk.reissue_hex_wait_ms) */
+        r.push(0, raw_for(r, 0.5)); /* >= pref_run_on, well below walk.run_on (0.75) */
+        size_t before = r.issues.size();
+        r.run(800);
+        CHECK(r.moves().back().cmd.arg2 == 1);
+        bool run_why = false;
+        for (size_t i = before; i < r.issues.size(); ++i)
+            run_why = run_why || (r.issues[i].why == wk::Why::Run && r.issues[i].run);
+        CHECK(run_why);
+        r.push(0, raw_for(r, 0.3)); /* between off and on, from running: still runs */
+        r.run(800);
+        CHECK(r.moves().back().cmd.arg2 == 1);
+        r.push(0, raw_for(r, 0.2)); /* below pref_run_off: walks again */
+        r.run(800);
+        CHECK(r.moves().back().cmd.arg2 == 0);
+        r.push(0, 1.0); /* full push runs */
+        r.run(800);
+        CHECK(r.moves().back().cmd.arg2 == 1);
+        CHECK(r.m().stuck == 0);
+    }
+    SUBCASE("(b2) game_pref, preference on, pref band 0/0: always runs (the T2.2 behaviour)") {
+        WalkRig r;
+        r.set("walk.run_source", 1);
+        r.set("walk.pref_run_off", 0);
+        r.set("walk.pref_run_on", 0);
+        r.w.pref_running = 1;
+        r.push(0, raw_for(r, 0.1));
+        r.run(300);
+        REQUIRE(!r.moves().empty());
+        for (const auto &p : r.moves())
+            CHECK(p.cmd.arg2 == 1);
+    }
+    SUBCASE("(b3) game_pref, preference on: walk.always_run still wins") {
+        WalkRig r;
+        r.set("walk.run_source", 1);
+        r.set("walk.always_run", 1);
+        r.w.pref_running = 1;
+        r.push(0, raw_for(r, 0.1));
         r.tick();
         REQUIRE(!r.moves().empty());
         CHECK(r.moves().back().cmd.arg2 == 1);
-        REQUIRE(!r.issues.empty());
-        CHECK(r.issues.back().run);
-        const std::string s = state_json(r.ctx);
-        CHECK(s.find("\"run_source\":\"game_pref\"") != std::string::npos);
-        CHECK(s.find("\"pref_running\":1") != std::string::npos);
+    }
+    SUBCASE("(b4) the pref band leaves deflection mode alone") {
+        WalkRig r;
+        r.w.pref_running = 1;
+        r.set("walk.pref_run_on", 0.1);
+        r.set("walk.pref_run_off", 0.05);
+        check_deflection_hysteresis(r);
+        CHECK(state_json(r.ctx).find("\"run_on\":0.75") != std::string::npos);
     }
     SUBCASE("(c) game_pref with the preference off: deflection hysteresis") {
         WalkRig r;

@@ -46,7 +46,8 @@ TEST_CASE("every UX-listed key is registered") {
         /* §1.3 stick-walk contract (arch §3.8) */
         "walk.lookahead_hexes", "walk.detour_factor", "walk.detour_add", "walk.slide_deg",
         "walk.reissue_deg", "walk.reissue_remaining_hexes", "walk.min_issue_ms", "walk.run_on",
-        "walk.run_off", "walk.always_run", "walk.run_source", "walk.seamless",
+        "walk.run_off", "walk.always_run", "walk.run_source", "walk.pref_run_on",
+        "walk.pref_run_off", "walk.seamless",
         /* §4.3 ambient pick */
         "ambient.enabled", "ambient.radius_hexes", "ambient.angle_penalty_hexes",
         "ambient.switch_margin_hexes", "ambient.switch_ms", "ambient.press_guard_ms",
@@ -69,11 +70,10 @@ TEST_CASE("every UX-listed key is registered") {
         "combat.ground_target", "combat.approach_panel", "overlay.glyph_set", "rumble.strength",
         /* §7 sticks, triggers, hold versus toggle, timing, camera */
         "stick.l.deadzone", "stick.r.deadzone", "stick.l.outer_deadzone", "stick.r.outer_deadzone",
-        "stick.l.curve", "stick.r.curve", "stick.menu_engage", "stick.menu_release",
-        "camera.invert_x", "camera.invert_y", "hold.radial_mode", "hold.action_wheel_ms",
-        "hold.camera_mode", "hold.end_turn_mode", "hold.aimed_shot_on_hold", "hold.sneak_mode",
-        "guard.movie_skip_mode", "guard.movie_skip_hold_ms", "camera.return_mode",
-        "camera.recenter_on_turn"};
+        "stick.curve", "stick.menu_engage", "stick.menu_release", "camera.invert_x",
+        "camera.invert_y", "hold.radial_mode", "hold.action_wheel_ms", "hold.camera_mode",
+        "hold.end_turn_mode", "hold.aimed_shot_on_hold", "hold.sneak_mode", "guard.movie_skip_mode",
+        "guard.movie_skip_hold_ms", "camera.return_mode", "camera.recenter_on_turn"};
     Host h;
     fgp_ctx *ctx = cfgtest::create(&h);
     REQUIRE(ctx);
@@ -116,26 +116,101 @@ TEST_CASE("defaults, types, aliases and metadata") {
     CHECK(fgp::tunables::get(*ctx, "not.declared", 7.5) == 7.5);
     CHECK(h.logged("'not.declared' is not declared"));
 
-    /* stick response curves: linear by default (T2.1) */
-    CHECK(tget(ctx, "stick.l.curve") == 1.0);
-    CHECK(tget(ctx, "stick.r.curve") == 1.0);
-    i = fgp::tunables::find(*ctx, "stick.l.curve");
+    /* one shared stick response curve, linear by default (T2.1, F3); the old per-stick names
+     * are its aliases */
+    CHECK(tget(ctx, "stick.curve") == 1.0);
+    i = fgp::tunables::find(*ctx, "stick.curve");
     REQUIRE(i >= 0);
     CHECK(fgp::tunables::def(*ctx, i)->unit == "exponent");
     CHECK(fgp::tunables::def(*ctx, i)->group == "stick");
+    CHECK(fgp::tunables::find(*ctx, "stick.l.curve") == i);
+    CHECK(fgp::tunables::find(*ctx, "stick.r.curve") == i);
+    /* the game_pref walk/run band (F3): the normal band mirrored */
+    CHECK(tget(ctx, "walk.pref_run_on") == doctest::Approx(0.35));
+    CHECK(tget(ctx, "walk.pref_run_off") == doctest::Approx(0.25));
+    i = fgp::tunables::find(*ctx, "walk.pref_run_off");
+    REQUIRE(i >= 0);
+    CHECK(fgp::tunables::def(*ctx, i)->hi_ref == "walk.pref_run_on");
     fgp_destroy(ctx);
 
     /* and clamped to 1..3 from the user file */
     Host h2;
-    h2.put("fallout-gamepad-tuning.json",
-           "{\"tunables\": {\"stick.l.curve\": 4.5, \"stick.r.curve\": 0.5}}", 1);
+    h2.put("fallout-gamepad-tuning.json", "{\"tunables\": {\"stick.curve\": 4.5}}", 1);
     ctx = cfgtest::create(&h2);
     REQUIRE(ctx);
-    CHECK(tget(ctx, "stick.l.curve") == doctest::Approx(3.0));
-    CHECK(tget(ctx, "stick.r.curve") == doctest::Approx(1.0));
+    CHECK(tget(ctx, "stick.curve") == doctest::Approx(3.0));
     INFO(h2.dump_log());
-    CHECK(h2.logged_all({"stick.l.curve", "fallout-gamepad-tuning.json", "clamped to 3"}));
+    CHECK(h2.logged_all({"stick.curve", "fallout-gamepad-tuning.json", "clamped to 3"}));
     fgp_destroy(ctx);
+}
+
+TEST_CASE("tunables: old per-stick curve keys map to stick.curve (F3 back-compat)") {
+    struct Case {
+        const char *name, *json;
+        double want;
+        bool warn;
+    };
+    const Case cases[] = {
+        {"left only", "{\"stick.l.curve\": 2.0}", 2.0, false},
+        {"right only", "{\"stick.r.curve\": 1.5}", 1.5, false},
+        {"both, left first", "{\"stick.l.curve\": 2.0, \"stick.r.curve\": 1.5}", 2.0, true},
+        {"both, right first", "{\"stick.r.curve\": 1.5, \"stick.l.curve\": 2.0}", 2.0, true},
+        {"new key beats an old one after it", "{\"stick.curve\": 2.5, \"stick.l.curve\": 2.0}", 2.5,
+         true},
+        {"new key beats an old one before it", "{\"stick.r.curve\": 1.5, \"stick.curve\": 2.5}",
+         2.5, true},
+        {"both equal", "{\"stick.l.curve\": 2.0, \"stick.r.curve\": 2.0}", 2.0, true},
+    };
+    for (const Case &c : cases) {
+        CAPTURE(c.name);
+        Host h;
+        h.put("fallout-gamepad-tuning.json", std::string("{\"tunables\": ") + c.json + "}", 1);
+        fgp_ctx *ctx = cfgtest::create(&h);
+        REQUIRE(ctx);
+        CHECK(tget(ctx, "stick.curve") == doctest::Approx(c.want));
+        CHECK(tget(ctx, "stick.l.curve") == doctest::Approx(c.want)); /* alias reads it too */
+        INFO(h.dump_log());
+        CHECK(h.logged("in the same file sets 'stick.curve'") == c.warn);
+        fgp_destroy(ctx);
+    }
+
+    /* across layers the later layer still wins, whatever name it uses */
+    Host h;
+    h.put("fallout-gamepad.json", "{\"tunables\": {\"stick.curve\": 2.5}}", 1);
+    h.put("fallout-gamepad-tuning.json", "{\"tunables\": {\"stick.r.curve\": 1.5}}", 1);
+    fgp_ctx *ctx = cfgtest::create(&h);
+    REQUIRE(ctx);
+    CHECK(tget(ctx, "stick.curve") == doctest::Approx(1.5));
+    CHECK_FALSE(h.logged("in the same file"));
+
+    /* presets: the same rule */
+    h.put("presets/old-curves.json",
+          "{\"name\": \"old-curves\", \"values\": "
+          "{\"stick.r.curve\": 1.2, \"stick.l.curve\": 2.2}}",
+          1);
+    CHECK(fgp_preset_apply(ctx, "old-curves") == FGP_OK);
+    CHECK(tget(ctx, "stick.curve") == doctest::Approx(2.2));
+    CHECK(h.logged_all({"old-curves.json", "'stick.r.curve' ignored", "'stick.l.curve'"}));
+
+    /* fgp_tunable_set through an old name sets the shared value */
+    CHECK(fgp_tunable_set(ctx, "stick.r.curve", 1.8) == FGP_OK);
+    CHECK(tget(ctx, "stick.curve") == doctest::Approx(1.8));
+    fgp_destroy(ctx);
+}
+
+TEST_CASE("tunables: saving a file with the old curve keys writes stick.curve only") {
+    bindtest::Rig r({}, true, "/user");
+    r.fh.set_file(fgp::config::kUserTuningFile,
+                  "{\"tunables\": {\"stick.l.curve\": 2.0, \"stick.r.curve\": 1.5}}", 1);
+    r.run(1500); /* hot reload poll */
+    CHECK(tget(r.ctx, "stick.curve") == doctest::Approx(2.0));
+    std::string err;
+    REQUIRE(fgp::tunables::save_user_file(*r.ctx, nullptr, &err));
+    const std::string &out = r.fh.files[fgp::config::kUserTuningFile].data;
+    INFO(out);
+    CHECK(contains(out, "\"stick.curve\""));
+    CHECK_FALSE(contains(out, "stick.l.curve"));
+    CHECK_FALSE(contains(out, "stick.r.curve"));
 }
 
 TEST_CASE("out-of-range values are clamped with a log line") {

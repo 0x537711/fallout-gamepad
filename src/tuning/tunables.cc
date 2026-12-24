@@ -356,6 +356,41 @@ int find_in(const std::vector<Entry> &e, const char *key) {
     return -1;
 }
 
+/* Rank of the name a document used for tunable `d`: 0 the key, 1 + position for an alias. In one
+ * document a better-ranked name wins whatever its place in the file (F3: an old file with both
+ * stick.l.curve and stick.r.curve maps to stick.curve from stick.l.curve). */
+int name_rank(const Def &d, const char *name) {
+    if (d.key == name)
+        return 0;
+    for (size_t i = 0; i < d.aliases.size(); ++i)
+        if (d.aliases[i] == name)
+            return static_cast<int>(i) + 1;
+    return 0;
+}
+
+/* Per-document name arbitration: true when `name` may set entry `idx` (no better-ranked name of it
+ * came earlier in this document); logs the loser of a clash. */
+bool name_wins(Ctx &ctx, const char *origin, const Def &d, const char *name, size_t idx,
+               std::vector<int> *best, std::vector<std::string> *best_name) {
+    const int r = name_rank(d, name);
+    if (best->size() <= idx) {
+        best->resize(idx + 1, -1);
+        best_name->resize(idx + 1);
+    }
+    int &b = (*best)[idx];
+    if (b >= 0 && r > b) {
+        logf(ctx, FGP_LOG_WARN, "%s: '%s' ignored: '%s' in the same file sets '%s'", origin, name,
+             (*best_name)[idx].c_str(), d.key.c_str());
+        return false;
+    }
+    if (b >= 0 && r < b)
+        logf(ctx, FGP_LOG_WARN, "%s: '%s' ignored: '%s' in the same file sets '%s'", origin,
+             (*best_name)[idx].c_str(), name, d.key.c_str());
+    b = r;
+    (*best_name)[idx] = name;
+    return true;
+}
+
 /* Implicit bounds of non-numeric types. */
 void type_bounds(const Entry &en, double *lo, double *hi) {
     switch (en.d.type) {
@@ -513,6 +548,8 @@ void rebuild(Ctx &ctx, State &st) {
                      .c_str());
             continue;
         }
+        std::vector<int> best;
+        std::vector<std::string> best_name;
         for (const cJSON *v = vals->child; v; v = v->next) {
             std::string path = json::member("$.tunables", v->string);
             int idx = find_in(next, v->string);
@@ -529,6 +566,9 @@ void rebuild(Ctx &ctx, State &st) {
                      json::where(origin, path, "%s", why.c_str()).c_str());
                 continue;
             }
+            if (!name_wins(ctx, origin, en.d, v->string, static_cast<size_t>(idx), &best,
+                           &best_name))
+                continue;
             en.layered = x;
             en.source = doc.origin;
             if (doc.layer != config::Layer::UserTuning)
@@ -617,6 +657,8 @@ int apply_preset_in(Ctx &ctx, State &st, const char *name) {
     }
     /* Validate everything first, so a broken preset changes nothing. */
     std::vector<std::pair<int, double>> sets;
+    std::vector<int> best;
+    std::vector<std::string> best_name;
     for (const cJSON *v = vals->child; v; v = v->next) {
         std::string path = json::member("$.values", v->string);
         int idx = find_in(st.e, v->string);
@@ -632,6 +674,9 @@ int apply_preset_in(Ctx &ctx, State &st, const char *name) {
             cJSON_Delete(root);
             return fail(ctx, FGP_E_PARSE, "fgp_preset_apply: %s", w.c_str());
         }
+        if (!name_wins(ctx, origin.c_str(), st.e[static_cast<size_t>(idx)].d, v->string,
+                       static_cast<size_t>(idx), &best, &best_name))
+            continue;
         sets.emplace_back(idx, x);
     }
     cJSON_Delete(root);

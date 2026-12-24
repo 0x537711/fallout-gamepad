@@ -5,9 +5,10 @@
 #   FGP_USER_DIR=/tmp/t22-user fo-dev-run -g fallout1in2 -L fo1in2/vault13 -l 1 -t 240 -x <this> -o <dir>
 # The dev dir's fallout2.cfg must have [preferences] running=1 (today it does; fallout2/fallout2.cfg has running=0,
 # see the other game's w03-run-pref). The script does not change it: the first expect fails if it
-# differs. Mechanical checks: a light push (0.5) walks with walk.run_source = deflection and
-# runs with game_pref (Preferences > Running on, as a plain mouse click); no
-# bounds violation, no stuck state.
+# differs. (F3: the value that counts is the save's, loadsave.cc:283 preferencesLoad; the fixture
+# save matches the dev dir.) Mechanical checks: a light push (0.5) walks with walk.run_source = deflection and
+# runs with game_pref (Preferences > Running on: 0.5 rescales to about 0.43, past walk.pref_run_on
+# 0.35, F3; a lighter push would walk, see fo2/w04-run-pref-on); no bounds violation, no stuck state.
 profile fo1in2
 timeout 240s
 wait_until screen=mainmenu 90s

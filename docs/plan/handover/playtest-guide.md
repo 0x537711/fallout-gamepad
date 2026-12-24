@@ -33,7 +33,7 @@ in-game **Controls help** page (section 3) lists the same bindings for the layou
 
 | Input | Does |
 |---|---|
-| Left stick | Walk (run at full deflection, or always when `walk.run_source` = `game_pref` and Preferences → Running is on). Stops at the next hex on release |
+| Left stick | Walk (run at full deflection; when `walk.run_source` = `game_pref` and Preferences → Running is on, only a light push walks and past `walk.pref_run_on` (0.35) it runs). Stops at the next hex on release |
 | Right stick (a bare push) | Browse things by direction: the thing that way lights up; let the stick centre to choose it. D-pad ←/→ page the groups while it points; B cancels |
 | D-pad ← / → | Step the focus to the previous / next thing |
 | Hold LB + D-pad ← / → | Step only through lootables (containers and corpses with loot, ground items), "n / m" over lootables; none: "Nothing to loot". **Needs the next pin bump** (library `ded5088`) |
@@ -95,9 +95,11 @@ stop, X town map, B cancel. LT does nothing yet.
 **Open:** Menu (tap) on the map → Options → **Y** (Controller settings) → **Tuning...**
 
 - Sections: *presets*, then one section per group (walk, camera, select, stick, hold, and so on).
-  Each group has *Reset group*. New since the last version of this guide: `stick.l.curve` /
-  `stick.r.curve` (response exponent, 1 = linear), `walk.run_source`, `cycle.empty_loot` (empty
-  unlocked containers when stepping: off / demote / skip; a locked one never counts as empty), `combat.approach_panel`, `overlay.host_notices`,
+  Each group has *Reset group*. New since the last version of this guide: `stick.curve`
+  (response exponent of both sticks, 1 = linear; replaces `stick.l.curve` / `stick.r.curve`, which
+  old files may still carry), `walk.run_source`, `walk.pref_run_on` / `walk.pref_run_off`,
+  `cycle.empty_loot` (empty unlocked containers when stepping: off / demote / skip; a locked one
+  never counts as empty), `combat.approach_panel`, `overlay.host_notices`,
   `walk.seamless`.
 - **Changes are live.** Change a value, close the page, play.
 - **Presets:** `walk-short`, `walk-medium`, `walk-long` (walk look-ahead values; starting points to

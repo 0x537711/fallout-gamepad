@@ -341,7 +341,7 @@ const WHEELROWS=(combat)=>[
 /* ---------- contexts ---------- */
 const CTX=[
 {id:'explore',name:'Exploration',sub:'Walking around, finding things, using them.',rows:[
-  {i:['LS'],g:'move',a:'Walk. Push further to run.',d:'A light push walks; past about three-quarters it runs, or always, if the option follows the game\'s Running preference. Let go and you stop on the next hex. The camera follows you. Whatever you walk up to is highlighted by itself.',tags:['play'],l:'Walk / run'},
+  {i:['LS'],g:'move',a:'Walk. Push further to run.',d:'A light push walks; past about three-quarters it runs. If the option follows the game\'s Running preference and it is on, only a light push walks: past about a third it runs. Let go and you stop on the next hex. The camera follows you. Whatever you walk up to is highlighted by itself.',tags:['play'],l:'Walk / run'},
   ...SELECT('thing','Steps through everything you can interact with, nearest first, starting from what is highlighted now. It needs no aim and reaches everything. Hold {LB} to step through things to loot only.','It reaches everything on screen. With more than twelve things, {DL} / {DR} while holding shows the next twelve.'),
   ...CAMERA('Centre the camera on yourself.','Centre camera'),
   {i:['A'],g:'tap',a:'Do the obvious thing to what is highlighted.',d:'Talk, use, open, pick up, search, leave the map. [A] and the verb beside the name always say which.',l:'Talk / use / open / pick up'},

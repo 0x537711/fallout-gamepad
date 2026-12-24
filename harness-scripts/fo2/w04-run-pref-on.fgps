@@ -1,0 +1,94 @@
+# fgps v1
+# F3 (T2.2 game_pref invert): a light push walks and a full push runs under walk.run_source =
+# game_pref with the game's Preferences > Running on, in fo2. The preference travels with the save
+# (loadsave.cc:283 preferencesLoad, preferences.cc:937 reads Running), and the fixture save
+# fo2/arroyo-temple has it off, so the script turns it on in the game's own Preferences screen
+# (Options > Preferences > Running, Done). The '[preferences]running=1' argument is a command-line
+# override, so whatever the Done writes, fallout2.cfg keeps its original value (game_config.cc
+# gameConfigSave restores overridden keys): the dev dir is not changed. Run with the T2.2 user-dir
+# preset:
+#   mkdir -p /tmp/f3-user/presets && cp harness-scripts/presets/run-game-pref.json /tmp/f3-user/presets/
+#   FGP_USER_DIR=/tmp/f3-user fo-dev-run -g fallout2 -L fo2/arroyo-temple -l 1 -t 240 -x <this> -o <dir> \
+#     -- '[preferences]running=1'
+# Mechanical checks: with walk.run_source = deflection a 0.5 push walks; with game_pref a light
+# push (0.3 raw, about 0.18 rescaled, below walk.pref_run_off 0.25) walks and a full push runs;
+# no bounds violation, no stuck state.
+profile fo2
+timeout 240s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+# slot 1, whatever slot data/savegame/slotdat.ini remembers: page 1, first slot
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+dump w04-start
+# the save has Preferences > Running off: turn it on in the game's Preferences screen
+expect engine.walk.pref_running=false
+host options
+wait_until conditions=options 15s
+wait 800ms
+step
+focus prefs
+step
+press a
+wait_until conditions=preferences 15s
+wait 800ms
+step
+focus running
+step
+expect focus.value=0
+press a
+step
+expect focus.value=1
+focus done
+step
+press a
+wait_until conditions=!preferences 15s
+wait 500ms
+step
+press b
+wait_until context=world.walk 15s
+wait 500ms
+expect engine.walk.pref_running=true
+expect host.player_tile=17488 walk.available=true walk.phase=idle walk.run_source=deflection
+
+# deflection (default): a 0.5 push walks whatever the preference
+stick left 0.5 0 1500ms
+wait_until host.player_moving=false 5s
+dump w04-deflection
+expect walk.last_issue.run=false walk.pref_running=-1 walk.run_on=0.75
+
+# game_pref, preference on: a light push walks
+preset run-game-pref
+expect walk.run_source=game_pref
+stick left -0.3 0 1500ms
+wait_until host.player_moving=false 5s
+dump w04-game-pref-light
+expect walk.last_issue.run=false walk.pref_running=1 walk.run_on=0.35 walk.run_off=0.25
+
+# game_pref, preference on: a full push runs
+stick left 1 0 1200ms
+wait_until host.player_moving=false 5s
+dump w04-game-pref-full
+expect walk.last_issue.run=true walk.pref_running=1
+
+wait 500ms
+dump w04-end
+expect walk.measure.bounds_violations=0 walk.measure.stuck=0 walk.measure.stuck_after_release=0
+expect walk.phase=idle
+exit
