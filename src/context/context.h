@@ -98,7 +98,7 @@ bool pop(Ctx &ctx, int index);
 /** Overlays currently pushed, bottom first. */
 const std::vector<int> &overlays(Ctx &ctx);
 
-/** Library mode variables used by rules ("targeting.attack", "osk", "ui.unmapped", ...).
+/** Library mode variables used by rules ("targeting.attack", "ui.unmapped", ...).
  *  Takes effect at the next resolution. */
 void set_var(Ctx &ctx, const char *name, int value);
 int var(Ctx &ctx, const char *name);

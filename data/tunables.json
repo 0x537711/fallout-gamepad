@@ -113,7 +113,7 @@
     { "key": "cycle.freeze_hexes", "type": "float", "default": 2, "min": 0, "max": 10, "unit": "hexes", "group": "cycle", "ux": "UX §4.3 Stepping order", "doc": "Walking distance that releases the fixed order" },
     { "key": "cycle.count_label", "type": "bool", "default": true, "unit": "", "group": "cycle", "ux": "UX §4.3 Stepping order", "doc": "Show the \"3 / 7\" label while stepping" },
     { "key": "cycle.count_label_ms", "type": "int", "default": 2000, "min": 500, "max": 5000, "unit": "ms", "group": "cycle", "ux": "UX §4.3 Stepping, arch §3.7", "doc": "How long the \"3 / 7\" label stays after a step" },
-    { "key": "cycle.empty_loot", "type": "enum", "default": "off", "values": ["off", "demote", "skip"], "unit": "", "group": "cycle", "ux": "UX §4.3 Stepping", "doc": "Empty containers (and empty corpses) when stepping: as any other thing, last, or left out (pointing still reaches them)" },
+    { "key": "cycle.empty_loot", "type": "enum", "default": "off", "values": ["off", "demote", "skip"], "unit": "", "group": "cycle", "ux": "UX §4.3 Stepping", "doc": "Empty unlocked containers (and empty corpses) when stepping: as any other thing, last, or left out (pointing still reaches them). Locked containers never count as empty" },
 
     { "key": "worldmap.settle_px", "type": "float", "default": 12, "min": 0, "max": 40, "unit": "px", "group": "worldmap", "ux": "UX §4.16, arch §3.12", "doc": "At rest within this distance of a location the party snaps to it" },
     { "key": "worldmap.edge_margin_px", "type": "float", "default": 40, "min": 0, "max": 120, "unit": "px", "group": "worldmap", "ux": "UX §4.16, arch §3.12", "doc": "Keep the party this far inside the view" },

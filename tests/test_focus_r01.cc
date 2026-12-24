@@ -709,7 +709,7 @@ TEST_CASE("R01 OSK seam: A on a text field opens the provider's keyboard for tha
     CHECK(osk.last.engine.rect.x == 210);
     CHECK_FALSE(osk.last.auto_opened);
     CHECK(fgp::context::var(*s.r.ctx, "osk") == 1);
-    CHECK(s.r.top() == "osk");
+    CHECK(s.r.top() == "editor"); /* no `osk` context any more (owner, F4): the base stays */
     CHECK(s.events("\"event\":\"osk\",\"state\":\"open\"") == 1);
     CHECK(s.clicks.empty()); /* the field is not clicked when a keyboard opened */
 

@@ -120,13 +120,14 @@ struct FocusInfo {
  *  walker share it. */
 bool adjuster_value(Ctx &ctx, const Node &n, int32_t identity, int32_t *out);
 
-/* ---- on-screen keyboard seam (UX §4.23; the keyboard itself is O01) ------------------------
+/* ---- on-screen keyboard seam (UX §4.23; the keyboard itself is O01, dropped) ---------------
  *
  * A text field's open_osk activation (A or X by default) asks the registered provider to open
  * the keyboard for that field. The runtime owns the session:
- *   - it sets the context variable "osk" while the keyboard is open (data/contexts.json pushes
- *     the `osk` context on it), emits {"event":"osk","state":"open"|"closed",...}, and routes
- *     no action to the graph meanwhile (the `osk` context inherits the D-pad from `ui`);
+ *   - it sets the context variable "osk" while the keyboard is open, emits
+ *     {"event":"osk","state":"open"|"closed",...}, and routes no action to the graph meanwhile.
+ *     No rule reads the variable since the `osk` binding context was deleted (owner, F4); a
+ *     provider that wants its own bindings has to add that context and rule back;
  *   - it asks the provider every tick whether the keyboard is still open; once it is not
  *     (Done, B, or a physical keyboard), it clears the variable (the base context changes
  *     back, which suppresses held buttons: the B that closed it never reaches the prompt) and

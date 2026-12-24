@@ -506,7 +506,7 @@ TEST_CASE("cycle: step_filter off, demote and skip; groups kept") {
         thing(1, 0, 50, 1, "empty a", FGP_OBJ_CONTAINER),
         thing(2, 40, 60, 2, "full", FGP_OBJ_CONTAINER, kAct | kLoot),
         thing(3, 80, 70, 3, "rock"),
-        thing(4, 120, 80, 4, "empty b", FGP_OBJ_CONTAINER, kAct | FGP_OF_LOCKED),
+        thing(4, 120, 80, 4, "empty b", FGP_OBJ_CONTAINER),
         thing(5, 160, 90, 5, "door", FGP_OBJ_DOOR),
     };
     auto handles = [](const std::vector<fgp_object> &v) {
@@ -562,6 +562,27 @@ TEST_CASE("cycle: step_filter off, demote and skip; groups kept") {
         cyc::step_filter(&set, &g, cyc::EmptyLoot::Skip, cyc::Filter::All, H{4});
         CHECK(handles(set) == H{2, 3, 4, 5, 6, 7, 8});
         CHECK(cyc::order(set, cyc::Order::Distance, kOx, kOy, g) == H{6, 7, 2, 3, 5, 4, 8});
+    }
+    /* a locked container is never empty (owner, F4): demote and skip leave it where it is,
+       whatever it holds */
+    {
+        std::vector<fgp_object> set = base;
+        set[3].flags |= FGP_OF_LOCKED; /* "empty b" */
+        std::vector<int> g;
+        cyc::step_filter(&set, &g, cyc::EmptyLoot::Skip, cyc::Filter::All);
+        CHECK(handles(set) == H{2, 3, 4, 5});
+        CHECK(g.empty());
+        set = base;
+        set[3].flags |= FGP_OF_LOCKED;
+        cyc::step_filter(&set, &g, cyc::EmptyLoot::Demote, cyc::Filter::All);
+        CHECK(g == std::vector<int>{1, 0, 0, 0, 0});
+        CHECK(cyc::order(set, cyc::Order::Distance, kOx, kOy, g) == H{2, 3, 4, 5, 1});
+        /* loot-only stepping still wants loot it can see: a locked empty is not lootable */
+        set = base;
+        set[3].flags |= FGP_OF_LOCKED;
+        g.clear();
+        cyc::step_filter(&set, &g, cyc::EmptyLoot::Skip, cyc::Filter::Loot);
+        CHECK(handles(set) == H{2, 3});
     }
     /* exploration skip with a D-pad-only empty: kept, last */
     {
@@ -1209,6 +1230,41 @@ TEST_CASE("world focus: cycle.empty_loot skip steps only the full container; poi
             CHECK(r.info().source == wf::Source::Browse);
             check_outline_is_target(r);
         }
+    }
+}
+
+TEST_CASE("world focus: cycle.empty_loot never treats a locked container as empty") {
+    /* 1 locked and empty (nearest, the automatic focus), 2 empty, 3 locked and full, 4 full.
+       Owner (F4): a locked container keeps its secret, so demote and skip treat 1 as a full
+       one. Were it counted empty, demote would step 2 3 4 1 and skip would drop it. */
+    struct Mode {
+        const char *name;
+        double value;
+        std::vector<fgp_handle> step_set;
+        std::vector<fgp_handle> round;
+    };
+    const Mode modes[] = {{"off", 0, {1, 2, 3, 4}, {2, 3, 4, 1}},
+                          {"demote", 1, {1, 2, 3, 4}, {3, 4, 2, 1}},
+                          {"skip", 2, {1, 3, 4}, {3, 4, 1, 3}}};
+    for (const Mode &m : modes) {
+        CAPTURE(m.name);
+        WRig r;
+        r.add(thing(1, 0, 60, 2, "Locked footlocker", FGP_OBJ_CONTAINER, kAct | FGP_OF_LOCKED));
+        r.add(thing(2, 90, 90, 3, "Empty box", FGP_OBJ_CONTAINER));
+        r.add(thing(3, 200, 150, 4, "Locked chest", FGP_OBJ_CONTAINER,
+                    kAct | FGP_OF_LOCKED | FGP_OF_HAS_LOOT));
+        r.add(thing(4, 300, 150, 5, "Full crate", FGP_OBJ_CONTAINER, kAct | FGP_OF_HAS_LOOT));
+        REQUIRE(fgp_tunable_set(r.ctx, "cycle.empty_loot", m.value) == FGP_OK);
+        r.tick();
+        r.tick();
+        REQUIRE(r.info().handle == 1);
+        CHECK(wf::step_set(*r.ctx, cyc::Filter::All) == m.step_set);
+        std::vector<fgp_handle> seen;
+        for (int i = 0; i < 4; ++i) {
+            r.click(FGP_BTN_DPAD_RIGHT);
+            seen.push_back(r.info().handle);
+        }
+        CHECK(seen == m.round);
     }
 }
 

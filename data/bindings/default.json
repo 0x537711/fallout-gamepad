@@ -72,21 +72,6 @@
     "townmap": { "inputs": {} },
     "elevator": { "inputs": {} },
     "dbox": { "inputs": {} },
-    "osk": {
-      "doc": "UX §4.23.",
-      "sticks": { "ls": "nav", "rs": "off" },
-      "inputs": {
-        "a": { "press": "osk.type", "pending": true },
-        "x": { "press": "osk.backspace", "repeat": "nav", "pending": true },
-        "y": { "press": "osk.space", "pending": true },
-        "lt": { "press": "osk.shift", "pending": true },
-        "rt": "none",
-        "lb": { "press": "osk.caret_left", "repeat": "nav", "pending": true },
-        "rb": { "press": "osk.caret_right", "repeat": "nav", "pending": true },
-        "menu": { "press": "osk.done", "pending": true },
-        "b": { "press": "osk.close", "pending": true }
-      }
-    },
 
     "movie": {
       "doc": "UX §4.21: A never skips; B or Menu skip with two presses (or a hold, guard.movie_skip_mode).",
@@ -163,10 +148,6 @@
         "b": { "press": "world.cancel" },
         "x": { "press": "host:reload" },
         "y": { "tap": "world.look", "hold_confirm": "host:combat_button", "confirm": "hold.enter_combat_ms" },
-        "rt": {
-          "tap": "host:use_active_item", "hold": "attack.aimed", "threshold": "hold.rt_ms",
-          "variants": { "tunable": "hold.aimed_shot_on_hold", "false": { "tap": "host:use_active_item" } }
-        },
         "view": { "tap": "host:inventory", "hold": "log.focus", "pending": true, "note": "tap works; hold log.focus is not built" },
         "menu": {
           "tap": "host:options", "wheel": "radial.open:shortcuts", "aim": "either",

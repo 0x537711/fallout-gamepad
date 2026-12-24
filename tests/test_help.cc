@@ -245,7 +245,7 @@ TEST_CASE("help: hidden and unreachable contexts") {
         Rig r;
         r.tick();
         const help::Table t = help::build(*r.ctx);
-        for (const char *id : {"osk", "world.select", "world", "ui", "global"})
+        for (const char *id : {"world.select", "world", "ui", "global"})
             CHECK_MESSAGE(section_with(t, id) == nullptr, id);
         for (const char *id : {"world.walk", "combat.turn", "world.look", "radial.object",
                                "radial.item", "movie", "fallback"})

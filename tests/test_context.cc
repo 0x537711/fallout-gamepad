@@ -75,7 +75,6 @@ TEST_CASE("context: every UX 2.8 row resolves to the right chain (table)") {
         {"", {"automap"}, 120, "", FGP_CURSOR_ARROW, "automap>ui>global"},
         {"", {"worldmap"}, -1, "", FGP_CURSOR_ARROW, "worldmap>ui>global"},
         {"", {"townmap", "worldmap"}, -1, "", FGP_CURSOR_ARROW, "townmap>ui>global"},
-        {"", {}, 120, "osk", FGP_CURSOR_ARROW, "osk>ui>global"},
         /* sequences */
         {"movie", {}, -1, "", FGP_CURSOR_ARROW, "movie>global"},
         {"", {"movie", "dialog"}, 120, "", FGP_CURSOR_ARROW, "movie>global"},

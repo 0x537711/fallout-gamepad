@@ -62,14 +62,6 @@
       "worldmap.place_prev": "Previous place",
       "worldmap.place_next": "Next place",
       "worldmap.place_prev,worldmap.place_next": "Previous / next place",
-      "osk.type": "Type the key",
-      "osk.backspace": "Backspace",
-      "osk.space": "Space",
-      "osk.shift": "Shift",
-      "osk.caret_left": "Caret left",
-      "osk.caret_right": "Caret right",
-      "osk.done": "Done",
-      "osk.close": "Close the keyboard",
       "fallback.digit": "Number keys",
       "fallback.right_click": "Right click",
       "movie.skip:key:escape": "Skip (press twice)",
@@ -314,9 +306,6 @@
       "dbox": {
         "title": "Message boxes"
       },
-      "osk": {
-        "title": "On-screen keyboard"
-      },
       "libscreen": {
         "title": "Settings pages"
       },
@@ -352,9 +341,7 @@
         }
       }
     },
-    "hidden": [
-      "osk"
-    ],
+    "hidden": [],
     "via_menu": [
       "options",
       "prefs",

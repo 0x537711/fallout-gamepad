@@ -10,12 +10,12 @@
  *
  * SECTIONS. Contexts in contexts.json order. A base context is shown when some rule can resolve
  * to it (context::resolvable: drops world, ui, global); an overlay when its pushed_by action is
- * bound somewhere (world.select is not, by default). Ids in help.hidden are dropped (osk).
- * Contexts whose effective tables are identical (the same Binding for every input and the same
- * two stick roles) share one section: its title is the single member's help.contexts.<id>.title
- * (or the id), or for several members the title of their deepest common ancestor (ui: "Menus
- * and screens"). A title may contain "{held}": the physical input that binds the overlay's
- * pushed_by action ("While LT is held"; RT under Southpaw).
+ * bound somewhere (world.select is not, by default). Ids in help.hidden are dropped (none by
+ * default). Contexts whose effective tables are identical (the same Binding for every input and the
+ * same two stick roles) share one section: its title is the single member's
+ * help.contexts.<id>.title (or the id), or for several members the title of their deepest common
+ * ancestor (ui: "Menus and screens"). A title may contain "{held}": the physical input that binds
+ * the overlay's pushed_by action ("While LT is held"; RT under Southpaw).
  *
  * ROWS. Every bound input appears in exactly one row: first help.groups (D-pad, left stick, ...)
  * whose inputs are all bound with the same gesture kind and slots, not used yet, and whose

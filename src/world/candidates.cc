@@ -282,7 +282,7 @@ bool loot_kind(const fgp_object &o) {
 } // namespace
 
 bool is_empty_loot(const fgp_object &o) {
-    return loot_kind(o) && !(o.flags & FGP_OF_HAS_LOOT);
+    return loot_kind(o) && !(o.flags & (FGP_OF_HAS_LOOT | FGP_OF_LOCKED));
 }
 
 bool is_lootable(const fgp_object &o) {

@@ -168,11 +168,13 @@ TEST_CASE("candidates: is_empty_loot and is_lootable") {
     CHECK(w::is_lootable(item));
     CHECK_FALSE(w::is_empty_loot(door));
     CHECK_FALSE(w::is_lootable(door));
-    /* locked makes no difference to either */
+    /* a locked container is never empty (owner, F4: it keeps its secret); lootable is unchanged */
     CHECK_FALSE(w::is_empty_loot(locked_full));
     CHECK(w::is_lootable(locked_full));
-    CHECK(w::is_empty_loot(locked_empty));
+    CHECK_FALSE(w::is_empty_loot(locked_empty));
     CHECK_FALSE(w::is_lootable(locked_empty));
+    /* a locked door is neither, as an unlocked one */
+    CHECK_FALSE(w::is_empty_loot(obj(12, FGP_OBJ_DOOR, kAct | FGP_OF_LOCKED, 4, "Locked door")));
     /* lootable needs a default action: a full container without one is not */
     CHECK_FALSE(w::is_lootable(obj(10, FGP_OBJ_CONTAINER, kLoot, 2, "Shut")));
     CHECK_FALSE(w::is_lootable(obj(11, FGP_OBJ_ITEM, 0, 2, "Look only")));

@@ -80,7 +80,10 @@ bool in_set(const fgp_object &o, Set s);
 int target_group(const fgp_object &o);
 
 /** A container, or a dead critter, that the adapter reports without FGP_OF_HAS_LOOT (nothing
- *  to take). Locked or not makes no difference. cycle.empty_loot (cycle.h step_filter). */
+ *  to take), and not FGP_OF_LOCKED. A locked container never counts as empty (owner, F4): the
+ *  engine refuses to open it ("It is locked.", objectUseContainer), so a mouse player cannot
+ *  learn its contents, and demote/skip must not tell the pad player either.
+ *  cycle.empty_loot (cycle.h step_filter). */
 bool is_empty_loot(const fgp_object &o);
 
 /** Something to take things from: a container or a dead critter with FGP_OF_HAS_LOOT, or a

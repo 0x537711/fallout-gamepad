@@ -97,7 +97,7 @@ stop, X town map, B cancel. LT does nothing yet.
 - Sections: *presets*, then one section per group (walk, camera, select, stick, hold, and so on).
   Each group has *Reset group*. New since the last version of this guide: `stick.l.curve` /
   `stick.r.curve` (response exponent, 1 = linear), `walk.run_source`, `cycle.empty_loot` (empty
-  containers when stepping: off / demote / skip), `combat.approach_panel`, `overlay.host_notices`,
+  unlocked containers when stepping: off / demote / skip; a locked one never counts as empty), `combat.approach_panel`, `overlay.host_notices`,
   `walk.seamless`.
 - **Changes are live.** Change a value, close the page, play.
 - **Presets:** `walk-short`, `walk-medium`, `walk-long` (walk look-ahead values; starting points to

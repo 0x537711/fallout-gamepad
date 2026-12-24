@@ -41,7 +41,6 @@
     { "id": "townmap", "parent": "ui", "doc": "UX §4.17" },
     { "id": "elevator", "parent": "ui", "doc": "UX §4.18" },
     { "id": "dbox", "parent": "ui", "doc": "Message and confirm boxes (UX §4.20)" },
-    { "id": "osk", "parent": "ui", "doc": "On-screen keyboard (UX §4.23)", "requires": ["osk.close"] },
     { "id": "libscreen", "parent": "ui", "doc": "Library-drawn screens: Controller settings and the Tuning page (UX §4.22, §8.2; widgets/libscreens.h)" },
 
     { "id": "movie", "parent": "global", "doc": "Movies (UX §4.21)" },
@@ -57,7 +56,6 @@
     { "context": "death", "when": { "any": [ { "screen": "death" }, { "condition": "death" } ] } },
     { "context": "credits", "when": { "screen": "credits" } },
 
-    { "context": "osk", "when": { "var": "osk" } },
     { "context": "libscreen", "when": { "var": "libscreen" } },
     { "context": "dbox", "when": { "screen": ["dialogbox", "dbox", "textinput"] } },
     { "context": "counter", "when": { "any": [ { "screen": "counter" }, { "condition": "counter" } ] } },
