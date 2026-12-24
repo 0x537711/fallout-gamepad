@@ -1313,7 +1313,7 @@ There is no peek, no first-run coach, no verbosity setting and no margin rail. V
 
 ### 6.3 Toasts
 
-Short text over the world view for state changes the original shows poorly or not at all: fire mode ("BURST"), active hand item, "Quick saved", "Sneaking", "Nothing nearby", AP shortfalls, "Controller disconnected", "Controller not recognised: add it to gamecontrollerdb.txt" (§6.4), "Settings not saved: can't write fallout-gamepad-tuning.json" when Controller settings could not be saved on Done (the page has closed, so its status line can't say it; the values still apply for the session), and the text of a modal box the pad path skips (the character editor's skill refusal reason, §4.2.3; `overlay.host_notices`). One line, 1.5 s, never over the interface bar. No toast ever needs a button press.
+Short text over the world view for state changes the original shows poorly or not at all: fire mode ("BURST"), active hand item, "Quick saved", "Sneaking", "Nothing nearby", AP shortfalls, "Controller disconnected", "Controller not recognised: add it to gamecontrollerdb.txt" (§6.4), "Settings not saved: can't write fallout-gamepad-tuning.json" when Controller settings could not be saved on Done (only shown for a real change, since Done skips the write when nothing changed; the page has closed, so its status line can't say it; the values still apply for the session), and the text of a modal box the pad path skips (the character editor's skill refusal reason, §4.2.3; `overlay.host_notices`). One line, 1.5 s, never over the interface bar. No toast ever needs a button press.
 
 ### 6.4 Device detection and glyph family
 

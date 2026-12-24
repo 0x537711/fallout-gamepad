@@ -988,7 +988,7 @@ The library always emits it with a 32×16 logical box centred on the tile centre
 - Remapping is a user diff in MVP; the remap screen is T2.
 - Engine config: only `fallout2.cfg [gamepad] enabled`.
 - User files are written through the host's `write_file`. The fallout2-ce adapter writes them atomically: a temp file `<target>.tmp-<pid>` beside the target, synced, then renamed over it, with a symlink at the path resolved first (the link stays, its destination is replaced; `src/gamepad/gamepad_file.cc`). A crash mid-save leaves the old file or the new one, never a truncated one (T1.2).
-- A failed save on Controller settings Done (or the `close` verb) logs the full reason and toasts "Settings not saved: can't write <file>" (or "<file> has an error" when the tuning file doesn't parse and so isn't overwritten). The values stay applied for the session. The Tuning page's "Save to file" keeps its status line instead.
+- A failed save on Controller settings Done (or the `close` verb) logs the full reason and toasts "Settings not saved: can't write <file>" (or "<file> has an error" when the tuning file doesn't parse and so isn't overwritten). The values stay applied for the session. The Tuning page's "Save to file" keeps its status line instead. Done writes only a real change (F5): the settings file only when the layout or A/B swap changed, the tuning file only when one of the page's own values differs from what the file holds (a missing or unparsable file holds none), so a read-only install doesn't toast on every Done. "Save to file" always writes.
 
 **Telemetry** (UX §8.1), opt-in, local JSONL:
 

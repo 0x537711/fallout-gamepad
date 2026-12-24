@@ -389,3 +389,66 @@ TEST_CASE("tunables: save_user_file reports why it failed") {
     /* the reason is optional */
     CHECK_FALSE(tunables::save_user_file(*r.ctx, nullptr, &err));
 }
+
+TEST_CASE("tunables: save_user_file if_changed skips a write that changes nothing (F5)") {
+    namespace tunables = fgp::tunables;
+    using tunables::SaveFail;
+    bindtest::Rig r({}, true, "/user");
+    r.tick();
+    std::string err;
+    SaveFail why = SaveFail::Write;
+    bool skipped = false;
+    const int idx = tunables::find(*r.ctx, "hold.scale");
+    REQUIRE(idx >= 0);
+    const std::vector<int> only{idx};
+
+    /* no file, everything at base: nothing written, even with a failing host */
+    r.fh.write_ok = false;
+    CHECK(tunables::save_user_file(*r.ctx, &only, &err, &why, true, &skipped));
+    CHECK(skipped);
+    CHECK(why == SaveFail::None);
+    CHECK(r.fh.writes.empty());
+
+    /* a change is written; the failing host reports Write */
+    double v = 0;
+    REQUIRE(fgp_tunable_get(r.ctx, "hold.scale", &v) == FGP_OK);
+    tunables::set(*r.ctx, idx, v + 0.25);
+    CHECK_FALSE(tunables::save_user_file(*r.ctx, &only, &err, &why, true, &skipped));
+    CHECK_FALSE(skipped);
+    CHECK(why == SaveFail::Write);
+    r.fh.write_ok = true;
+    CHECK(tunables::save_user_file(*r.ctx, &only, &err, &why, true, &skipped));
+    CHECK_FALSE(skipped);
+    REQUIRE(r.fh.writes.size() == 2);
+
+    /* the file now holds it: skipped */
+    CHECK(tunables::save_user_file(*r.ctx, &only, &err, &why, true, &skipped));
+    CHECK(skipped);
+    CHECK(r.fh.writes.size() == 2);
+
+    /* a key outside `only` that differs doesn't count */
+    const int other = tunables::find(*r.ctx, "walk.lookahead_hexes");
+    REQUIRE(other >= 0);
+    double w = 0;
+    REQUIRE(fgp_tunable_get(r.ctx, "walk.lookahead_hexes", &w) == FGP_OK);
+    tunables::set(*r.ctx, other, w + 1);
+    CHECK(tunables::save_user_file(*r.ctx, &only, &err, &why, true, &skipped));
+    CHECK(skipped);
+
+    /* without if_changed it always writes */
+    CHECK(tunables::save_user_file(*r.ctx, &only, &err, &why));
+    CHECK(r.fh.writes.size() == 3);
+
+    /* unparsable file: quiet when nothing in scope differs, Unparsable when something does */
+    r.fh.set_file(fgp::config::kUserTuningFile, "{ broken", 1);
+    tunables::set(*r.ctx, idx, tunables::base_value(*r.ctx, idx));
+    CHECK(tunables::save_user_file(*r.ctx, &only, &err, &why, true, &skipped));
+    CHECK(skipped);
+    tunables::set(*r.ctx, idx, tunables::base_value(*r.ctx, idx) + 0.25);
+    err.clear();
+    CHECK_FALSE(tunables::save_user_file(*r.ctx, &only, &err, &why, true, &skipped));
+    CHECK(why == SaveFail::Unparsable);
+    CHECK(contains(err, "not overwritten"));
+    CHECK(r.fh.files[fgp::config::kUserTuningFile].data == "{ broken");
+    CHECK(r.fh.writes.size() == 3);
+}

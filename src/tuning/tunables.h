@@ -107,11 +107,15 @@ std::string format(const Def &d, double v);
  *  from the file; keys outside `only` and other members of an existing file are kept. The
  *  hot reload then reads it back (the written keys' session overrides are dropped, the values
  *  stay). false with *err when the host cannot write; `why`, when given, says which return
- *  point failed (None on success). */
+ *  point failed (None on success).
+ *  `if_changed` (F5): when no key of `only` would change in the file (same value, or absent
+ *  and at base_value()), skip the write and return true; *skipped, when given, says so. A
+ *  missing or unparsable file counts as holding no keys, so with nothing to write it is not
+ *  touched and no error is reported. Without `if_changed` the file is always written. */
 // Why save_user_file() failed, for callers that pick a player-facing message (T1.2).
 enum class SaveFail { None, NoModule, Unparsable, OutOfMemory, Write };
 bool save_user_file(Ctx &ctx, const std::vector<int> *only, std::string *err,
-                    SaveFail *why = nullptr);
+                    SaveFail *why = nullptr, bool if_changed = false, bool *skipped = nullptr);
 
 } // namespace tunables
 } // namespace fgp

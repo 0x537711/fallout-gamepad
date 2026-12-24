@@ -1,0 +1,38 @@
+# fgps v1
+# F5: Done on the Controller page writes only a real change. With a read-only user dir, a Done
+# with nothing changed must not toast; a Done after a change still toasts "Settings not saved".
+# Opens the page over character selection (like t12-save-fail.fgps). Run with a read-only dir:
+#   mkdir -p /tmp/f5/ro && chmod 0555 /tmp/f5/ro
+#   FGP_USER_DIR=/tmp/f5/ro tools/fo-dev-run -g fallout2 -x harness-scripts/fo2/f5-done-unchanged.fgps -o /tmp/f5/out
+# The script can't match an empty toast, so the run's log must also show
+# "tunables: fallout-gamepad-tuning.json unchanged in scope, not written", and the dump
+# f5-unchanged.state.json must have modules.hud.toast == "".
+profile fo2
+timeout 150s
+wait_until screen=mainmenu 90s
+step
+key n
+wait_until screen=charselect 30s
+step
+# 1. open, change nothing, Done: no write, no toast
+open_screen controller
+wait_until context=libscreen focus=v_glyph 15s
+step
+expect libscreens.top=controller
+press b
+step
+expect screen=charselect
+expect "hud.toast!=Settings not saved: can't write fallout-gamepad-tuning.json"
+dump f5-unchanged
+# 2. open, hold time one step up, Done: the write fails and toasts
+open_screen controller
+wait_until context=libscreen focus=v_glyph 15s
+step
+focus v_hold
+step
+press dpad_right
+step
+press b
+step
+expect "hud.toast=Settings not saved: can't write fallout-gamepad-tuning.json"
+expect screen=charselect

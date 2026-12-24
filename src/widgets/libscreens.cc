@@ -752,7 +752,9 @@ void save_controller(Ctx &ctx) {
             only.push_back(it.tunable);
     std::string err;
     tunables::SaveFail why = tunables::SaveFail::None;
-    const bool tuning_ok = tunables::save_user_file(ctx, &only, &err, &why);
+    /* F5: only a real change is written (owner answer 16), so a read-only install doesn't
+     * toast on every Done. The settings file below already writes only on a change. */
+    const bool tuning_ok = tunables::save_user_file(ctx, &only, &err, &why, /*if_changed=*/true);
     const std::string layout = cur_layout(ctx);
     const bool swap = cur_swap(ctx);
     st->pend_layout.clear();

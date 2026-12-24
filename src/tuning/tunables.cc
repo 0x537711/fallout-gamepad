@@ -832,9 +832,12 @@ std::string format(const Def &d, double v) {
     return fmt_value(d, v);
 }
 
-bool save_user_file(Ctx &ctx, const std::vector<int> *only, std::string *err, SaveFail *why) {
+bool save_user_file(Ctx &ctx, const std::vector<int> *only, std::string *err, SaveFail *why,
+                    bool if_changed, bool *skipped) {
     if (why)
         *why = SaveFail::None;
+    if (skipped)
+        *skipped = false;
     State *st = fresh(ctx);
     if (!st) {
         *err = "no tunables module";
@@ -844,16 +847,23 @@ bool save_user_file(Ctx &ctx, const std::vector<int> *only, std::string *err, Sa
     }
     cJSON *root = nullptr;
     std::string text;
+    std::string unparsable; /* the parse error, when the file can't be read back */
     if (config::read_user_file(ctx, config::kUserTuningFile, &text)) {
         std::string perr;
         root = config::parse_object(text.data(), text.size(), config::kUserTuningFile, &perr);
         if (!root) {
-            *err = perr + " (not overwritten)";
-            if (why)
-                *why = SaveFail::Unparsable;
-            return false;
+            if (!if_changed) {
+                *err = perr + " (not overwritten)";
+                if (why)
+                    *why = SaveFail::Unparsable;
+                return false;
+            }
+            /* Decide below whether there is anything to write; the file is never written. */
+            unparsable = perr.empty() ? std::string("parse error") : perr;
+            root = cJSON_CreateObject();
         }
-    } else {
+    }
+    if (!root) {
         root = cJSON_CreateObject();
         cJSON_AddNumberToObject(root, "version", 1);
     }
@@ -862,6 +872,7 @@ bool save_user_file(Ctx &ctx, const std::vector<int> *only, std::string *err, Sa
         cJSON_DeleteItemFromObjectCaseSensitive(root, "tunables");
         vals = cJSON_AddObjectToObject(root, "tunables");
     }
+    cJSON *before = if_changed ? cJSON_Duplicate(vals, 1) : nullptr;
     int written = 0;
     for (size_t i = 0; i < st->e.size(); ++i) {
         if (only && std::find(only->begin(), only->end(), static_cast<int>(i)) == only->end())
@@ -881,6 +892,27 @@ bool save_user_file(Ctx &ctx, const std::vector<int> *only, std::string *err, Sa
             item = cJSON_CreateNumber(en.value);
         cJSON_AddItemToObject(vals, en.d.key.c_str(), item);
         ++written;
+    }
+    if (if_changed) {
+        /* F5: Done on the Controller page writes only a real change, so a read-only install
+         * doesn't toast "Settings not saved" on every close. cJSON_Compare ignores key order. */
+        const bool same = before && cJSON_Compare(before, vals, 1);
+        cJSON_Delete(before);
+        if (same) {
+            cJSON_Delete(root);
+            if (skipped)
+                *skipped = true;
+            logf(ctx, FGP_LOG_INFO, "tunables: %s unchanged in scope, not written",
+                 config::kUserTuningFile);
+            return true;
+        }
+        if (!unparsable.empty()) {
+            cJSON_Delete(root);
+            *err = unparsable + " (not overwritten)";
+            if (why)
+                *why = SaveFail::Unparsable;
+            return false;
+        }
     }
     char *out = cJSON_Print(root);
     cJSON_Delete(root);
