@@ -1,0 +1,61 @@
+# fgps v1
+# R2 F-3: a run push that becomes overloaded on the way still gets the engine's "You are
+# overloaded." once, on the fixture save fo1in2/junktown (player tile 27707, not overloaded;
+# harness-scripts/saves.md). Needs an engine build with the local dev hook FGP_DEV_OVERLOAD_AT
+# (never committed; saves.md): on the n-th run repeat of a push it adds items to the player until
+# critterIsEncumbered. Run in a scratch game dir:
+#   FGP_DEV_OVERLOAD_AT=1:1 fo-dev-run -g <scratch dir> -b <dev build> -L fo1in2/junktown -l 1 \
+#     -t 300 -x <this> -o <dir>
+# Mechanics only. The push's first run request is accepted unencumbered (no message, the dude
+# runs); its first repeat finds the dude encumbered, the engine walks it and prints the message
+# (reportOverloaded skips a repeat only once the message was shown in the push). The later repeats
+# of that push are skipped; a new push prints it once more.
+profile fo1in2
+timeout 280s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+# slot 1, whatever slot data/savegame/slotdat.ini remembers: page 1, first slot
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+expect host.player_tile=27707 engine.player.encumbered=false walk.measure.runs_sent=0 engine.messages.count=1
+dump r2-start
+
+# ---- push 1: full deflection west (east runs into the map-edge scroll zone); the first repeat
+# makes the player overloaded ----
+stick left -1 0 2500ms nowait
+wait 1200ms
+# MOVING | CAN_RUN, no RUNNING: the engine walks the overloaded run requests
+expect engine.player.encumbered=true host.player_flags=9
+wait 1500ms
+wait_until host.player_moving=false 5s
+wait 500ms
+expect "engine.messages.last=You are overloaded." engine.messages.count=2
+expect engine.walk.runs.repeats>1 engine.walk.runs.overloaded_skipped>0
+dump r2-push1
+
+# ---- push 2: full deflection east, a new push: one more message ----
+stick left 1 0 2500ms nowait
+wait 1200ms
+expect host.player_flags=9
+wait 1500ms
+wait_until host.player_moving=false 5s
+wait 500ms
+expect "engine.messages.last=You are overloaded." engine.messages.count=3
+dump r2-push2
+exit

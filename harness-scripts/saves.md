@@ -305,6 +305,16 @@ then F6 into slot **2** on the next turn. Move `SLOT02` to `saves/fo2/temple-fig
   overloaded." (`engine.messages.count` 1 -> 2 -> 3), whatever the re-issues; a light push adds
   none. Then two mouse clicks on one tile (fo2 20916, fo1in2 27507): +1 in fo2 (`running=0`: the
   second click runs), +2 in fo1in2 (`running=1`: both clicks run).
+- `{fo2,fo1in2}/r2-overloaded-midpush.fgps` (R2 F-3, engine branch `dev/animation-review-fixes`):
+  `fo2/arroyo-village`, `fo1in2/junktown` (slot 1, not overloaded), with
+  `FGP_DEV_OVERLOAD_AT=1:1` and an engine build carrying a local dev hook (never committed): in
+  `dudeMoveToTile`, right before `dudeRegisterMove`, it counts the run repeats of a push (reset by a
+  run request without `runRepeat`) and on repeat `<n>` of `FGP_DEV_OVERLOAD_AT=<pid>:<n>` adds items
+  `<pid>` (`objectCreateWithProtoId` + `itemAdd`) until `critterIsEncumbered(gDude)`, logging
+  `FGP_DEV_OVERLOAD_AT: added ...` to the debug log. A full push that becomes overloaded on its
+  first repeat gets one "You are overloaded." (`engine.messages.count` 1 -> 2), a second push one
+  more (3). Before the F-3 fix the first push printed nothing (1 -> 1 -> 2). fo1in2 pushes west
+  first: the east run reaches the map-edge scroll zone and the pad stops before a repeat.
 - All of these write `data/maps/*.SAV`: run them in a scratch game dir. The engine seeds its random
   numbers with the milliseconds since start, so under the harness the rolls repeat from run to run;
   the fo2 script attacks over four turns so that one punch hits.
