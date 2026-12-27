@@ -86,9 +86,10 @@ int target_group(const fgp_object &o);
  *  cycle.empty_loot (cycle.h step_filter). */
 bool is_empty_loot(const fgp_object &o);
 
-/** Something to take things from: a container or a dead critter with FGP_OF_HAS_LOOT, or a
- *  ground item (FGP_OBJ_ITEM); always also FGP_OF_HAS_DEFAULT_ACTION. Loot-only stepping
- *  (cyc::Filter::Loot). */
+/** Something to take things from: a container or a dead critter with FGP_OF_HAS_LOOT, a
+ *  container with FGP_OF_LOCKED whatever it holds (owner, F8: as for is_empty_loot, loot
+ *  stepping must not tell what a locked container holds), or a ground item (FGP_OBJ_ITEM);
+ *  always also FGP_OF_HAS_DEFAULT_ACTION. Loot-only stepping (cyc::Filter::Loot). */
 bool is_lootable(const fgp_object &o);
 
 /** The set's members of `all`, in the set's order. */

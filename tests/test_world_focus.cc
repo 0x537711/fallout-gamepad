@@ -577,12 +577,12 @@ TEST_CASE("cycle: step_filter off, demote and skip; groups kept") {
         cyc::step_filter(&set, &g, cyc::EmptyLoot::Demote, cyc::Filter::All);
         CHECK(g == std::vector<int>{1, 0, 0, 0, 0});
         CHECK(cyc::order(set, cyc::Order::Distance, kOx, kOy, g) == H{2, 3, 4, 5, 1});
-        /* loot-only stepping still wants loot it can see: a locked empty is not lootable */
+        /* loot-only stepping keeps a locked container whatever it holds (owner, F8) */
         set = base;
-        set[3].flags |= FGP_OF_LOCKED;
+        set[3].flags |= FGP_OF_LOCKED | kAct;
         g.clear();
         cyc::step_filter(&set, &g, cyc::EmptyLoot::Skip, cyc::Filter::Loot);
-        CHECK(handles(set) == H{2, 3});
+        CHECK(handles(set) == H{2, 3, 4});
     }
     /* exploration skip with a D-pad-only empty: kept, last */
     {
@@ -1363,6 +1363,34 @@ TEST_CASE("world focus: hold LB steps only lootables; label counts lootables") {
     CHECK(r.top() == "world.walk");
     /* A acts on the stepped lootable as on any chosen focus */
     CHECK(wf::press_target(*r.ctx) == 7);
+}
+
+TEST_CASE("world focus: hold LB steps a locked container whatever it holds") {
+    WRig r;
+    r.add(thing(1, 0, 60, 2, "Locked footlocker", FGP_OBJ_CONTAINER, kAct | FGP_OF_LOCKED));
+    r.add(thing(2, 90, 90, 3, "Empty box", FGP_OBJ_CONTAINER, kAct));
+    r.add(thing(3, 200, 150, 4, "Locked chest", FGP_OBJ_CONTAINER,
+                kAct | FGP_OF_LOCKED | FGP_OF_HAS_LOOT));
+    r.add(thing(4, 300, 150, 5, "Full crate", FGP_OBJ_CONTAINER, kAct | FGP_OF_HAS_LOOT));
+    r.add(thing(5, 340, 160, 6, "Bare corpse", FGP_OBJ_CRITTER, kAct | FGP_OF_DEAD));
+    r.tick();
+    r.tick();
+    /* the locked empty footlocker counts like the locked full chest; the empty box and the
+       bare corpse do not */
+    CHECK(wf::step_set(*r.ctx, cyc::Filter::Loot) == std::vector<fgp_handle>{1, 3, 4});
+    r.down(FGP_BTN_LSHOULDER);
+    r.tick();
+    REQUIRE(r.top() == "world.loot");
+    std::vector<fgp_handle> seen;
+    for (int i = 0; i < 3; ++i) {
+        r.click(FGP_BTN_DPAD_RIGHT);
+        seen.push_back(r.info().handle);
+        CHECK(state_json(r).find("\"count\":3") != std::string::npos);
+    }
+    std::sort(seen.begin(), seen.end());
+    CHECK(seen == std::vector<fgp_handle>{1, 3, 4});
+    r.up(FGP_BTN_LSHOULDER);
+    r.tick();
 }
 
 TEST_CASE("world focus: releasing LB returns to the full set with a fresh order") {

@@ -135,6 +135,7 @@ Source of truth for behaviour: [`../design/ux-spec.md`](../design/ux-spec.md) v4
 | F1 | **done** (engine part awaiting merge + pin bump): the library ticks during enemy turns (`FGP_PHASE_COMBAT_WAIT`, API version 4): `combat.wait` live, only map scrolls act, presses queued then are dropped ("Enemy turn"); `combat.release_on_turn_change` (default off); `harness-scripts/{fo2,fo1in2}/wait-live.fgps` | see git log; fork `dev/enemy-turn-tick` |
 | D1 | **done**: README, playtest guide and this file refreshed; stale `pending` flags removed | this commit |
 | F4 | **done** (owner answers 8 and 23): `cycle.empty_loot` never treats a locked container as empty; the shadowed `world.rt` binding and the `osk` context (bindings, rule, `osk.*` actions, help words) deleted | this commit |
+| F8 | **done** (owner-delegated, the no-leak rule of answer 8): hold-LB loot stepping counts a locked container as lootable whatever it holds (`candidates::is_lootable`); corpses unchanged | this commit |
 
 ---
 

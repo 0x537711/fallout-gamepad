@@ -232,7 +232,7 @@
       "inputs": {}
     },
     "world.loot": {
-      "doc": "Loot modifier held (default LB, exploration; world/focus.cc): D-pad left/right step only through lootables (containers and corpses with loot, ground items), with their own frozen order and an \"n / m\" label over lootables; the sticks and everything else are inherited.",
+      "doc": "Loot modifier held (default LB, exploration; world/focus.cc): D-pad left/right step only through lootables (containers and corpses with loot, locked containers, ground items), with their own frozen order and an \"n / m\" label over lootables; the sticks and everything else are inherited.",
       "inputs": {
         "dpad_left": { "press": "target.prev_loot", "repeat": "nav" },
         "dpad_right": { "press": "target.next_loot", "repeat": "nav" }

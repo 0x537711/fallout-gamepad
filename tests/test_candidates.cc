@@ -168,13 +168,18 @@ TEST_CASE("candidates: is_empty_loot and is_lootable") {
     CHECK(w::is_lootable(item));
     CHECK_FALSE(w::is_empty_loot(door));
     CHECK_FALSE(w::is_lootable(door));
-    /* a locked container is never empty (owner, F4: it keeps its secret); lootable is unchanged */
+    /* a locked container keeps its secret: never empty (owner, F4) and always lootable,
+       whatever it holds (owner, F8) */
     CHECK_FALSE(w::is_empty_loot(locked_full));
     CHECK(w::is_lootable(locked_full));
     CHECK_FALSE(w::is_empty_loot(locked_empty));
-    CHECK_FALSE(w::is_lootable(locked_empty));
+    CHECK(w::is_lootable(locked_empty));
     /* a locked door is neither, as an unlocked one */
-    CHECK_FALSE(w::is_empty_loot(obj(12, FGP_OBJ_DOOR, kAct | FGP_OF_LOCKED, 4, "Locked door")));
+    const fgp_object locked_door = obj(12, FGP_OBJ_DOOR, kAct | FGP_OF_LOCKED, 4, "Locked door");
+    CHECK_FALSE(w::is_empty_loot(locked_door));
+    CHECK_FALSE(w::is_lootable(locked_door));
+    /* a locked container still needs a default action to be lootable */
+    CHECK_FALSE(w::is_lootable(obj(13, FGP_OBJ_CONTAINER, FGP_OF_LOCKED, 5, "Locked, no verb")));
     /* lootable needs a default action: a full container without one is not */
     CHECK_FALSE(w::is_lootable(obj(10, FGP_OBJ_CONTAINER, kLoot, 2, "Shut")));
     CHECK_FALSE(w::is_lootable(obj(11, FGP_OBJ_ITEM, 0, 2, "Look only")));

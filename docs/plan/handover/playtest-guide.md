@@ -37,7 +37,7 @@ in-game **Controls help** page (section 3) lists the same bindings for the layou
 | Left stick | Walk (run at full deflection; when `walk.run_source` = `game_pref` and Preferences → Running is on, only a light push walks and past `walk.pref_run_on` (0.35) it runs). Stops at the next hex on release |
 | Right stick (a bare push) | Browse things by direction: the thing that way lights up; let the stick centre to choose it. D-pad ←/→ page the groups while it points; B cancels |
 | D-pad ← / → | Step the focus to the previous / next thing |
-| Hold LB + D-pad ← / → | Step only through lootables (containers and corpses with loot, ground items), "n / m" over lootables; none: "Nothing to loot". **Needs the next pin bump** (library `ded5088`) |
+| Hold LB + D-pad ← / → | Step only through lootables (containers and corpses with loot, locked containers whatever they hold, ground items), "n / m" over lootables; none: "Nothing to loot". **Needs the next pin bump** (library `ded5088`) |
 | A (tap) | Default action on the focused thing ("[A] <verb>" beside its name label) |
 | Hold A | Action wheel on the focus, the left stick steers (walking stops); release over a wedge picks, centred release does nothing |
 | Hold RB | The same action wheel, the right stick steers |

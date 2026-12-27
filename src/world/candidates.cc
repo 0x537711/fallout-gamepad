@@ -288,6 +288,8 @@ bool is_empty_loot(const fgp_object &o) {
 bool is_lootable(const fgp_object &o) {
     if (!(o.flags & FGP_OF_HAS_DEFAULT_ACTION))
         return false;
+    if (o.kind == FGP_OBJ_CONTAINER && (o.flags & FGP_OF_LOCKED))
+        return true; /* whatever it holds (owner, F8): stepping must not tell */
     return o.kind == FGP_OBJ_ITEM || (loot_kind(o) && (o.flags & FGP_OF_HAS_LOOT));
 }
 
