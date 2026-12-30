@@ -177,7 +177,9 @@ struct State {
 
     /* counters (state JSON) */
     uint64_t scrolls = 0, scroll_steps = 0, refused = 0, centers = 0, returns = 0, looks = 0;
-    uint64_t scroll_px = 0;    /* px moved by SCROLL_PX (the larger axis per command) */
+    uint64_t scroll_px_requested =
+        0; /* px asked of SCROLL_PX (larger axis per command), NOT px moved: a refused or partial
+              command still counts; measure motion from the trace */
     uint64_t wait_ignored = 0; /* F1: centre requests (tap LT, double tap) in combat.wait */
     int last_dx = 0, last_dy = 0, last_result = -1;
 };
@@ -836,7 +838,7 @@ void cam_safe_point(Ctx &ctx, void *p, fgp_phase phase) {
         c.arg2 = s.pend_px_y;
         s.pend_px_x = s.pend_px_y = 0;
         scroll(ctx, s, c);
-        s.scroll_px += static_cast<uint64_t>(std::max(std::abs(c.arg), std::abs(c.arg2)));
+        s.scroll_px_requested += static_cast<uint64_t>(std::max(std::abs(c.arg), std::abs(c.arg2)));
         if (!s.pend_settle)
             s.moved_us = ctx.now_us; /* the settle waits for the camera to be still too */
         s.pend_settle = false;
@@ -932,7 +934,7 @@ void cam_dump(Ctx &ctx, void *p, cJSON *obj) {
     cJSON *c = cJSON_AddObjectToObject(obj, "counters");
     cJSON_AddNumberToObject(c, "scrolls", static_cast<double>(s.scrolls));
     cJSON_AddNumberToObject(c, "scroll_steps", static_cast<double>(s.scroll_steps));
-    cJSON_AddNumberToObject(c, "scroll_px", static_cast<double>(s.scroll_px));
+    cJSON_AddNumberToObject(c, "scroll_px_requested", static_cast<double>(s.scroll_px_requested));
     cJSON_AddNumberToObject(c, "refused", static_cast<double>(s.refused));
     cJSON_AddNumberToObject(c, "centers", static_cast<double>(s.centers));
     cJSON_AddNumberToObject(c, "returns", static_cast<double>(s.returns));
@@ -986,6 +988,7 @@ Probe probe(Ctx &ctx) {
         p.last_dy = s->last_dy;
         p.last_result = s->last_result;
         p.on_map = s->on_map;
+        p.px = s->px;
     }
     return p;
 }

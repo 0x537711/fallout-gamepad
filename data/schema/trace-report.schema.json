@@ -67,7 +67,7 @@
     },
     "camera": {
       "type": "object",
-      "required": ["step_histogram", "multi_step", "centers", "against_pan", "follow_against_walk", "after_release", "return_samples", "foreign", "parked_ms", "parked_max_px", "frames"],
+      "required": ["step_histogram", "multi_step", "centers", "against_pan", "follow_against_walk", "after_release", "return_samples", "foreign", "parked_ms", "parked_max_px", "px_histogram", "max_px_per_frame", "reversals_x", "reversals_y", "settles_measured", "settle_ms_measured", "frames"],
       "properties": {
         "step_histogram": { "type": "array", "items": { "$ref": "#/$defs/count" }, "minItems": 4, "maxItems": 4, "description": "Shown frames by camera motion in engine scroll steps (32 x 24 px): 0, 1, 2, 3 or more" },
         "multi_step": { "$ref": "#/$defs/count", "description": "Frames moving more than one step without a CENTER_ON (events)" },
@@ -79,6 +79,12 @@
         "foreign": { "$ref": "#/$defs/count", "description": "Motion with no scroll step and no centre of ours (events; data)" },
         "parked_ms": { "type": "number", "minimum": 0 },
         "parked_max_px": { "type": "integer", "minimum": 0, "description": "Largest view offset (max of |x|, |y|) built up while parked" },
+        "px_histogram": { "type": "array", "items": { "$ref": "#/$defs/count" }, "minItems": 7, "maxItems": 7, "description": "Judged frames by view motion in px (max of |x|, |y|; CENTER_ON frames excluded): 0, 1-2, 3-4, 5-8, 9-16, 17-32, more than 32" },
+        "max_px_per_frame": { "type": "integer", "minimum": 0, "description": "Largest view motion in one frame, px" },
+        "reversals_x": { "$ref": "#/$defs/count", "description": "Follow: consecutive nonzero x moves in opposite directions" },
+        "reversals_y": { "$ref": "#/$defs/count", "description": "Follow: consecutive nonzero y moves in opposite directions" },
+        "settles_measured": { "$ref": "#/$defs/count", "description": "Intervals measured for settle_ms_measured" },
+        "settle_ms_measured": { "type": ["number", "null"], "minimum": 0, "description": "The last time from the player's camera-free point last moving to the view offset reaching (0,0), ms; null when none was measured (no px scrolling, or the offset never settled)" },
         "frames": {
           "type": "object",
           "required": ["multi_step", "against_pan", "follow_against_walk", "after_release", "foreign"],

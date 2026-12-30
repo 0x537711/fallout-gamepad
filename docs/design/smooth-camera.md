@@ -65,9 +65,10 @@ Two causes, both have to go:
   on `f76703db`). Our fork's history isn't related to upstream's (squashed), so apply the PR diff
   as a patch.
 - **Port only the rendering core** (decision: AGENTS.md "never change the original game's behaviour"):
-  - Ported: `tile.cc`, `tile.h`, `scheduler.cc/.h` (frame callback), `map_edge.cc`
-    (visible area), and `map.cc`'s `isoWindowRefreshRectGame` / visible-area parts.
-    `git apply --3way` applies these cleanly.
+  - Ported: `tile.cc`, `tile.h`, `scheduler.cc/.h` (frame callback) and `map_edge.cc` (the
+    visible-area fix). `git apply --3way` applies these cleanly. None of #949's `map.cc` hunks is
+    ported: they all sit inside `mapScroll`, which stays vanilla. The engine adds its own
+    `// FORK:` full-refresh condition to `mapScroll` (see the hook section).
   - Not ported:
     - the `smooth_scroll` setting (`settings.cc/.h`, README, `fallout2.cfg`);
     - the `mapScroll` smooth branch and `tileSmoothScrollCanStep` use;

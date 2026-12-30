@@ -315,3 +315,67 @@ TEST_CASE("trace: a map change or an off-map sample starts a new reference") {
     CHECK(st.camera.step_histogram[3] == 0);
     CHECK(st.camera.foreign == 0);
 }
+
+TEST_CASE("trace: px moves fill the px histogram, the max and the follow reversals") {
+    Seq s;
+    s.push();
+    /* known per-frame x moves in Follow (the view moves by -d: ax decreases by d) */
+    const int xs[] = {0, 1, 2, 3, 5, 9, 17, 33, 0, 4, -4, -4, 4, 4};
+    for (int d : xs) {
+        s.cur.ax -= d;
+        s.push();
+    }
+    /* a y-only reversal pair, and a move while Look is not a follow reversal */
+    s.cur.ay -= 2;
+    s.push();
+    s.cur.ay += 2;
+    s.push();
+    s.cur.cam_mode = h::kCamLook;
+    s.cur.ax += 6;
+    s.push();
+    s.cur.ax -= 6;
+    s.push();
+    /* a CENTER_ON jump is not a px move: it is in neither the histogram's tail nor the max */
+    s.cur.cam_mode = h::kCamFollow;
+    s.cur.ax += 500;
+    s.cur.cam_centers_delta = 1;
+    s.push();
+    const h::TraceStats st = h::analyse(s.v, {});
+    const h::TraceStats::Camera &c = st.camera;
+    /* judged frames: 14 x moves, 2 y moves, 2 Look moves (the CENTER_ON frame is not a px move) */
+    CHECK(c.px_histogram[0] == 2); /* the two 0 moves */
+    CHECK(c.px_histogram[1] == 4); /* 1, 2 and the two y moves of 2 */
+    CHECK(c.px_histogram[2] == 6); /* 3, and 4 five times */
+    CHECK(c.px_histogram[3] == 3); /* 5 and the two Look moves of 6 */
+    CHECK(c.px_histogram[4] == 1); /* 9 */
+    CHECK(c.px_histogram[5] == 1); /* 17 */
+    CHECK(c.px_histogram[6] == 1); /* 33 */
+    CHECK(c.max_px_per_frame == 33);
+    CHECK(c.reversals_x == 2); /* +4 -> -4 and -4 -> +4, in Follow only */
+    CHECK(c.reversals_y == 1);
+}
+
+TEST_CASE("trace: settle_ms_measured runs from the subject stopping to the offset reaching 0") {
+    Seq s;
+    s.walk(5);
+    for (int i = 0; i < 4; ++i) { /* the player stands, the view still has an offset */
+        s.cur.off_known = true;
+        s.cur.off_x = 20;
+        s.push();
+    }
+    s.cur.off_x = 8;
+    s.push();
+    s.cur.off_x = 0;
+    s.push();
+    s.cur.off_x = 0;
+    s.push();
+    const h::TraceStats st = h::analyse(s.v, {});
+    /* the last walk sample (t = 5 ticks) is the last move; the offset is 0 at t = 11 ticks */
+    CHECK(st.camera.settle_ms_measured == doctest::Approx(6 * kTickUs / 1000.0));
+    CHECK(st.camera.settles_measured == 1);
+
+    Seq n; /* no offset data (host without camera.scroll_px): nothing measured */
+    n.walk(5);
+    n.push();
+    CHECK(h::analyse(n.v, {}).camera.settles_measured == 0);
+}

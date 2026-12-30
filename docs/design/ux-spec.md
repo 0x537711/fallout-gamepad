@@ -764,14 +764,15 @@ The same rules serve combat (candidates: targets, §4.4) and use-on targeting (l
 
 | Situation | Behaviour |
 |---|---|
-| Normal | The camera follows the subject: the character in exploration, inside a central dead box; the destination hex in combat, scrolling only as far as needed to keep it in view |
+| Normal | The camera follows the subject: the character in exploration, inside a central dead box; the destination hex in combat, scrolling only as far as needed to keep it in view. With pixel scrolling (engine support) it moves in pixels every frame, from a lightly smoothed subject point, with no tile-sized jumps; without it, in whole tile steps |
 | LT held | Following stops. The left stick pans (v4.3), speed following deflection, within the map's scroll limits. The character does not walk (nor the destination move) meanwhile; after LT is released the left stick walks again once it has centred. The camera stays exactly where the player put it. Every candidate is outlined and named (Survey) |
-| LT released | The camera **stays put**. It returns only when the subject next moves: with the character's next step it eases back to follow over about 400 ms (at once, if the character is already walking); in combat, the next destination step scrolls just enough to show it |
-| LT tapped | Recentre on the player now (in combat this also clears the destination) |
+| LT released | The camera **stays put**. It returns only when the subject next moves: with the character's next step it eases back to follow over about 400 ms (at once, if the character is already walking; with pixel scrolling the ease tracks the character while it walks); in combat, the next destination step scrolls just enough to show it |
+| LT tapped | Recentre on the player now (in combat this also clears the destination). With pixel scrolling and `camera.recenter_ms` > 0 the view eases there over that time (in combat, onto the player, not the destination); 0 cuts |
+| At rest | With pixel scrolling the view eases onto a tile-grid position after the subject and the view have been still for `camera.settle_delay_ms` (once per rest; moving, or scrolling with the mouse, cancels it). It never leaves the subject outside the dead box. Without pixel scrolling there is no settle (the view is always on the grid) |
 | Subject off screen | An arrow at the screen edge points to the character (or the destination), so the player is never lost after panning away |
 | Combat start, start of the player's turn | Recentre on the player (a setting) |
 
-Configuration: `camera.pan_speed` (1.0 screen heights/s), `camera.recenter_ms` (400), `camera.dead_box` (100×75 px), `camera.look_survey` (on), `camera.tap_ms` (300).
+Configuration: `camera.pan_speed` (1.0 screen heights/s), `camera.recenter_ms` (400), `camera.dead_box` (100×75 px), `camera.look_survey` (on), `camera.tap_ms` (300). Pixel scrolling adds `camera.smooth_ms` (120: time constant of the subject smoothing; 0 = raw), `camera.settle_delay_ms` (250) and `camera.settle_ms` (300: ease time of the settle; 0 = never settle). These values are starting points for the owner to tune by playing; the docs make no claim about how they feel.
 
 **Survey.** Holding LT outlines and names every candidate on screen: the answer to "is there anything here?" and to tiny items. It needs no button of its own, because looking around and looking for things are the same act. Tier 3: a **Nearby list** panel (every candidate, nearest first, with type filters) as an optional binding for very crowded maps.
 

@@ -45,6 +45,13 @@
  *                    counted as return_samples; parked_ms, parked_max_px
  *   7 foreign        (data) camera motion with no scroll step and no centre of ours since the
  *                    previous shown sample: the engine or a real mouse scrolled
+ *   8 px motion      (data) per judged frame max(|c.x|, |c.y|) in a histogram with bins 0, 1-2,
+ * 3-4, 5-8, 9-16, 17-32, >32 px (CENTER_ON frames excluded), max_px_per_frame; reversals_x / _y:
+ * consecutive nonzero Follow moves on that axis in opposite directions; settle_ms_measured: the
+ * last time from the player's camera-free point last moving to host_state.map_offset reaching (0,0)
+ * (samples carry off_x/off_y; unmeasured when the host reports no px scrolling), counted in
+ *                    settles_measured. This is measured from the frame records, not from the
+ *                    camera module's counters.
  * Without "player.pose" (motion.available false) 1 and 2 are not counted (null, not zero).
  * No pass marks here; walk_route reports the numbers as data, k01-camera-trace expects some.
  */
@@ -72,6 +79,7 @@ constexpr int kPoseOther = 3;
 /* Measurement definitions (not feel values, no pass marks). */
 constexpr int kStepXPx = 32;                       /* one engine scroll step (gamepad_camera.cc) */
 constexpr int kStepYPx = 24;                       /* ... in y */
+constexpr int kPxBins = 7;                         /* bins of the px-per-frame histogram */
 constexpr int kAgainstPx = 1;                      /* motion against the stick beyond: reversal */
 constexpr int kReleaseGraceSamples = 1;            /* shown samples after Look ends not judged */
 constexpr int kSnapBackPx = 4;                     /* camera-free motion back beyond: snap-back */
@@ -102,6 +110,10 @@ struct TraceSample {
     int cam_mode = kCamFollow;
     float pan_x = 0, pan_y = 0; /* the pan-role stick, after camera.invert_x / _y */
     uint32_t cam_scroll_steps_delta = 0, cam_centers_delta = 0, issues_accepted_delta = 0;
+    /* the view's offset from the host grid position (host_state.map_offset_x/y); off_known is
+     * false when the host cannot scroll in px (the offset is then always 0 and unmeasured) */
+    bool off_known = false;
+    int32_t off_x = 0, off_y = 0;
 };
 
 /** A stick leg counted as steady (route.h kSteadyLegMs): its time window and hexes entered. */
@@ -134,6 +146,15 @@ struct TraceStats {
                  after_release_frames = 0, foreign_frames = 0;
         double parked_ms = 0;
         int32_t parked_max_px = 0;
+        /* px motion (data, no pass marks): per judged frame max(|dx|, |dy|) of the view without
+         * CENTER_ON frames, in bins 0, 1-2, 3-4, 5-8, 9-16, 17-32, >32 */
+        uint64_t px_histogram[kPxBins] = {0, 0, 0, 0, 0, 0, 0};
+        int32_t max_px_per_frame = 0;
+        uint64_t reversals_x = 0, reversals_y = 0; /* direction flips of consecutive Follow moves */
+        /* the last interval from the player standing still to the offset reaching 0, in ms
+         * (valid when settles_measured > 0) */
+        double settle_ms_measured = 0;
+        uint64_t settles_measured = 0;
     } camera;
 };
 

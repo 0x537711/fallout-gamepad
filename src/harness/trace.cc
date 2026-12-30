@@ -106,6 +106,10 @@ TraceStats analyse(const std::vector<TraceSample> &v, const std::vector<StickLeg
     int grace = 0;
     int64_t park_x = 0, park_y = 0;
     const TraceSample *p = nullptr; /* previous shown sample */
+    /* px motion: the last nonzero Follow move's sign per axis; the settle measurement */
+    int last_sx = 0, last_sy = 0;
+    uint64_t last_move_us = 0;
+    bool awaiting_zero = false;
 
     for (size_t i = 0; i < v.size(); ++i) {
         const TraceSample &s = v[i];
@@ -136,6 +140,8 @@ TraceStats analyse(const std::vector<TraceSample> &v, const std::vector<StickLeg
             pose_open_cont = false;
             have_heading = false;
             after = false;
+            last_sx = last_sy = 0;
+            awaiting_zero = false;
         } else {
             const bool is_steady = in_steady(steady, s.t_us);
             /* 1 pose drop */
@@ -185,6 +191,47 @@ TraceStats analyse(const std::vector<TraceSample> &v, const std::vector<StickLeg
                 const int steps = int(std::max(std::lround(std::fabs(cx) / kStepXPx),
                                                std::lround(std::fabs(cy) / kStepYPx)));
                 ++cam.step_histogram[std::min(steps, 3)];
+                if (acc_centers == 0) {
+                    const int32_t px = int32_t(std::max(std::fabs(cx), std::fabs(cy)));
+                    const int bin = px == 0    ? 0
+                                    : px <= 2  ? 1
+                                    : px <= 4  ? 2
+                                    : px <= 8  ? 3
+                                    : px <= 16 ? 4
+                                    : px <= 32 ? 5
+                                               : 6;
+                    ++cam.px_histogram[bin];
+                    cam.max_px_per_frame = std::max(cam.max_px_per_frame, px);
+                }
+                if (s.cam_mode == kCamFollow && p->cam_mode == kCamFollow && acc_centers == 0) {
+                    const int sx = cx > 0 ? 1 : cx < 0 ? -1 : 0, sy = cy > 0 ? 1 : cy < 0 ? -1 : 0;
+                    if (sx != 0) {
+                        if (last_sx != 0 && sx != last_sx)
+                            ++cam.reversals_x;
+                        last_sx = sx;
+                    }
+                    if (sy != 0) {
+                        if (last_sy != 0 && sy != last_sy)
+                            ++cam.reversals_y;
+                        last_sy = sy;
+                    }
+                } else {
+                    last_sx = last_sy = 0;
+                }
+                /* the settle: from the player's point last moving to the offset reaching 0 */
+                if (s.wx != p->wx || s.wy != p->wy)
+                    last_move_us = s.t_us;
+                if (s.off_known) {
+                    if (s.off_x != 0 || s.off_y != 0) {
+                        awaiting_zero = true;
+                    } else if (awaiting_zero) {
+                        awaiting_zero = false;
+                        if (s.wx == p->wx && s.wy == p->wy) {
+                            cam.settle_ms_measured = double(s.t_us - last_move_us) / kUsPerMs;
+                            ++cam.settles_measured;
+                        }
+                    }
+                }
                 multi.hit(steps > 1 && acc_centers == 0, &cam.multi_step, &cam.multi_step_frames);
                 foreign.hit(moved && acc_steps == 0 && acc_centers == 0, &cam.foreign,
                             &cam.foreign_frames);
@@ -226,6 +273,8 @@ TraceStats analyse(const std::vector<TraceSample> &v, const std::vector<StickLeg
                 release.hit(rel, &cam.after_release, &cam.after_release_frames);
             } else {
                 multi = pan = follow = release = foreign = Run();
+                last_sx = last_sy = 0;
+                awaiting_zero = false;
                 if (p->cam_mode == kCamLook && s.cam_mode != kCamLook) {
                     after = true;
                     grace = kReleaseGraceSamples;
@@ -300,6 +349,17 @@ cJSON *camera_json(const TraceStats &s) {
     cJSON_AddNumberToObject(o, "foreign", double(c.foreign));
     cJSON_AddNumberToObject(o, "parked_ms", std::round(c.parked_ms));
     cJSON_AddNumberToObject(o, "parked_max_px", c.parked_max_px);
+    cJSON *ph = cJSON_AddArrayToObject(o, "px_histogram");
+    for (uint64_t n : c.px_histogram)
+        cJSON_AddItemToArray(ph, cJSON_CreateNumber(double(n)));
+    cJSON_AddNumberToObject(o, "max_px_per_frame", c.max_px_per_frame);
+    cJSON_AddNumberToObject(o, "reversals_x", double(c.reversals_x));
+    cJSON_AddNumberToObject(o, "reversals_y", double(c.reversals_y));
+    cJSON_AddNumberToObject(o, "settles_measured", double(c.settles_measured));
+    if (c.settles_measured)
+        cJSON_AddNumberToObject(o, "settle_ms_measured", std::round(c.settle_ms_measured));
+    else
+        cJSON_AddNullToObject(o, "settle_ms_measured");
     cJSON *f = cJSON_AddObjectToObject(o, "frames");
     cJSON_AddNumberToObject(f, "multi_step", double(c.multi_step_frames));
     cJSON_AddNumberToObject(f, "against_pan", double(c.against_pan_frames));
@@ -385,6 +445,9 @@ void MotionTrace::sample(Ctx &ctx) {
     s.walk_sy = wp.sy;
     const camera::Probe cp = camera::probe(ctx);
     s.cam_mode = int(cp.mode);
+    s.off_known = cp.px;
+    s.off_x = hs.map_offset_x;
+    s.off_y = hs.map_offset_y;
     float px = 0, py = 0;
     bindings::stick(ctx, bindings::Role::Pan, &px, &py);
     if (t_inv_x_ >= 0 && tunables::value(ctx, t_inv_x_) != 0)
@@ -407,20 +470,21 @@ std::string MotionTrace::csv() const {
     std::string o =
         "t_us,presented,map_gen,tile,x,y,anchor_tile,anchor_valid,ax,ay,wx,wy,pose,anim,frame,"
         "moving,running,walk_engaged,walk_move_active,walk_phase,walk_sx,walk_sy,cam_mode,pan_x,"
-        "pan_y,cam_scroll_steps_delta,cam_centers_delta,issues_accepted_delta\n";
+        "pan_y,cam_scroll_steps_delta,cam_centers_delta,issues_accepted_delta,off_known,off_x,off_"
+        "y\n";
     o.reserve(o.size() + samples_.size() * 96);
     char b[320];
     for (const TraceSample &s : samples_) {
         std::snprintf(
             b, sizeof b,
             "%llu,%lld,%u,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.3f,%.3f,%d,"
-            "%.3f,%.3f,%u,%u,%u\n",
+            "%.3f,%.3f,%u,%u,%u,%d,%d,%d\n",
             static_cast<unsigned long long>(s.t_us), static_cast<long long>(s.presented), s.map_gen,
             s.tile, s.x, s.y, s.anchor_tile, s.anchor_valid ? 1 : 0, s.ax, s.ay, s.wx, s.wy, s.pose,
             s.anim, s.frame, s.moving ? 1 : 0, s.running ? 1 : 0, s.walk_engaged ? 1 : 0,
             s.walk_move_active ? 1 : 0, s.walk_phase, double(s.walk_sx), double(s.walk_sy),
             s.cam_mode, double(s.pan_x), double(s.pan_y), s.cam_scroll_steps_delta,
-            s.cam_centers_delta, s.issues_accepted_delta);
+            s.cam_centers_delta, s.issues_accepted_delta, s.off_known ? 1 : 0, s.off_x, s.off_y);
         o += b;
     }
     return o;
