@@ -137,6 +137,9 @@ struct State {
     Smooth subj;                /* the subject (S), filtered with camera.smooth_ms */
     /* px return: S - C when the ease began (eased to 0 with smoothstep over camera.recenter_ms) */
     bool ret_init = false;
+    bool ret_player = false; /* a tap / turn recentre: eases to the player, as the CENTER_ON cut */
+    bool subject_dest = false; /* the subject this tick is the combat destination, not the player */
+    int player_fx = 0, player_fy = 0; /* the player's point, camera-free (unfiltered) */
     float ret_x0 = 0, ret_y0 = 0;
     /* px rest: S within kStillPx of still_x/y since still_since; the last camera move */
     bool still_init = false;
@@ -227,6 +230,7 @@ void start_ease(Ctx &ctx, State &s) {
     s.mode = Mode::Return;
     s.carry_x = s.carry_y = 0;
     s.ret_init = false; /* px: the start offset is taken on the first Return tick */
+    s.ret_player = false;
     s.ease_end = ctx.now_us + static_cast<uint64_t>(tv(ctx, s.t_recenter) * kUsPerMs);
 }
 
@@ -380,6 +384,7 @@ bool read_view(Ctx &ctx, State &s, bool combat) {
     }
     const int vh = std::max(1, std::min(hs.screen_h > 0 ? hs.screen_h : 2 * s.cy, 2 * s.cy));
     s.view = {0, 0, hs.screen_w > 0 ? hs.screen_w : 2 * s.cx, vh};
+    s.subject_dest = false;
     s.sx = hs.player_x;
     s.sy = hs.player_y;
     if (combat && s.subject_tile >= 0) {
@@ -387,6 +392,7 @@ bool read_view(Ctx &ctx, State &s, bool combat) {
         std::memset(&d, 0, sizeof d);
         if (ctx.host.query_tile(ctx.host.user, s.subject_tile, &d) && d.valid) {
             s.sx = d.x;
+            s.subject_dest = true;
             s.sy = d.y;
         }
     }
@@ -410,6 +416,8 @@ void track_px(Ctx &ctx, State &s, uint64_t dt_us) {
     s.view_y = s.cy - a.y;
     s.raw_x = s.sx - a.x;
     s.raw_y = s.sy - a.y;
+    s.player_fx = hs.player_x - a.x;
+    s.player_fy = hs.player_y - a.y;
     const float tx = static_cast<float>(s.raw_x), ty = static_cast<float>(s.raw_y);
     const float jump = static_cast<float>(hs.screen_h > 0 ? hs.screen_h : s.view.h) / 2;
     if (std::fabs(tx - s.subj.x) > jump || std::fabs(ty - s.subj.y) > jump)
@@ -608,6 +616,8 @@ void cam_tick(Ctx &ctx, void *p, uint64_t now) {
     if (s.px && s.pend_center && !waiting && tv(ctx, s.t_recenter) > 0) {
         s.pend_center = false;
         start_ease(ctx, s);
+        s.ret_player =
+            true; /* the same target as the cut (CENTER_ON -1): only the timing differs */
     }
     s.pend_settle = false;
     if (s.px) {
@@ -690,7 +700,12 @@ void cam_tick(Ctx &ctx, void *p, uint64_t now) {
         if (s.px) {
             /* ease S - C to 0: smoothstep on the start offset, the subject tracked as it moves;
                done within 1 px, or after a second ease time (a limit that holds one axis) */
-            const float ox = s.subj.x - float(s.view_x), oy = s.subj.y - float(s.view_y);
+            /* a recentre targets the player (the combat destination M02 may be the subject);
+               otherwise the (filtered) subject */
+            const bool to_player = s.ret_player && s.subject_dest;
+            const float tx = to_player ? float(s.player_fx) : s.subj.x;
+            const float ty = to_player ? float(s.player_fy) : s.subj.y;
+            const float ox = tx - float(s.view_x), oy = ty - float(s.view_y);
             if (!s.ret_init) {
                 s.ret_init = true;
                 s.ret_x0 = ox;

@@ -59,7 +59,8 @@
  * every tick (the fraction carries; no tile-step extraction). Return eases S - C to 0 over
  * camera.recenter_ms with smoothstep (3t^2 - 2t^3) on the offset it started from, tracking the
  * subject as it moves; done within 1 px, or after a second ease time. Tap LT, the double tap
- * and the turn recentres use that ease (camera.recenter_ms 0: the CENTER_ON cut, as above).
+ * and the turn recentres use that ease towards the player, the cut's target, even when the
+ * combat destination is the subject (camera.recenter_ms 0: the CENTER_ON cut, as above).
  * Settle (follow and parked, at rest): when the filtered subject has moved no more than 0.5 px
  * and the camera has not moved for camera.settle_delay_ms, and follow has nothing to do, the
  * view eases over camera.settle_ms (smoothstep, whole px) to residual 0: the move

@@ -828,15 +828,16 @@ const double kDirs[6][2] = {{1, 0}, {-1, 0}, {0.8, -0.6}, {0.8, 0.6}, {-0.8, 0.6
  * reported point updated at 10 Hz (its tile per 32 x 24 px cell), in 16 ms steps; then stand for
  * stand_ms. per_step runs after every step with the time since the walk began. */
 template <typename F>
-void walk_px(CamRig &r, double ux, double uy, uint64_t walk_ms, uint64_t stand_ms, F per_step) {
+void walk_px(CamRig &r, double ux, double uy, uint64_t walk_ms, uint64_t stand_ms, F per_step,
+             double speed = kSpeed) {
     const int x0 = r.player_wx(), y0 = r.player_wy();
     const uint64_t t0 = r.t_ms;
     while (r.t_ms - t0 < walk_ms + stand_ms) {
         r.step();
         const uint64_t t = std::min<uint64_t>(r.t_ms - t0, walk_ms);
         const double q = double(t / kQuantMs * kQuantMs) / 1000.0;
-        const int wx = x0 + static_cast<int>(std::lround(ux * kSpeed * q));
-        const int wy = y0 + static_cast<int>(std::lround(uy * kSpeed * q));
+        const int wx = x0 + static_cast<int>(std::lround(ux * speed * q));
+        const int wy = y0 + static_cast<int>(std::lround(uy * speed * q));
         r.set_player_world(wx, wy);
         r.fh.state.player_tile = 500000 + (wy / kStepY) * 1000 + wx / kStepX;
         per_step(r.t_ms - t0);
@@ -1372,4 +1373,67 @@ TEST_CASE("camera: px diagonal slides along blocked axis") {
     CHECK(std::abs(r.px_value("subj_x") - r.cam_x) <= kHalfW + 2);
     for (const auto &m : r.px_moves)
         CHECK(m.first >= 0);
+}
+
+TEST_CASE("camera: px tap recentre in combat eases to the player, not the destination") {
+    CamRig r(true);
+    REQUIRE(fgp_tunable_set(r.ctx, "camera.settle_ms", 0) == FGP_OK);
+    /* the destination hex (M02) ten steps right of the start, drawn with the map */
+    constexpr int32_t kDest = 777;
+    r.grid_tiles[kDest] = {10, 0};
+    r.layout();
+    cam::set_subject_tile(*r.ctx, kDest);
+    r.set_conditions({"combat", "player_turn"});
+    r.steps(1500); /* the turn-start recentre, then follow pushes the box to the destination */
+    REQUIRE(r.mode() == cam::Mode::Follow);
+    REQUIRE(r.dx() < -150); /* the player is well left of the centre */
+    r.lt(true);
+    r.step();
+    r.lt(false);
+    r.step();
+    REQUIRE(r.mode() == cam::Mode::Return);
+    const uint64_t t0 = r.t_ms;
+    while (r.mode() == cam::Mode::Return && r.t_ms - t0 < 2000)
+        r.step();
+    CHECK(r.t_ms - t0 >= 400 - 48); /* eased, not cut */
+    CHECK(r.center_cmds == 0);
+    CHECK(std::abs(r.dx()) <= 1); /* centred on the player, as the CENTER_ON cut is */
+    CHECK(std::abs(r.dy()) <= 1);
+}
+
+TEST_CASE("camera: px return while the player keeps walking hands over to follow") {
+    for (const double speed : {60.0, 150.0})
+        for (const float pan : {-1.0f, 1.0f}) {
+            CAPTURE(speed);
+            CAPTURE(pan);
+            CamRig r(true);
+            r.steps(100);
+            look_pan(r, pan, 0, 300); /* the view 216 px behind or ahead of the walk */
+            REQUIRE(r.mode() == cam::Mode::Parked);
+            r.steps(200);
+            uint64_t ret_start = 0, ret_end = 0;
+            double worst_x = 0, worst_y = 0;
+            walk_px(
+                r, 0.8, 0.6, 3000, 1000,
+                [&](uint64_t t) {
+                    if (r.mode() == cam::Mode::Return && !ret_start)
+                        ret_start = t + 1;
+                    if (ret_start && !ret_end && r.mode() == cam::Mode::Follow)
+                        ret_end = t;
+                    if (ret_end && t > ret_end) {
+                        worst_x = std::max(worst_x, std::abs(r.px_value("subj_x") - r.cam_x));
+                        worst_y = std::max(worst_y, std::abs(r.px_value("subj_y") - r.cam_y));
+                    }
+                },
+                speed);
+            REQUIRE(ret_start != 0);
+            REQUIRE(ret_end != 0); /* not stuck in Return */
+            /* done within 1 px or by the guard: by a second ease time (400 + 400 ms) + a tick */
+            CHECK(ret_end - (ret_start - 1) <= 400 + 400 + 100 + 16);
+            CHECK(r.mode() == cam::Mode::Follow);
+            CHECK(worst_x <= kHalfW + 2); /* follow kept the subject in the box after it */
+            CHECK(worst_y <= kHalfH + 2);
+            CHECK(std::abs(r.dx()) <= kHalfW + 1); /* at rest */
+            CHECK(std::abs(r.dy()) <= kHalfH + 1);
+        }
 }
