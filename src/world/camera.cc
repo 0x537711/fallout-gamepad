@@ -43,6 +43,9 @@ constexpr int kArrowInset = 18; /* arrow tip distance from the view edge, px */
 constexpr int kArrowLen = 16;
 constexpr int kArrowHalf = 8;
 constexpr float kStillPx = 0.5f; /* px camera: the subject moving less than this is at rest */
+/* px camera, at rest on the grid: the reported point may wander this far (the idle animation
+   shifts it by a px) before follow moves the view again; a walk leaves it at once */
+constexpr int kRestSlackPx = 2;
 
 /* A critically damped spring on a 2-D point (the px camera's subject filter). */
 struct Smooth {
@@ -153,6 +156,10 @@ struct State {
     uint64_t settle_t0 = 0;
     int raw_x = 0, raw_y = 0;               /* the subject's point, unfiltered (camera-free) */
     int settle_raw_x = 0, settle_raw_y = 0; /* ... when the settle began */
+    /* at rest on the grid (a settle ended, or nothing to settle): follow allows the reported
+       point kRestSlackPx past the box until it moves that far from rest_raw */
+    bool rest_hold = false;
+    int rest_raw_x = 0, rest_raw_y = 0;
 
     /* pending commands for the next safe point */
     int pend_dx = 0, pend_dy = 0;
@@ -432,6 +439,12 @@ void track_px(Ctx &ctx, State &s, uint64_t dt_us) {
    the residual (map_offset) at 0 on this grid position or a neighbour; the nearest that keeps the
    subject in the box (follow) wins. Parked (the subject may be anywhere) prefers one that does,
    else the nearest. A direction refused at this (centre, player) pair is not a candidate. */
+void hold_rest(State &s) {
+    s.rest_hold = true;
+    s.rest_raw_x = s.raw_x;
+    s.rest_raw_y = s.raw_y;
+}
+
 void settle_px(Ctx &ctx, State &s, int hw, int hh, bool need_box) {
     const fgp_host_state &hs = ctx.host_state;
     const uint64_t now = ctx.now_us;
@@ -457,6 +470,7 @@ void settle_px(Ctx &ctx, State &s, int hw, int hh, bool need_box) {
         const bool blocked =
             hs.camera_center_tile == s.blocked_center && hs.player_tile == s.blocked_player;
         const float ox = s.subj.x - float(s.view_x), oy = s.subj.y - float(s.view_y);
+        const int slack = s.rest_hold ? kRestSlackPx : 0; /* as follow's box at rest */
         bool found = false, found_in = false;
         int best = 0, bx = 0, by = 0;
         for (int k = -1; k <= 1; ++k)
@@ -465,8 +479,8 @@ void settle_px(Ctx &ctx, State &s, int hw, int hh, bool need_box) {
                 if (blocked &&
                     ((dx && sign(dx) == s.blocked_sx) || (dy && sign(dy) == s.blocked_sy)))
                     continue;
-                const bool in = std::fabs(ox - float(dx)) <= float(hw) &&
-                                std::fabs(oy - float(dy)) <= float(hh);
+                const bool in = std::fabs(ox - float(dx)) <= float(hw + slack) &&
+                                std::fabs(oy - float(dy)) <= float(hh + slack);
                 if (need_box && !in)
                     continue;
                 const int cost = std::abs(dx) + std::abs(dy);
@@ -479,8 +493,12 @@ void settle_px(Ctx &ctx, State &s, int hw, int hh, bool need_box) {
                 }
             }
         s.settled = true; /* one settle per rest */
-        if (!found || (bx == 0 && by == 0))
+        if (!found)
             return;
+        if (bx == 0 && by == 0) {
+            hold_rest(s); /* already on the grid */
+            return;
+        }
         s.settling = true;
         s.settle_dx = bx;
         s.settle_dy = by;
@@ -500,8 +518,10 @@ void settle_px(Ctx &ctx, State &s, int hw, int hh, bool need_box) {
     s.settle_prev_y = s.view_y;
     s.settle_cmd_x = s.pend_px_x;
     s.settle_cmd_y = s.pend_px_y;
-    if (e >= 1)
+    if (e >= 1) {
         s.settling = false; /* the last step; settled stays until the subject moves */
+        hold_rest(s);
+    }
 }
 
 void cam_tick(Ctx &ctx, void *p, uint64_t now) {
@@ -526,7 +546,7 @@ void cam_tick(Ctx &ctx, void *p, uint64_t now) {
         s.pend_px_x = s.pend_px_y = 0;
         s.anchor_tile = -1;
         s.subj.init = false;
-        s.still_init = s.settling = s.settled = false;
+        s.still_init = s.settling = s.settled = s.rest_hold = false;
     }
     if (!s.px_asked && hs.player_tile >= 0) {
         int32_t v = 0;
@@ -638,8 +658,11 @@ void cam_tick(Ctx &ctx, void *p, uint64_t now) {
         if (s.settling && (std::abs(s.raw_x - s.settle_raw_x) > kStillPx ||
                            std::abs(s.raw_y - s.settle_raw_y) > kStillPx))
             s.settling = s.settled = false; /* the subject moved: the settle stops */
+        if (s.rest_hold && (std::abs(s.raw_x - s.rest_raw_x) > kRestSlackPx ||
+                            std::abs(s.raw_y - s.rest_raw_y) > kRestSlackPx))
+            s.rest_hold = false; /* a real move: follow as usual */
         if (s.mode == Mode::Look || s.mode == Mode::Return)
-            s.settling = s.settled = false; /* the settle runs at rest after these */
+            s.settling = s.settled = s.rest_hold = false; /* the settle runs at rest after these */
     }
     const int offx = s.sx - s.cx, offy = s.sy - s.cy;
     const double kx = hs.screen_w > 0 ? hs.screen_w / kRefW : 1.0;
@@ -744,8 +767,9 @@ void cam_tick(Ctx &ctx, void *p, uint64_t now) {
             hs.camera_center_tile == s.blocked_center && hs.player_tile == s.blocked_player;
         if (s.px) {
             /* the filtered subject against the view centre: move by exactly the overflow */
-            const int mx = overflow_px(s.subj.x - float(s.view_x), hw);
-            const int my = overflow_px(s.subj.y - float(s.view_y), hh);
+            const int slack = s.rest_hold ? kRestSlackPx : 0;
+            const int mx = overflow_px(s.subj.x - float(s.view_x), hw + slack);
+            const int my = overflow_px(s.subj.y - float(s.view_y), hh + slack);
             /* only the refused direction waits: the other axis keeps following */
             s.pend_px_x = blocked && sign(mx) == s.blocked_sx ? 0 : mx;
             s.pend_px_y = blocked && sign(my) == s.blocked_sy ? 0 : my;
@@ -828,7 +852,7 @@ void cam_safe_point(Ctx &ctx, void *p, fgp_phase phase) {
         s.blocked_center = s.blocked_player = -2;
         s.subj.init = false; /* the filter snaps: no lag to chase after the cut */
         s.moved_us = ctx.now_us;
-        s.settling = s.settled = false;
+        s.settling = s.settled = s.rest_hold = false;
         return;
     }
     c.phases |= FGP_PHASE_COMBAT_WAIT;
@@ -925,6 +949,7 @@ void cam_dump(Ctx &ctx, void *p, cJSON *obj) {
     cJSON_AddNumberToObject(px, "subj_x", s.subj.x);
     cJSON_AddNumberToObject(px, "subj_y", s.subj.y);
     cJSON_AddBoolToObject(px, "settling", s.settling);
+    cJSON_AddBoolToObject(px, "rest_hold", s.rest_hold);
     cJSON_AddNumberToObject(px, "settle_dx", s.settle_dx);
     cJSON_AddNumberToObject(px, "settle_dy", s.settle_dy);
     cJSON_AddBoolToObject(obj, "edge_arrow", s.arrow);

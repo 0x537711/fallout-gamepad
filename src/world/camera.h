@@ -65,14 +65,16 @@
  * and the camera has not moved for camera.settle_delay_ms, and follow has nothing to do, the
  * view eases over camera.settle_ms (smoothstep, whole px) to residual 0: the move
  * (map_offset_x + k*32, map_offset_y + j*24), k, j in {-1, 0, 1}, smallest |dx| + |dy| that
- * keeps S in the dead box (parked: preferred, else the nearest). Once per rest; the reported
- * point moving more than 0.5 px stops it (follow takes over), and so does the view moving other
- * than by the settle's own steps (a mouse scroll). camera.settle_ms 0 never settles.
- * Refusals (SCROLL_PX 0, nothing moved): follow holds only the refused direction at that
- * (centre, player) pair, the other axis keeps following (a move clamped on one axis that moved
- * the other is not a refusal); a return goes to follow; look clears its accumulators; a settle
- * stops until the subject moves. Positions are re-read from the host every tick. Without the
- * capability everything above is the tile-step camera, unchanged.
+ * keeps S in the dead box (parked: preferred, else the nearest). On the grid at rest, follow
+ * (and a new settle) allows the reported point 2 px (kRestSlackPx) past the box until it moves
+ * that far, so a 1 px idle-animation shift never steps the view off the grid. Once per rest; the
+ * reported point moving more than 0.5 px stops it (follow takes over), and so does the view moving
+ * other than by the settle's own steps (a mouse scroll). camera.settle_ms 0 never settles. Refusals
+ * (SCROLL_PX 0, nothing moved): follow holds only the refused direction at that (centre, player)
+ * pair, the other axis keeps following (a move clamped on one axis that moved the other is not a
+ * refusal); a return goes to follow; look clears its accumulators; a settle stops until the subject
+ * moves. Positions are re-read from the host every tick. Without the capability everything above is
+ * the tile-step camera, unchanged.
  */
 #ifndef FGP_WORLD_CAMERA_H
 #define FGP_WORLD_CAMERA_H

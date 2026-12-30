@@ -1437,3 +1437,54 @@ TEST_CASE("camera: px return while the player keeps walking hands over to follow
             CHECK(std::abs(r.dy()) <= kHalfH + 1);
         }
 }
+
+namespace {
+
+/* walk east until the view rests at the box edge, then wait for the settle to finish */
+void settle_at_edge(CamRig &r) {
+    r.steps(100);
+    walk_px(r, 1, 0, 2600, 0, [](uint64_t) {});
+    r.steps(2000);
+    REQUIRE(r.fh.state.map_offset_x == 0);
+    REQUIRE(r.fh.state.map_offset_y == 0);
+    REQUIRE(r.px_value("settling") == 0);
+    /* the subject exactly on the box's leading edge at residual 0 (as live: the settle ended with
+       the point on the edge) */
+    r.set_player_world(r.cam_x + kHalfW, r.player_wy());
+    r.steps(2000);
+    REQUIRE(r.dx() == kHalfW);
+    REQUIRE(r.fh.state.map_offset_x == 0);
+}
+
+} // namespace
+
+TEST_CASE("camera: px idle jitter at the box edge after a settle does not move the view") {
+    CamRig r(true);
+    settle_at_edge(r);
+    const int wx = r.player_wx();
+    const size_t n = r.fh.performs.size();
+    /* the idle animation: the point 1 px further for 2 s (the filter's tail reaches it), then
+       +-1 px every 150 ms for 3 s */
+    r.set_player_world(wx + 1, r.player_wy());
+    r.steps(2000);
+    for (int i = 0; i < 20; ++i) {
+        r.set_player_world(wx + (i % 2 ? 1 : -1), r.player_wy());
+        r.steps(150);
+    }
+    r.set_player_world(wx + 1, r.player_wy());
+    r.steps(2000);
+    CHECK(r.fh.state.map_offset_x == 0);
+    CHECK(r.fh.state.map_offset_y == 0);
+    CHECK(r.fh.performs.size() == n); /* no move at all, so no oscillation */
+}
+
+TEST_CASE("camera: px a small walk after a settle still follows") {
+    CamRig r(true);
+    settle_at_edge(r);
+    const int cam0 = r.cam_x;
+    walk_px(r, 1, 0, 1000, 0, [](uint64_t) {});
+    r.steps(1500);
+    CHECK(r.cam_x - cam0 >= 50); /* 60 px walked, from the box edge */
+    CHECK(std::abs(r.dx()) <= kHalfW + 1);
+    CHECK(r.fh.state.map_offset_x == 0); /* and settled again */
+}
