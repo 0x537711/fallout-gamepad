@@ -182,7 +182,9 @@ struct CamRig : bindtest::Rig {
         REQUIRE(root);
         const cJSON *m = cJSON_GetObjectItem(cJSON_GetObjectItem(root, "modules"), "camera");
         const cJSON *v = cJSON_GetObjectItem(cJSON_GetObjectItem(m, "px"), key);
-        const double out = cJSON_IsNumber(v) ? v->valuedouble : -1e9;
+        const double out = cJSON_IsNumber(v) ? v->valuedouble
+                           : cJSON_IsBool(v) ? (cJSON_IsTrue(v) ? 1 : 0)
+                                             : -1e9;
         cJSON_Delete(root);
         return out;
     }
@@ -968,6 +970,8 @@ TEST_CASE("camera: px map change snaps the filter and the anchor") {
     for (const bool far : {false, true}) {
         CAPTURE(far);
         CamRig r(true);
+        /* follow alone: the settle at rest (camera.settle_ms) would add its own moves */
+        REQUIRE(fgp_tunable_set(r.ctx, "camera.settle_ms", 0) == FGP_OK);
         r.steps(100);
         walk_px(r, 1, 0, 1000, 0, [](uint64_t) {});
         /* the new map: the player and the centre tile 200 (or 2000, the tiles renumbered) px
@@ -991,6 +995,8 @@ TEST_CASE("camera: px map change snaps the filter and the anchor") {
 
 TEST_CASE("camera: px a jump of more than half a screen snaps the filter") {
     CamRig r(true);
+    /* follow alone: the settle at rest (camera.settle_ms) would add its own moves */
+    REQUIRE(fgp_tunable_set(r.ctx, "camera.settle_ms", 0) == FGP_OK);
     r.steps(100);
     r.set_player_world(r.player_wx() + 500, r.player_wy()); /* same map: an elevator, say */
     const size_t before = r.px_moves.size();
@@ -1022,4 +1028,348 @@ TEST_CASE("camera: px follow at a limit moves the free axis; a move that moves n
     r.steps(500);
     CHECK(refused() == before);
     CHECK(r.state_value("state") == "follow");
+}
+
+/* ---- pixel look, return, recentre, settle and refusals (smooth-camera Task 3) ---- */
+
+namespace {
+
+/* the SCROLL_PX commands performed from index `from` on */
+std::vector<fgp_test::PerformRecord> px_since(const CamRig &r, size_t from) {
+    std::vector<fgp_test::PerformRecord> out;
+    for (size_t i = from; i < r.fh.performs.size(); ++i)
+        if (r.fh.performs[i].cmd.type == FGP_CMD_SCROLL_PX)
+            out.push_back(r.fh.performs[i]);
+    return out;
+}
+
+/* LT held, the left stick at (x, y) for ms, then released (stick first, then LT) */
+void look_pan(CamRig &r, float x, float y, uint64_t ms) {
+    r.lt(true);
+    r.step();
+    REQUIRE(r.mode() == cam::Mode::Look);
+    r.pad.axes[FGP_AXIS_LX] = x;
+    r.pad.axes[FGP_AXIS_LY] = y;
+    r.steps(ms);
+    r.pad.axes[FGP_AXIS_LX] = 0;
+    r.pad.axes[FGP_AXIS_LY] = 0;
+    r.step();
+    r.lt(false);
+    r.step();
+}
+
+} // namespace
+
+TEST_CASE("camera: px look pans in pixels") {
+    CamRig r(true);
+    r.steps(100);
+    r.lt(true);
+    r.step();
+    REQUIRE(r.mode() == cam::Mode::Look);
+    const size_t from = r.fh.performs.size();
+    /* the raw axis whose deflection after the radial deadzone (device.cc) is 0.5 */
+    double dz = 0, outer = 0;
+    REQUIRE(fgp_tunable_get(r.ctx, "stick.l.deadzone", &dz) == FGP_OK);
+    REQUIRE(fgp_tunable_get(r.ctx, "stick.l.outer_deadzone", &outer) == FGP_OK);
+    r.pad.axes[FGP_AXIS_LX] = static_cast<float>(dz + 0.5 * (outer - dz));
+    r.steps(500);
+    r.pad.axes[FGP_AXIS_LX] = 0;
+    r.step();
+    int sum = 0;
+    bool small = false;
+    for (size_t i = from; i < r.fh.performs.size(); ++i) {
+        const fgp_command &c = r.fh.performs[i].cmd;
+        CHECK(c.type == FGP_CMD_SCROLL_PX);
+        CHECK(c.arg2 == 0);
+        sum += c.arg;
+        small |= c.arg != 0 && std::abs(c.arg) < kStepX;
+    }
+    /* 0.5 deflection x camera.pan_speed 1.0 screen heights/s x 720 px x 0.5 s */
+    const double want = 0.5 * 1.0 * 720 * 0.5;
+    CHECK(std::abs(sum - want) <= 2);
+    CHECK(small);
+    CHECK(r.cam_x == sum);
+    CHECK(r.scroll_cmds == 0);
+}
+
+TEST_CASE("camera: px return ends within 1 px") {
+    CamRig r(true);
+    r.steps(100);
+    look_pan(r, 1.0f, 0.5f, 300);
+    REQUIRE(r.mode() == cam::Mode::Parked);
+    r.steps(1000); /* parked at rest */
+    REQUIRE(std::abs(r.px_value("subj_x") - r.cam_x) > 100);
+    const size_t from = r.fh.performs.size();
+    r.walk_hex(32, 0);
+    r.step();
+    REQUIRE(r.mode() == cam::Mode::Return);
+    const uint64_t t0 = r.t_ms;
+    while (r.mode() == cam::Mode::Return && r.t_ms - t0 < 2000)
+        r.step();
+    CHECK(r.mode() == cam::Mode::Follow);
+    CHECK(std::abs(r.px_value("subj_x") - r.cam_x) <= 1);
+    CHECK(std::abs(r.px_value("subj_y") - r.cam_y) <= 1);
+    /* camera.recenter_ms 400, +-2 ticks */
+    CHECK(r.t_ms - t0 >= 400 - 32);
+    CHECK(r.t_ms - t0 <= 400 + 32);
+    const auto cmds = px_since(r, from);
+    CHECK(cmds.size() >= 10); /* eased, not one cut */
+    CHECK(cmds.size() == r.fh.performs.size() - from);
+    CHECK(r.scroll_cmds == 0);
+    CHECK(r.center_cmds == 0);
+}
+
+TEST_CASE("camera: px tap recentre eases") {
+    CamRig r(true);
+    REQUIRE(fgp_tunable_set(r.ctx, "camera.settle_ms", 0) == FGP_OK);
+    r.walk_hex(90, 40); /* inside the box: follow leaves it */
+    r.steps(500);
+    REQUIRE(r.px_cmds == 0);
+
+    SUBCASE("camera.recenter_ms 400: the return ease") {
+        r.lt(true);
+        r.step();
+        r.lt(false);
+        r.step();
+        CHECK(r.mode() == cam::Mode::Return);
+        const uint64_t t0 = r.t_ms;
+        while (r.mode() == cam::Mode::Return && r.t_ms - t0 < 2000)
+            r.step();
+        CHECK(r.t_ms - t0 >= 400 - 48);
+        CHECK(r.center_cmds == 0);
+        CHECK(r.px_cmds >= 10);
+        /* ease in and out (smoothstep): the first and the last moves are the small ones */
+        REQUIRE(r.px_moves.size() >= 4);
+        auto len = [](const std::pair<int, int> &m) {
+            return std::abs(m.first) + std::abs(m.second);
+        };
+        int peak = 0;
+        for (const auto &m : r.px_moves)
+            peak = std::max(peak, len(m));
+        CHECK(2 * len(r.px_moves.front()) < peak);
+        CHECK(2 * len(r.px_moves.back()) < peak);
+        CHECK(std::abs(r.dx()) <= 1);
+        CHECK(std::abs(r.dy()) <= 1);
+        CHECK(r.mode() == cam::Mode::Follow);
+    }
+    SUBCASE("camera.recenter_ms 0: one CENTER_ON") {
+        REQUIRE(fgp_tunable_set(r.ctx, "camera.recenter_ms", 0) == FGP_OK);
+        r.lt(true);
+        r.step();
+        r.lt(false);
+        r.steps(500);
+        CHECK(r.center_cmds == 1);
+        CHECK(r.px_cmds == 0);
+        CHECK(r.mode() == cam::Mode::Follow);
+    }
+}
+
+TEST_CASE("camera: px CENTER_ON snaps the filter") {
+    CamRig r(true);
+    REQUIRE(fgp_tunable_set(r.ctx, "camera.recenter_ms", 0) == FGP_OK);
+    REQUIRE(fgp_tunable_set(r.ctx, "camera.settle_ms", 0) == FGP_OK);
+    r.steps(100);
+    /* a jump under half a screen: the filter glides after it */
+    r.set_player_world(r.player_wx() + 300, r.player_wy());
+    r.lt(true);
+    r.step();
+    r.lt(false);
+    r.step();
+    r.step();
+    REQUIRE(r.center_cmds == 1);
+    /* the view was cut to the player: no lagged glide (the filter pulling the view back) */
+    const size_t n = r.px_moves.size();
+    r.steps(500);
+    CHECK(r.px_moves.size() == n);
+    /* 2 px past the box edge: the snapped filter glides up to it from where the player stood, so
+       the view moves forwards by at most those 2 px (the filter approaches the point from below,
+       and the overflow is truncated) */
+    r.set_player_world(r.cam_x + kHalfW + 2, r.player_wy());
+    r.steps(1500);
+    int total = 0;
+    for (size_t i = n; i < r.px_moves.size(); ++i) {
+        CHECK(r.px_moves[i].first >= 0);
+        total += r.px_moves[i].first;
+    }
+    CHECK(total >= 1);
+    CHECK(total <= 2);
+}
+
+TEST_CASE("camera: px settle reaches residual 0") {
+    CamRig r(true);
+    REQUIRE(fgp_tunable_set(r.ctx, "camera.smooth_ms", 0) == FGP_OK); /* the subject stops when
+                                                                          the player does */
+    r.steps(100);
+    walk_px(r, 0.8, 0.6, 3300, 0, [](uint64_t) {});
+    REQUIRE((r.fh.state.map_offset_x != 0 || r.fh.state.map_offset_y != 0));
+
+    SUBCASE("settles within camera.settle_delay_ms + camera.settle_ms + 2 ticks") {
+        const uint64_t t0 = r.t_ms, bound = 250 + 300 + 2 * 16;
+        const size_t from = r.px_moves.size();
+        while (r.t_ms - t0 <= bound + 500) {
+            r.step();
+            CHECK(std::abs(r.dx()) <= kHalfW);
+            CHECK(std::abs(r.dy()) <= kHalfH);
+            if (r.fh.state.map_offset_x == 0 && r.fh.state.map_offset_y == 0)
+                break;
+        }
+        CHECK(r.fh.state.map_offset_x == 0);
+        CHECK(r.fh.state.map_offset_y == 0);
+        CHECK(r.t_ms - t0 <= bound);
+        CHECK(r.t_ms - t0 >= 250); /* not before the delay */
+        /* the subject sits at the leading edges of the box: the settle never moves the view back
+           against the walk (that would push it out) */
+        for (size_t i = from; i < r.px_moves.size(); ++i) {
+            CHECK(r.px_moves[i].first >= 0);
+            CHECK(r.px_moves[i].second >= 0);
+        }
+        const size_t n = r.px_moves.size();
+        r.steps(1000);
+        CHECK(r.px_moves.size() == n); /* at rest */
+    }
+    SUBCASE("camera.settle_ms 0: the residual stays") {
+        REQUIRE(fgp_tunable_set(r.ctx, "camera.settle_ms", 0) == FGP_OK);
+        r.step(); /* follow's move for the walk's last 10 Hz jump */
+        const int off_x = r.fh.state.map_offset_x, off_y = r.fh.state.map_offset_y;
+        REQUIRE((off_x != 0 || off_y != 0));
+        r.steps(2000);
+        CHECK(r.fh.state.map_offset_x == off_x);
+        CHECK(r.fh.state.map_offset_y == off_y);
+    }
+}
+
+TEST_CASE(
+    "camera: px settle keeps the subject in the box when the nearest grid position would not") {
+    /* walk east (no filter) until the view rests with a residual whose own grid position lies
+       behind the walk: moving there would put the subject past the box's leading edge */
+    bool tried = false;
+    for (uint64_t ms = 2000; ms <= 3500 && !tried; ms += 100) {
+        CamRig r(true);
+        REQUIRE(fgp_tunable_set(r.ctx, "camera.smooth_ms", 0) == FGP_OK);
+        r.steps(100);
+        walk_px(r, 1, 0, ms, 0, [](uint64_t) {});
+        r.step();
+        if (r.fh.state.map_offset_x >= 0 || r.dx() < kHalfW + r.fh.state.map_offset_x / 2)
+            continue;
+        tried = true;
+        CAPTURE(ms);
+        CAPTURE(r.fh.state.map_offset_x);
+        const size_t from = r.px_moves.size();
+        for (int i = 0; i < 1000 / 16; ++i) {
+            r.step();
+            CHECK(std::abs(r.dx()) <= kHalfW);
+        }
+        CHECK(r.fh.state.map_offset_x == 0);
+        REQUIRE(r.px_moves.size() > from);
+        for (size_t i = from; i < r.px_moves.size(); ++i)
+            CHECK(r.px_moves[i].first > 0); /* forwards, to the next grid position */
+    }
+    CHECK(tried);
+}
+
+TEST_CASE("camera: px settle at default smoothing also ends at residual 0, subject in the box") {
+    CamRig r(true);
+    r.steps(100);
+    walk_px(r, -0.8, 0.6, 2700, 0, [](uint64_t) {});
+    REQUIRE((r.fh.state.map_offset_x != 0 || r.fh.state.map_offset_y != 0));
+    /* the box holds the filtered subject (the reported point leads it by the filter's lag) */
+    for (int i = 0; i < 2000 / 16; ++i) {
+        r.step();
+        CHECK(std::abs(r.px_value("subj_x") - r.cam_x) <= kHalfW + 1);
+        CHECK(std::abs(r.px_value("subj_y") - r.cam_y) <= kHalfH + 1);
+    }
+    CHECK(std::abs(r.dx()) <= kHalfW + 1); /* at rest the filter is on the point */
+    CHECK(std::abs(r.dy()) <= kHalfH + 1);
+    CHECK(r.fh.state.map_offset_x == 0);
+    CHECK(r.fh.state.map_offset_y == 0);
+}
+
+TEST_CASE("camera: px settle cancelled by motion") {
+    CamRig r(true);
+    r.steps(100);
+    walk_px(r, 1, 0, 2600, 0, [](uint64_t) {});
+    REQUIRE(r.fh.state.map_offset_x != 0);
+    const uint64_t t0 = r.t_ms;
+    while (r.px_value("settling") != 1 && r.t_ms - t0 < 2000)
+        r.step();
+    REQUIRE(r.px_value("settling") == 1);
+    r.steps(80); /* mid-settle */
+    REQUIRE(r.px_value("settling") == 1);
+    const size_t n = r.px_moves.size();
+    REQUIRE(n > 0);
+    bool cancelled = false;
+    walk_px(r, 1, 0, 1500, 0, [&](uint64_t t) {
+        if (r.px_value("settling") != 1)
+            cancelled = true;
+        if (t >= 200) /* the walk's first 10 Hz jump moved the subject */
+            CHECK(cancelled);
+    });
+    CHECK(cancelled);
+    /* follow took over: the camera only moves along the walk, never back */
+    for (size_t i = n; i < r.px_moves.size(); ++i) {
+        CHECK(r.px_moves[i].first >= 0);
+        CHECK(r.px_moves[i].second == 0);
+    }
+    CHECK(std::abs(r.px_value("subj_x") - r.cam_x) <= kHalfW + 2);
+}
+
+TEST_CASE("camera: px refusal records blocked pair") {
+    /* straight walks: one command per (centre, player) pair. Diagonals: a refusal holds only the
+       refused direction (the other axis may still be free, see the slide case below), so each
+       axis direction is tried at most once per pair. */
+    const double dirs[][2] = {{1, 0},      {-1, 0},    {0, 1},      {0, -1},
+                              {0.8, -0.6}, {0.8, 0.6}, {-0.8, 0.6}, {-0.8, -0.6}};
+    for (const auto &d : dirs) {
+        CAPTURE(d[0]);
+        CAPTURE(d[1]);
+        const bool straight = d[0] == 0 || d[1] == 0;
+        CamRig r(true);
+        r.lim_x_min = r.lim_x_max = 0; /* nothing ever moves: every SCROLL_PX is 0 */
+        r.lim_y_min = r.lim_y_max = 0;
+        using Pair = std::pair<int32_t, int32_t>;
+        std::map<Pair, int> per_pair;
+        std::map<std::pair<Pair, int>, int> per_dir; /* (pair, axis * 2 + (sign > 0)) */
+        r.fh.perform_hook = [&r, &per_pair, &per_dir](const fgp_command &c) {
+            if (c.type == FGP_CMD_SCROLL_PX) {
+                const Pair p{r.fh.state.camera_center_tile, r.fh.state.player_tile};
+                per_pair[p]++;
+                if (c.arg)
+                    per_dir[{p, c.arg > 0}]++;
+                if (c.arg2)
+                    per_dir[{p, 2 + (c.arg2 > 0)}]++;
+            }
+            return r.engine(c);
+        };
+        r.steps(100);
+        walk_px(r, d[0], d[1], 4000, 1000, [](uint64_t) {});
+        REQUIRE(!per_pair.empty());
+        for (const auto &pp : per_pair)
+            CHECK(pp.second <= (straight ? 1 : 2));
+        for (const auto &pd : per_dir)
+            CHECK(pd.second == 1);
+        CHECK(r.px_cmds == 0);
+        CHECK(r.mode() == cam::Mode::Follow);
+    }
+}
+
+TEST_CASE("camera: px diagonal slides along blocked axis") {
+    CamRig r(true);
+    r.lim_y_max = 10;
+    r.steps(100);
+    uint64_t last_x_move = 0, worst_gap = 0;
+    int cam_x = r.cam_x;
+    walk_px(r, 0.8, 0.6, 5000, 0, [&](uint64_t t) {
+        if (r.cam_x != cam_x) {
+            if (t > 2500)
+                worst_gap = std::max(worst_gap, t - last_x_move);
+            last_x_move = t;
+            cam_x = r.cam_x;
+        }
+    });
+    CHECK(r.cam_y == 10); /* exactly at the limit */
+    CHECK(r.cam_x > 100);
+    CHECK(worst_gap <= 4 * 16); /* dx keeps flowing while dy is held */
+    CHECK(std::abs(r.px_value("subj_x") - r.cam_x) <= kHalfW + 2);
+    for (const auto &m : r.px_moves)
+        CHECK(m.first >= 0);
 }

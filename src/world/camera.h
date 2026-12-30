@@ -55,10 +55,23 @@
  * subject S. S is low-passed by a critically damped spring with time constant camera.smooth_ms
  * (0 = raw), snapped on a map change, a new anchor, CENTER_ON, and a jump of more than half the
  * screen height. Follow moves the view by exactly the part of S - C outside the dead box, whole
- * px towards zero (no rounding up, so no overshoot). A refused SCROLL_PX holds only the refused
- * direction at that (centre, player) pair; the other axis keeps following. Look, return and the
- * recentres keep the tile-step path for now. Without the capability everything above is the
- * tile-step camera, unchanged.
+ * px towards zero (no rounding up, so no overshoot). Look sends the pan accumulators as whole px
+ * every tick (the fraction carries; no tile-step extraction). Return eases S - C to 0 over
+ * camera.recenter_ms with smoothstep (3t^2 - 2t^3) on the offset it started from, tracking the
+ * subject as it moves; done within 1 px, or after a second ease time. Tap LT, the double tap
+ * and the turn recentres use that ease (camera.recenter_ms 0: the CENTER_ON cut, as above).
+ * Settle (follow and parked, at rest): when the filtered subject has moved no more than 0.5 px
+ * and the camera has not moved for camera.settle_delay_ms, and follow has nothing to do, the
+ * view eases over camera.settle_ms (smoothstep, whole px) to residual 0: the move
+ * (map_offset_x + k*32, map_offset_y + j*24), k, j in {-1, 0, 1}, smallest |dx| + |dy| that
+ * keeps S in the dead box (parked: preferred, else the nearest). Once per rest; the reported
+ * point moving more than 0.5 px stops it (follow takes over), and so does the view moving other
+ * than by the settle's own steps (a mouse scroll). camera.settle_ms 0 never settles.
+ * Refusals (SCROLL_PX 0, nothing moved): follow holds only the refused direction at that
+ * (centre, player) pair, the other axis keeps following (a move clamped on one axis that moved
+ * the other is not a refusal); a return goes to follow; look clears its accumulators; a settle
+ * stops until the subject moves. Positions are re-read from the host every tick. Without the
+ * capability everything above is the tile-step camera, unchanged.
  */
 #ifndef FGP_WORLD_CAMERA_H
 #define FGP_WORLD_CAMERA_H

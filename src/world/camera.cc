@@ -42,6 +42,7 @@ constexpr uint32_t kLabelBack = 0x000000A0u;
 constexpr int kArrowInset = 18; /* arrow tip distance from the view edge, px */
 constexpr int kArrowLen = 16;
 constexpr int kArrowHalf = 8;
+constexpr float kStillPx = 0.5f; /* px camera: the subject moving less than this is at rest */
 
 /* A critically damped spring on a 2-D point (the px camera's subject filter). */
 struct Smooth {
@@ -85,6 +86,12 @@ int overflow_px(float offset, int half) {
     return static_cast<int>(offset - std::clamp(offset, -h, h));
 }
 
+/* Ease-in-out on [0, 1]: 3t^2 - 2t^3 (clamped). */
+double smoothstep(double t) {
+    t = std::clamp(t, 0.0, 1.0);
+    return t * t * (3 - 2 * t);
+}
+
 struct Label {
     int image = 0, w = 0, h = 0;
     bool raster = false; /* false: drawn with the built-in debug font */
@@ -99,7 +106,7 @@ struct State {
     /* tunables */
     int t_follow = -1, t_speed = -1, t_recenter = -1, t_box_w = -1, t_box_h = -1, t_survey = -1,
         t_tap = -1, t_return = -1, t_on_turn = -1, t_inv_x = -1, t_inv_y = -1, t_hold_scale = -1,
-        t_arrow = -1, t_rim = -1, t_smooth = -1;
+        t_arrow = -1, t_rim = -1, t_smooth = -1, t_settle_delay = -1, t_settle = -1;
 
     /* contexts */
     int ctx_look = -1, ctx_turn = -1, ctx_wait = -1, ctx_world = -1;
@@ -128,6 +135,21 @@ struct State {
     int32_t anchor_tile = -1;
     int view_x = 0, view_y = 0; /* the view centre (C) */
     Smooth subj;                /* the subject (S), filtered with camera.smooth_ms */
+    /* px return: S - C when the ease began (eased to 0 with smoothstep over camera.recenter_ms) */
+    bool ret_init = false;
+    float ret_x0 = 0, ret_y0 = 0;
+    /* px rest: S within kStillPx of still_x/y since still_since; the last camera move */
+    bool still_init = false;
+    float still_x = 0, still_y = 0;
+    uint64_t still_since = 0, moved_us = 0;
+    /* px settle to the grid: total (dx, dy) from C = from, eased over camera.settle_ms from t0.
+       settled: done (or given up) until the subject moves. */
+    bool settling = false, settled = false, pend_settle = false;
+    int settle_dx = 0, settle_dy = 0, settle_from_x = 0, settle_from_y = 0;
+    int settle_prev_x = 0, settle_prev_y = 0, settle_cmd_x = 0, settle_cmd_y = 0;
+    uint64_t settle_t0 = 0;
+    int raw_x = 0, raw_y = 0;               /* the subject's point, unfiltered (camera-free) */
+    int settle_raw_x = 0, settle_raw_y = 0; /* ... when the settle began */
 
     /* pending commands for the next safe point */
     int pend_dx = 0, pend_dy = 0;
@@ -197,13 +219,19 @@ void center_now(State &s) {
     s.pend_dx = s.pend_dy = 0;
     s.pend_px_x = s.pend_px_y = 0;
     s.acc_x = s.acc_y = 0;
+    s.settling = false;
     s.mode = Mode::Follow;
 }
 
-void begin_return(Ctx &ctx, State &s) {
+void start_ease(Ctx &ctx, State &s) {
     s.mode = Mode::Return;
     s.carry_x = s.carry_y = 0;
+    s.ret_init = false; /* px: the start offset is taken on the first Return tick */
     s.ease_end = ctx.now_us + static_cast<uint64_t>(tv(ctx, s.t_recenter) * kUsPerMs);
+}
+
+void begin_return(Ctx &ctx, State &s) {
+    start_ease(ctx, s);
     s.returns++;
 }
 
@@ -380,12 +408,90 @@ void track_px(Ctx &ctx, State &s, uint64_t dt_us) {
     }
     s.view_x = s.cx - a.x;
     s.view_y = s.cy - a.y;
-    const float tx = static_cast<float>(s.sx - a.x), ty = static_cast<float>(s.sy - a.y);
+    s.raw_x = s.sx - a.x;
+    s.raw_y = s.sy - a.y;
+    const float tx = static_cast<float>(s.raw_x), ty = static_cast<float>(s.raw_y);
     const float jump = static_cast<float>(hs.screen_h > 0 ? hs.screen_h : s.view.h) / 2;
     if (std::fabs(tx - s.subj.x) > jump || std::fabs(ty - s.subj.y) > jump)
         s.subj.init = false;
     smooth_step(s.subj, tx, ty, static_cast<float>(tv(ctx, s.t_smooth) / kMsPerS),
                 static_cast<float>(double(dt_us) / kUsPerS));
+}
+
+/* px camera: the move towards the grid at rest (camera.settle_*), into pend_px. Candidates put
+   the residual (map_offset) at 0 on this grid position or a neighbour; the nearest that keeps the
+   subject in the box (follow) wins. Parked (the subject may be anywhere) prefers one that does,
+   else the nearest. A direction refused at this (centre, player) pair is not a candidate. */
+void settle_px(Ctx &ctx, State &s, int hw, int hh, bool need_box) {
+    const fgp_host_state &hs = ctx.host_state;
+    const uint64_t now = ctx.now_us;
+    const double settle_us = tv(ctx, s.t_settle) * kUsPerMs;
+    if (s.settling) {
+        /* the view moved other than by the last settle step (a mouse scroll, a new anchor): the
+           settle's plan is stale; stop until the subject moves */
+        const int mx = s.view_x - s.settle_prev_x, my = s.view_y - s.settle_prev_y;
+        auto within = [](int moved, int asked) {
+            return asked >= 0 ? moved >= 0 && moved <= asked : moved <= 0 && moved >= asked;
+        };
+        if (!within(mx, s.settle_cmd_x) || !within(my, s.settle_cmd_y) || settle_us <= 0) {
+            s.settling = false;
+            s.settled = true;
+            return;
+        }
+    } else {
+        if (s.settled || settle_us <= 0)
+            return;
+        const double delay_us = tv(ctx, s.t_settle_delay) * kUsPerMs;
+        if (double(now - std::max(s.still_since, s.moved_us)) < delay_us)
+            return;
+        const bool blocked =
+            hs.camera_center_tile == s.blocked_center && hs.player_tile == s.blocked_player;
+        const float ox = s.subj.x - float(s.view_x), oy = s.subj.y - float(s.view_y);
+        bool found = false, found_in = false;
+        int best = 0, bx = 0, by = 0;
+        for (int k = -1; k <= 1; ++k)
+            for (int j = -1; j <= 1; ++j) {
+                const int dx = hs.map_offset_x + k * kStepX, dy = hs.map_offset_y + j * kStepY;
+                if (blocked &&
+                    ((dx && sign(dx) == s.blocked_sx) || (dy && sign(dy) == s.blocked_sy)))
+                    continue;
+                const bool in = std::fabs(ox - float(dx)) <= float(hw) &&
+                                std::fabs(oy - float(dy)) <= float(hh);
+                if (need_box && !in)
+                    continue;
+                const int cost = std::abs(dx) + std::abs(dy);
+                if (!found || (in && !found_in) || (in == found_in && cost < best)) {
+                    found = true;
+                    found_in = in;
+                    best = cost;
+                    bx = dx;
+                    by = dy;
+                }
+            }
+        s.settled = true; /* one settle per rest */
+        if (!found || (bx == 0 && by == 0))
+            return;
+        s.settling = true;
+        s.settle_dx = bx;
+        s.settle_dy = by;
+        s.settle_from_x = s.view_x;
+        s.settle_from_y = s.view_y;
+        s.settle_raw_x = s.raw_x;
+        s.settle_raw_y = s.raw_y;
+        s.settle_t0 = now;
+    }
+    const double e = smoothstep(double(now - s.settle_t0) / settle_us);
+    const int wx = s.settle_from_x + static_cast<int>(std::lround(s.settle_dx * e));
+    const int wy = s.settle_from_y + static_cast<int>(std::lround(s.settle_dy * e));
+    s.pend_px_x = wx - s.view_x;
+    s.pend_px_y = wy - s.view_y;
+    s.pend_settle = s.pend_px_x != 0 || s.pend_px_y != 0;
+    s.settle_prev_x = s.view_x;
+    s.settle_prev_y = s.view_y;
+    s.settle_cmd_x = s.pend_px_x;
+    s.settle_cmd_y = s.pend_px_y;
+    if (e >= 1)
+        s.settling = false; /* the last step; settled stays until the subject moves */
 }
 
 void cam_tick(Ctx &ctx, void *p, uint64_t now) {
@@ -410,6 +516,7 @@ void cam_tick(Ctx &ctx, void *p, uint64_t now) {
         s.pend_px_x = s.pend_px_y = 0;
         s.anchor_tile = -1;
         s.subj.init = false;
+        s.still_init = s.settling = s.settled = false;
     }
     if (!s.px_asked && hs.player_tile >= 0) {
         int32_t v = 0;
@@ -454,6 +561,7 @@ void cam_tick(Ctx &ctx, void *p, uint64_t now) {
         s.view_ok = false;
         s.pend_dx = s.pend_dy = 0;
         s.pend_px_x = s.pend_px_y = 0;
+        s.settling = false;
         return;
     }
 
@@ -495,9 +603,37 @@ void cam_tick(Ctx &ctx, void *p, uint64_t now) {
         s.arrow = false;
         return;
     }
-    if (s.px)
+    /* px: tap and turn recentres use the return ease (camera.recenter_ms; 0 = the CENTER_ON cut,
+       as on the step path); in someone else's turn the recentre waits, as the cut does */
+    if (s.px && s.pend_center && !waiting && tv(ctx, s.t_recenter) > 0) {
+        s.pend_center = false;
+        start_ease(ctx, s);
+    }
+    s.pend_settle = false;
+    if (s.px) {
         track_px(ctx, s, dt);
+        if (!s.still_init || std::fabs(s.subj.x - s.still_x) > kStillPx ||
+            std::fabs(s.subj.y - s.still_y) > kStillPx) {
+            /* the filtered subject moved: a new rest begins (a running settle is judged on the
+               reported point below, so the filter's slow tail does not stop it) */
+            s.still_init = true;
+            s.still_x = s.subj.x;
+            s.still_y = s.subj.y;
+            s.still_since = now;
+            if (!s.settling)
+                s.settled = false;
+        }
+        if (s.settling && (std::abs(s.raw_x - s.settle_raw_x) > kStillPx ||
+                           std::abs(s.raw_y - s.settle_raw_y) > kStillPx))
+            s.settling = s.settled = false; /* the subject moved: the settle stops */
+        if (s.mode == Mode::Look || s.mode == Mode::Return)
+            s.settling = s.settled = false; /* the settle runs at rest after these */
+    }
     const int offx = s.sx - s.cx, offy = s.sy - s.cy;
+    const double kx = hs.screen_w > 0 ? hs.screen_w / kRefW : 1.0;
+    const double ky = hs.screen_h > 0 ? hs.screen_h / kRefH : 1.0;
+    const int hw = static_cast<int>(tv(ctx, s.t_box_w) * kx / 2);
+    const int hh = static_cast<int>(tv(ctx, s.t_box_h) * ky / 2);
 
     switch (s.mode) {
     case Mode::Look: {
@@ -510,17 +646,24 @@ void cam_tick(Ctx &ctx, void *p, uint64_t now) {
         const double speed = tv(ctx, s.t_speed) * double(std::max(0, hs.screen_h));
         s.acc_x += static_cast<float>(x * speed * double(dt) / kUsPerS);
         s.acc_y += static_cast<float>(y * speed * double(dt) / kUsPerS);
-        const int stx = static_cast<int>(s.acc_x / kStepX);
-        const int sty = static_cast<int>(s.acc_y / kStepY);
-        s.acc_x -= float(stx * kStepX);
-        s.acc_y -= float(sty * kStepY);
+        /* whole tile steps, or (px) whole px; the fraction carries */
+        const int ux = s.px ? 1 : kStepX, uy = s.px ? 1 : kStepY;
+        const int stx = static_cast<int>(s.acc_x / float(ux));
+        const int sty = static_cast<int>(s.acc_y / float(uy));
+        s.acc_x -= float(stx * ux);
+        s.acc_y -= float(sty * uy);
         if (x == 0)
             s.acc_x = 0;
         if (y == 0)
             s.acc_y = 0;
         if (stx || sty) {
-            s.pend_dx += stx;
-            s.pend_dy += sty;
+            if (s.px) {
+                s.pend_px_x += stx;
+                s.pend_px_y += sty;
+            } else {
+                s.pend_dx += stx;
+                s.pend_dy += sty;
+            }
             s.panned = true;
             gesture::Engine *eng = gesture::engine(ctx);
             if (eng && eng->held_mode() >= 0)
@@ -536,15 +679,38 @@ void cam_tick(Ctx &ctx, void *p, uint64_t now) {
         if (tv(ctx, s.t_return) == 0 && ((s.parked_tile >= 0 && hs.player_tile != s.parked_tile) ||
                                          (hs.player_flags & FGP_PF_MOVING)))
             begin_return(ctx, s);
-        if (s.mode != Mode::Return)
+        if (s.mode != Mode::Return) {
+            if (s.px && tv(ctx, s.t_follow) != 0)
+                settle_px(ctx, s, hw, hh, false);
             break;
+        }
         [[fallthrough]]; /* the return starts this tick */
     case Mode::Return: {
+        const uint64_t ease_us = static_cast<uint64_t>(tv(ctx, s.t_recenter) * kUsPerMs);
+        if (s.px) {
+            /* ease S - C to 0: smoothstep on the start offset, the subject tracked as it moves;
+               done within 1 px, or after a second ease time (a limit that holds one axis) */
+            const float ox = s.subj.x - float(s.view_x), oy = s.subj.y - float(s.view_y);
+            if (!s.ret_init) {
+                s.ret_init = true;
+                s.ret_x0 = ox;
+                s.ret_y0 = oy;
+            }
+            if ((std::fabs(ox) <= 1 && std::fabs(oy) <= 1) ||
+                now > s.ease_end + ease_us + kMaxDtUs) {
+                s.mode = Mode::Follow;
+                break;
+            }
+            const uint64_t left = s.ease_end > now ? s.ease_end - now : 0;
+            const double keep = ease_us ? 1 - smoothstep(1 - double(left) / double(ease_us)) : 0;
+            s.pend_px_x = static_cast<int>(std::lround(ox - s.ret_x0 * keep));
+            s.pend_px_y = static_cast<int>(std::lround(oy - s.ret_y0 * keep));
+            break;
+        }
         const int rx = nearest_steps(offx, kStepX);
         const int ry = nearest_steps(offy, kStepY);
         /* done; or a second ease time has passed (steps that do not move the view as planned,
            e.g. at an EDG edge, never keep it returning) */
-        const uint64_t ease_us = static_cast<uint64_t>(tv(ctx, s.t_recenter) * kUsPerMs);
         if ((rx == 0 && ry == 0) || now > s.ease_end + ease_us + kMaxDtUs) {
             s.mode = Mode::Follow;
             break;
@@ -557,10 +723,6 @@ void cam_tick(Ctx &ctx, void *p, uint64_t now) {
     case Mode::Follow: {
         if (tv(ctx, s.t_follow) == 0 || s.pend_center)
             break;
-        const double kx = hs.screen_w > 0 ? hs.screen_w / kRefW : 1.0;
-        const double ky = hs.screen_h > 0 ? hs.screen_h / kRefH : 1.0;
-        const int hw = static_cast<int>(tv(ctx, s.t_box_w) * kx / 2);
-        const int hh = static_cast<int>(tv(ctx, s.t_box_h) * ky / 2);
         const bool blocked =
             hs.camera_center_tile == s.blocked_center && hs.player_tile == s.blocked_player;
         if (s.px) {
@@ -570,6 +732,10 @@ void cam_tick(Ctx &ctx, void *p, uint64_t now) {
             /* only the refused direction waits: the other axis keeps following */
             s.pend_px_x = blocked && sign(mx) == s.blocked_sx ? 0 : mx;
             s.pend_px_y = blocked && sign(my) == s.blocked_sy ? 0 : my;
+            if (mx || my)
+                s.settling = s.settled = false; /* the subject is past the box: follow */
+            else
+                settle_px(ctx, s, hw, hh, true);
             break;
         }
         const int fx = follow_steps(offx, hw, kStepX);
@@ -598,6 +764,8 @@ void scroll(Ctx &ctx, State &s, fgp_command &c) {
     s.scrolls++;
     if (!s.last_result) {
         s.refused++;
+        if (c.type == FGP_CMD_SCROLL_PX && s.pend_settle)
+            s.settling = false; /* settled stays: not retried until the subject moves */
         if (s.mode == Mode::Return)
             s.mode = Mode::Follow; /* the view cannot get closer: a map limit */
         else if (s.mode == Mode::Follow) {
@@ -642,6 +810,8 @@ void cam_safe_point(Ctx &ctx, void *p, fgp_phase phase) {
         s.centers++;
         s.blocked_center = s.blocked_player = -2;
         s.subj.init = false; /* the filter snaps: no lag to chase after the cut */
+        s.moved_us = ctx.now_us;
+        s.settling = s.settled = false;
         return;
     }
     c.phases |= FGP_PHASE_COMBAT_WAIT;
@@ -652,6 +822,9 @@ void cam_safe_point(Ctx &ctx, void *p, fgp_phase phase) {
         s.pend_px_x = s.pend_px_y = 0;
         scroll(ctx, s, c);
         s.scroll_px += static_cast<uint64_t>(std::max(std::abs(c.arg), std::abs(c.arg2)));
+        if (!s.pend_settle)
+            s.moved_us = ctx.now_us; /* the settle waits for the camera to be still too */
+        s.pend_settle = false;
     }
     if (s.pend_dx != 0 || s.pend_dy != 0) {
         c.type = FGP_CMD_SCROLL_MAP;
@@ -668,6 +841,7 @@ void cam_reset(Ctx &ctx, void *p, ResetReason why) {
     s.pend_dx = s.pend_dy = 0;
     s.pend_px_x = s.pend_px_y = 0;
     s.acc_x = s.acc_y = 0;
+    s.settling = false;
     if (why == ResetReason::MapChange) {
         s.faint.clear();
         s.mode = Mode::Follow;
@@ -696,6 +870,8 @@ void cam_start(Ctx &ctx, void *p) {
     s.t_inv_x = tunables::find(ctx, "camera.invert_x");
     s.t_inv_y = tunables::find(ctx, "camera.invert_y");
     s.t_smooth = tunables::find(ctx, "camera.smooth_ms");
+    s.t_settle_delay = tunables::find(ctx, "camera.settle_delay_ms");
+    s.t_settle = tunables::find(ctx, "camera.settle_ms");
     s.t_hold_scale = tunables::find(ctx, "hold.scale");
     s.t_arrow = tunables::find(ctx, "overlay.focus_color");
     s.t_rim = tunables::find(ctx, "overlay.focus_rim_color");
@@ -731,6 +907,9 @@ void cam_dump(Ctx &ctx, void *p, cJSON *obj) {
     cJSON_AddNumberToObject(px, "view_y", s.view_y);
     cJSON_AddNumberToObject(px, "subj_x", s.subj.x);
     cJSON_AddNumberToObject(px, "subj_y", s.subj.y);
+    cJSON_AddBoolToObject(px, "settling", s.settling);
+    cJSON_AddNumberToObject(px, "settle_dx", s.settle_dx);
+    cJSON_AddNumberToObject(px, "settle_dy", s.settle_dy);
     cJSON_AddBoolToObject(obj, "edge_arrow", s.arrow);
     cJSON_AddNumberToObject(obj, "parked_tile", s.parked_tile);
     cJSON_AddNumberToObject(obj, "survey_count", s.survey_count);
