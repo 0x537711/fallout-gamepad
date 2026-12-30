@@ -64,15 +64,19 @@
  * Rest is the host's signal, not the reported point (the idle animation moves the point by
  * its frame offsets, by any amount): the player tile, FGP_PF_MOVING and the combat subject tile
  * (M02) unchanged. Settle (follow and parked): after camera.settle_delay_ms of rest with the
- * camera still (no move but the settle's own), and follow with nothing to do, the view eases
+ * camera still (no move but the settle's own), the filtered subject within 1 px of the reported
+ * point on both axes (the filter has arrived: no tail to push past the box), and follow with
+ * nothing to do, the view eases
  * over camera.settle_ms (smoothstep, whole px) to residual 0: the move
  * (map_offset_x + k*32, map_offset_y + j*24), k, j in {-1, 0, 1}, smallest |dx| + |dy| that keeps
  * S in the dead box (parked: preferred, else the nearest). Then the view holds: follow and the
  * settle send nothing until the rest ends (a new tile, walking, a new destination), or look, a
  * return, a map change or CENTER_ON, or the view moves by something else (then it settles
  * again). Once per rest, and again after any other camera move. The end of the rest stops a
- * running settle (follow takes over), and so does the view moving other than by the settle's own
- * steps (a mouse scroll); a settle step refused at a map limit keeps that axis where it got and
+ * running settle (follow takes over). The view moving other than by the camera's own SCROLL_PX
+ * (a mouse or keyboard scroll, a new anchor) stops a settle and ends a hold, and the settle
+ * starts again after camera.settle_delay_ms with the view still (a mouse that keeps scrolling is
+ * never fought); a settle step refused at a map limit keeps that axis where it got and
  * finishes the other, and is not retried until the subject moves. camera.settle_ms 0 never
  * settles. Refusals (SCROLL_PX 0, nothing moved): follow holds only the refused direction at that
  * (centre, player) pair, the other axis keeps following (a move clamped on one axis that moved the

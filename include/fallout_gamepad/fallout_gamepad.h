@@ -245,6 +245,9 @@ typedef enum fgp_cursor_mode {
 
 /** fgp_host_state.player_flags bits. */
 enum {
+    /* the player is walking or running: set for the whole move, including between the steps of
+     * its path. The pixel camera (camera.scroll_px) takes "at rest" from this, the player tile
+     * and the combat destination tile; without it a walk within one tile looks like rest. */
     FGP_PF_MOVING = 1u << 0,
     FGP_PF_RUNNING = 1u << 1,
     FGP_PF_SNEAKING = 1u << 2,
@@ -569,7 +572,9 @@ typedef struct fgp_host {
      *  (the sprite's frame); "frames.presented" (presents so far, a counter of the host's).
      *  "move.seamless" (1: FGP_CMD_MOVE_TO_TILE understands FGP_MOVE_SEAMLESS, API version 3).
      *  "camera.scroll_px" (1: FGP_CMD_SCROLL_PX is supported and fgp_host_state.map_offset_x/y
-     *  are reported, API version 6). */
+     *  are reported, API version 6). Such a host should set FGP_PF_MOVING for the whole walk:
+     *  the camera settles the view onto the grid at rest, and without the flag rest falls back
+     *  to the player tile alone. */
     int (*query_int)(void *u, const char *name, int32_t arg, int32_t *out);
     /** "attack_mode.name", ... Writes at most cap bytes including the NUL. */
     int (*query_text)(void *u, const char *name, int32_t arg, char *out, int32_t cap);

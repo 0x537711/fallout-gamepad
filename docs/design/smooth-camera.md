@@ -196,6 +196,14 @@ in how the view moves when the host supports `SCROLL_PX`. The step path stays as
     an idle excursion and the view stays on the grid.
   - A settle step refused at a map limit keeps that axis where it got and finishes the other; it is
     not retried until the subject moves.
+  - The settle also waits for the subject filter to arrive (within 1 px of the reported point on
+    both axes). A target picked on a lagging point would be pushed past the box by the rest of the
+    filter's travel, and follow would then move the view back (a reversal).
+  - The view moved by something else (mouse or keyboard scroll) during a settle or the hold: the
+    settle starts again once the view has been still for `camera.settle_delay_ms`, so the view
+    never rests off the grid and a mouse that keeps scrolling is never fought.
+  - Hosts should set `FGP_PF_MOVING` for the whole walk; without it rest falls back to the player
+    tile alone.
 - **Look / pan**: the existing float accumulators (`acc_x/acc_y`) are sent as px each tick, with no
   whole-step extraction. On LT release the camera parks as today. The settle runs at rest.
 - **Return**: ease the px offset to centre over `camera.recenter_ms` with an ease-in-out curve,

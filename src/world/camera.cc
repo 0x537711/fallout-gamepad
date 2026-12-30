@@ -150,13 +150,15 @@ struct State {
        settled: done (or given up) until the subject moves. */
     bool settling = false, settled = false, pend_settle = false;
     int settle_dx = 0, settle_dy = 0, settle_from_x = 0, settle_from_y = 0;
-    int settle_prev_x = 0, settle_prev_y = 0, settle_cmd_x = 0, settle_cmd_y = 0;
+    /* the view as last seen and the SCROLL_PX sent since: a view that moved otherwise was moved
+       by something else (a mouse or keyboard scroll, a new anchor) */
+    bool vt_init = false;
+    int vt_x = 0, vt_y = 0, vt_cmd_x = 0, vt_cmd_y = 0;
+    float raw_x = 0, raw_y = 0; /* the subject's point, unfiltered (camera-free) */
     uint64_t settle_t0 = 0;
     /* at rest after a settle (or with nothing to settle): follow and the settle hold the view
-       until the subject moves (rest ends) or the view moves by something else. hold_view: where
-       the view is on the first held tick (the settle's last step applied) */
-    bool rest_hold = false, hold_view_init = false;
-    int hold_view_x = 0, hold_view_y = 0;
+       until the subject moves (rest ends) or the view moves by something else */
+    bool rest_hold = false;
 
     /* pending commands for the next safe point */
     int pend_dx = 0, pend_dy = 0;
@@ -423,6 +425,8 @@ void track_px(Ctx &ctx, State &s, uint64_t dt_us) {
     s.player_fx = hs.player_x - a.x;
     s.player_fy = hs.player_y - a.y;
     const float tx = static_cast<float>(s.sx - a.x), ty = static_cast<float>(s.sy - a.y);
+    s.raw_x = tx;
+    s.raw_y = ty;
     const float jump = static_cast<float>(hs.screen_h > 0 ? hs.screen_h : s.view.h) / 2;
     if (std::fabs(tx - s.subj.x) > jump || std::fabs(ty - s.subj.y) > jump)
         s.subj.init = false;
@@ -433,7 +437,6 @@ void track_px(Ctx &ctx, State &s, uint64_t dt_us) {
 /* px camera: the view rests on the grid; it stays until the rest ends (see State::rest_*). */
 void hold_rest(State &s) {
     s.rest_hold = true;
-    s.hold_view_init = false;
 }
 
 /* px camera: the move towards the grid at rest (camera.settle_*), into pend_px. Candidates put
@@ -445,13 +448,7 @@ void settle_px(Ctx &ctx, State &s, int hw, int hh, bool need_box) {
     const uint64_t now = ctx.now_us;
     const double settle_us = tv(ctx, s.t_settle) * kUsPerMs;
     if (s.settling) {
-        /* the view moved other than by the last settle step (a mouse scroll, a new anchor): the
-           settle's plan is stale; stop until the subject moves */
-        const int mx = s.view_x - s.settle_prev_x, my = s.view_y - s.settle_prev_y;
-        auto within = [](int moved, int asked) {
-            return asked >= 0 ? moved >= 0 && moved <= asked : moved <= 0 && moved >= asked;
-        };
-        if (!within(mx, s.settle_cmd_x) || !within(my, s.settle_cmd_y) || settle_us <= 0) {
+        if (settle_us <= 0) {
             s.settling = false;
             s.settled = true;
             return;
@@ -461,6 +458,10 @@ void settle_px(Ctx &ctx, State &s, int hw, int hh, bool need_box) {
             return;
         const double delay_us = tv(ctx, s.t_settle_delay) * kUsPerMs;
         if (double(now - std::max(s.rest_since, s.moved_us)) < delay_us)
+            return;
+        /* and the filter has arrived on the point: a target chosen on a lagging point would be
+           pushed past by the rest of its travel, and follow would move the view back */
+        if (std::fabs(s.subj.x - s.raw_x) >= 1 || std::fabs(s.subj.y - s.raw_y) >= 1)
             return;
         const bool blocked =
             hs.camera_center_tile == s.blocked_center && hs.player_tile == s.blocked_player;
@@ -506,10 +507,6 @@ void settle_px(Ctx &ctx, State &s, int hw, int hh, bool need_box) {
     s.pend_px_x = wx - s.view_x;
     s.pend_px_y = wy - s.view_y;
     s.pend_settle = s.pend_px_x != 0 || s.pend_px_y != 0;
-    s.settle_prev_x = s.view_x;
-    s.settle_prev_y = s.view_y;
-    s.settle_cmd_x = s.pend_px_x;
-    s.settle_cmd_y = s.pend_px_y;
     if (e >= 1) {
         s.settling = false; /* the last step; settled stays until the subject moves */
         hold_rest(s);
@@ -538,7 +535,7 @@ void cam_tick(Ctx &ctx, void *p, uint64_t now) {
         s.pend_px_x = s.pend_px_y = 0;
         s.anchor_tile = -1;
         s.subj.init = false;
-        s.rest_init = s.settling = s.settled = s.rest_hold = false;
+        s.rest_init = s.settling = s.settled = s.rest_hold = s.vt_init = false;
     }
     if (!s.px_asked && hs.player_tile >= 0) {
         int32_t v = 0;
@@ -583,7 +580,7 @@ void cam_tick(Ctx &ctx, void *p, uint64_t now) {
         s.view_ok = false;
         s.pend_dx = s.pend_dy = 0;
         s.pend_px_x = s.pend_px_y = 0;
-        s.settling = false;
+        s.settling = s.vt_init = false;
         return;
     }
 
@@ -622,6 +619,7 @@ void cam_tick(Ctx &ctx, void *p, uint64_t now) {
 
     s.view_ok = read_view(ctx, s, combat);
     if (!s.view_ok) {
+        s.vt_init = false;
         s.arrow = false;
         return;
     }
@@ -645,15 +643,23 @@ void cam_tick(Ctx &ctx, void *p, uint64_t now) {
             s.rest_subject = s.subject_tile;
             s.rest_since = now;
             s.settling = s.settled = s.rest_hold = false;
-        } else if (s.rest_hold && !s.hold_view_init) {
-            s.hold_view_init = true;
-            s.hold_view_x = s.view_x;
-            s.hold_view_y = s.view_y;
-        } else if (s.rest_hold && (s.view_x != s.hold_view_x || s.view_y != s.hold_view_y)) {
-            /* moved by something else (the residual may not be 0 now): settle again. A settle
-               that ended short at a map limit is not retried: the view did not move since. */
-            s.rest_hold = s.settled = false;
         }
+        auto within = [](int moved, int asked) {
+            return asked >= 0 ? moved >= 0 && moved <= asked : moved <= 0 && moved >= asked;
+        };
+        if (s.vt_init &&
+            (!within(s.view_x - s.vt_x, s.vt_cmd_x) || !within(s.view_y - s.vt_y, s.vt_cmd_y))) {
+            /* moved by something else: a running settle's plan is stale and a hold is off the
+               mark; settle again once the view has been still for camera.settle_delay_ms (so a
+               mouse that keeps scrolling is never fought). A settle that ended short at a map
+               limit is not retried: the view did not move since. */
+            s.moved_us = now;
+            s.settling = s.settled = s.rest_hold = false;
+        }
+        s.vt_init = true;
+        s.vt_x = s.view_x;
+        s.vt_y = s.view_y;
+        s.vt_cmd_x = s.vt_cmd_y = 0;
         if (s.mode == Mode::Look || s.mode == Mode::Return)
             s.settling = s.settled = s.rest_hold = false; /* the settle runs at rest after these */
     }
@@ -858,7 +864,7 @@ void cam_safe_point(Ctx &ctx, void *p, fgp_phase phase) {
         s.blocked_center = s.blocked_player = -2;
         s.subj.init = false; /* the filter snaps: no lag to chase after the cut */
         s.moved_us = ctx.now_us;
-        s.settling = s.settled = s.rest_hold = false;
+        s.settling = s.settled = s.rest_hold = s.vt_init = false;
         return;
     }
     c.phases |= FGP_PHASE_COMBAT_WAIT;
@@ -867,6 +873,8 @@ void cam_safe_point(Ctx &ctx, void *p, fgp_phase phase) {
         c.arg = s.pend_px_x;
         c.arg2 = s.pend_px_y;
         s.pend_px_x = s.pend_px_y = 0;
+        s.vt_cmd_x = c.arg;
+        s.vt_cmd_y = c.arg2;
         scroll(ctx, s, c);
         s.scroll_px_requested += static_cast<uint64_t>(std::max(std::abs(c.arg), std::abs(c.arg2)));
         if (!s.pend_settle) {

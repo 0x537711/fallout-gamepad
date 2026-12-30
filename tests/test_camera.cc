@@ -1640,3 +1640,118 @@ TEST_CASE("camera: px a settle cut short by a map limit is not retried") {
     r.steps(4000);
     CHECK(r.fh.performs.size() == m); /* no settle loop */
 }
+
+namespace {
+
+/* Walk west (10 Hz point updates, FGP_PF_MOVING, a tile per 32 px) until the point is `extra` px
+   inside the box's left edge, then stand 3 s; true if the x moves after the stop change sign. */
+bool reverses_after_stop(int p, int extra, double speed, std::vector<int> *moves) {
+    CamRig r(true);
+    settle_at_edge(r);
+    r.scroll_px(p, 0); /* the residual the walk starts with (the walk begins at once) */
+    r.layout();
+    const int target = r.cam_x - kHalfW + extra; /* camera-free x of the stop */
+    const int wy = r.player_wy();
+    int wx = r.player_wx();
+    uint64_t since = 0;
+    r.fh.state.player_flags |= FGP_PF_MOVING;
+    while (wx > target) {
+        r.step();
+        since += 16;
+        if (since >= kQuantMs) {
+            since -= kQuantMs;
+            wx = std::max(target, wx - static_cast<int>(std::lround(speed * kQuantMs / 1000.0)));
+            r.set_player_world(wx, wy);
+            r.fh.state.player_tile = 500000 + (wy / kStepY) * 1000 + wx / kStepX;
+        }
+    }
+    r.step();
+    r.fh.state.player_flags &= ~FGP_PF_MOVING;
+    const size_t from = r.px_moves.size();
+    r.steps(3000);
+    int sgn = 0;
+    bool rev = false;
+    for (size_t i = from; i < r.px_moves.size(); ++i) {
+        const int x = r.px_moves[i].first;
+        if (moves)
+            moves->push_back(x);
+        const int sg = (x > 0) - (x < 0);
+        rev |= sg && sgn && sg != sgn;
+        if (sg)
+            sgn = sg;
+    }
+    CHECK(r.fh.state.map_offset_x == 0);
+    return rev;
+}
+
+} // namespace
+
+TEST_CASE("camera: px no reversal after the stop: the settle waits for the filter") {
+    int runs = 0, reversed = 0;
+    for (const double speed : {60.0, 120.0})
+        for (int p = -31; p <= 31; p += 4)
+            for (int extra = 0; extra <= 30; extra += 5) {
+                std::vector<int> mv;
+                const bool rev = reverses_after_stop(p, extra, speed, &mv);
+                runs++;
+                reversed += rev;
+                if (rev) {
+                    std::string m;
+                    for (int x : mv)
+                        m += std::to_string(x) + " ";
+                    CAPTURE(speed);
+                    CAPTURE(p);
+                    CAPTURE(extra);
+                    CAPTURE(m);
+                    CHECK(!rev);
+                }
+            }
+    MESSAGE("runs " << runs << " reversed " << reversed);
+}
+
+TEST_CASE("camera: px a view moved by something else is settled again, never fought") {
+    CamRig r(true);
+    settle_at_edge(r);
+    /* off the grid while standing (the subject on the box's right edge: the view moves right,
+       so the subject stays in the box and follow has nothing to do): a settle starts */
+    REQUIRE(r.scroll_px(9, 0) == 1);
+    r.layout();
+    const uint64_t t0 = r.t_ms;
+    while (r.px_value("settling") != 1 && r.t_ms - t0 < 1000)
+        r.step();
+    REQUIRE(r.px_value("settling") == 1);
+    r.step();
+    SUBCASE("one stray move during the settle") {
+        REQUIRE(r.scroll_px(32, 0) == 1); /* a mouse step */
+        r.layout();
+        const size_t n = r.fh.performs.size();
+        r.steps(200); /* under camera.settle_delay_ms since the stray move: nothing */
+        CHECK(r.px_value("settling") == 0);
+        CHECK(r.fh.performs.size() == n);
+    }
+    SUBCASE("the mouse keeps scrolling: never fought") {
+        const size_t n = r.fh.performs.size();
+        for (int i = 0; i < 10; ++i) {
+            REQUIRE(r.scroll_px(i % 2 ? -32 : 32, 0) == 1); /* the subject stays in the box */
+            r.layout();
+            r.steps(100);
+        }
+        CHECK(r.fh.performs.size() == n);
+    }
+    SUBCASE("a stray move during the hold") {
+        r.steps(1500);
+        REQUIRE(r.px_value("rest_hold") == 1);
+        REQUIRE(r.scroll_px(5, 0) == 1);
+        r.layout();
+        r.step();
+        CHECK(r.px_value("rest_hold") == 0);
+    }
+    /* then it settles to residual 0 and holds there */
+    r.steps(1500);
+    CHECK(r.fh.state.map_offset_x == 0);
+    CHECK(r.fh.state.map_offset_y == 0);
+    CHECK(r.px_value("rest_hold") == 1);
+    const size_t m = r.fh.performs.size();
+    r.steps(2000);
+    CHECK(r.fh.performs.size() == m);
+}
