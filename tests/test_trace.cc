@@ -379,3 +379,14 @@ TEST_CASE("trace: settle_ms_measured runs from the subject stopping to the offse
     n.push();
     CHECK(h::analyse(n.v, {}).camera.settles_measured == 0);
 }
+
+TEST_CASE("trace: no settle is measured without a subject move since the last reset") {
+    Seq s; /* the offset runs down to 0 while the player has never been seen moving */
+    s.cur.off_known = true;
+    s.cur.off_x = 10;
+    s.push();
+    s.push();
+    s.cur.off_x = 0;
+    s.push();
+    CHECK(h::analyse(s.v, {}).camera.settles_measured == 0);
+}

@@ -764,7 +764,7 @@ UX §4.3 camera rules. All values are `camera.*` tunables. Fallout's engine **do
 | tap LT | Recentre on the player now. In combat this also clears the destination. |
 | always | An off-screen arrow at the screen edge points to the subject. Recentre on combat start and turn start (setting). |
 
-Two paths. **Pixel path** (the host answers `query_int "camera.scroll_px"` = 1; `FGP_CMD_SCROLL_PX`, `host_state.map_offset_x/y`, API 6): follow, look, return, recentre and settle move the view in whole px each tick (design: `smooth-camera.md`). **Tile-step path** (no capability, or off the hex map): the original behaviour, below. Without the capability the camera is the tile-step camera unchanged, with one log line per map. `camera.follow` can be turned off (comfort).
+Two paths. **Pixel path** (the host answers `query_int "camera.scroll_px"` = 1; `FGP_CMD_SCROLL_PX`, `host_state.map_offset_x/y`, API 6): follow, look, return, recentre and settle move the view in whole px each tick (design: `smooth-camera.md`). **Tile-step path** (no capability, or off the hex map): the original behaviour, below. Without the capability the camera is the tile-step camera unchanged, with one log line per session. `camera.follow` can be turned off (comfort).
 
 In the tile-step path, easing is a sequence of tile-step scrolls over the ease time, because engine scrolling is discrete.
 

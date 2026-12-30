@@ -109,7 +109,7 @@ TraceStats analyse(const std::vector<TraceSample> &v, const std::vector<StickLeg
     /* px motion: the last nonzero Follow move's sign per axis; the settle measurement */
     int last_sx = 0, last_sy = 0;
     uint64_t last_move_us = 0;
-    bool awaiting_zero = false;
+    bool awaiting_zero = false, seen_move = false; /* a subject move since the last reset */
 
     for (size_t i = 0; i < v.size(); ++i) {
         const TraceSample &s = v[i];
@@ -141,7 +141,7 @@ TraceStats analyse(const std::vector<TraceSample> &v, const std::vector<StickLeg
             have_heading = false;
             after = false;
             last_sx = last_sy = 0;
-            awaiting_zero = false;
+            awaiting_zero = seen_move = false;
         } else {
             const bool is_steady = in_steady(steady, s.t_us);
             /* 1 pose drop */
@@ -219,14 +219,16 @@ TraceStats analyse(const std::vector<TraceSample> &v, const std::vector<StickLeg
                     last_sx = last_sy = 0;
                 }
                 /* the settle: from the player's point last moving to the offset reaching 0 */
-                if (s.wx != p->wx || s.wy != p->wy)
+                if (s.wx != p->wx || s.wy != p->wy) {
                     last_move_us = s.t_us;
+                    seen_move = true;
+                }
                 if (s.off_known) {
                     if (s.off_x != 0 || s.off_y != 0) {
                         awaiting_zero = true;
                     } else if (awaiting_zero) {
                         awaiting_zero = false;
-                        if (s.wx == p->wx && s.wy == p->wy) {
+                        if (seen_move && s.wx == p->wx && s.wy == p->wy) {
                             cam.settle_ms_measured = double(s.t_us - last_move_us) / kUsPerMs;
                             ++cam.settles_measured;
                         }
@@ -274,7 +276,7 @@ TraceStats analyse(const std::vector<TraceSample> &v, const std::vector<StickLeg
             } else {
                 multi = pan = follow = release = foreign = Run();
                 last_sx = last_sy = 0;
-                awaiting_zero = false;
+                awaiting_zero = seen_move = false;
                 if (p->cam_mode == kCamLook && s.cam_mode != kCamLook) {
                     after = true;
                     grace = kReleaseGraceSamples;

@@ -50,10 +50,11 @@
  * consecutive nonzero Follow moves on that axis in opposite directions; settle_ms_measured: the
  * last time from the player's camera-free point last moving to host_state.map_offset reaching (0,0)
  * (samples carry off_x/off_y; unmeasured when the host reports no px scrolling), counted in
- *                    settles_measured. This is measured from the frame records, not from the
- *                    camera module's counters.
- * Without "player.pose" (motion.available false) 1 and 2 are not counted (null, not zero).
- * No pass marks here; walk_route reports the numbers as data, k01-camera-trace expects some.
+ *                    settles_measured. Only measured when a move of that point was seen since the
+ * last reset (a new map or a break in the samples). This is measured from the frame records, not
+ * from the camera module's counters. Without "player.pose" (motion.available false) 1 and 2 are not
+ * counted (null, not zero). No pass marks here; walk_route reports the numbers as data,
+ * k01-camera-trace expects some.
  */
 #ifndef FGP_HARNESS_TRACE_H
 #define FGP_HARNESS_TRACE_H
