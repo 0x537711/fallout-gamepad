@@ -112,7 +112,7 @@ extern "C" {
 /* ============================================================================================ */
 
 /** API (header) version. Bumped on every append to this header. */
-#define FGP_API_VERSION 5
+#define FGP_API_VERSION 6
 
 /** Library release version. */
 #define FGP_VERSION_MAJOR 0
@@ -278,6 +278,10 @@ typedef struct fgp_host_state {
     int32_t ap, ap_max;          /* -1 = outside combat */
     int32_t camera_center_tile;  /* -1 = unknown */
     uint32_t palette_generation; /* bump when the game palette changes (text raster cache key) */
+    /* API 6 */
+    int32_t map_offset_x, map_offset_y; /* view's offset from the host grid position for
+                                           camera_center_tile, px; every world point is drawn at
+                                           grid + offset; 0 = none */
 } fgp_host_state;
 
 /* ============================================================================================ */
@@ -483,8 +487,10 @@ typedef enum fgp_command_type {
                                 or, within the map's click radius of the party, enter the
                                 location the party is on */
     FGP_CMD_WORLDMAP_SCROLL, /* arg, arg2 = px */
-    FGP_CMD_RADIAL_PICK      /* target; arg = item command, arg2 = item arg (as reported by
+    FGP_CMD_RADIAL_PICK,     /* target; arg = item command, arg2 = item arg (as reported by
                                 query_object_actions for that target) */
+    FGP_CMD_SCROLL_PX        /* arg = dx, arg2 = dy screen px; the host may take less at scroll
+                                limits; 0 = nothing moved (API 6) */
 } fgp_command_type;
 
 /* FGP_CMD_MOVE_TO_TILE arg2 bits (API version 3; before that arg2 was 1 = run, which is
@@ -561,7 +567,9 @@ typedef struct fgp_host {
      *  Measurement only (harness trace, T1.1; not answered off the hex map): "player.pose" (0
      *  stand, 1 walk, 2 run, 3 other), "player.anim" (the fid's animation code), "player.frame"
      *  (the sprite's frame); "frames.presented" (presents so far, a counter of the host's).
-     *  "move.seamless" (1: FGP_CMD_MOVE_TO_TILE understands FGP_MOVE_SEAMLESS, API version 3). */
+     *  "move.seamless" (1: FGP_CMD_MOVE_TO_TILE understands FGP_MOVE_SEAMLESS, API version 3).
+     *  "camera.scroll_px" (1: FGP_CMD_SCROLL_PX is supported and fgp_host_state.map_offset_x/y
+     *  are reported, API version 6). */
     int (*query_int)(void *u, const char *name, int32_t arg, int32_t *out);
     /** "attack_mode.name", ... Writes at most cap bytes including the NUL. */
     int (*query_text)(void *u, const char *name, int32_t arg, char *out, int32_t cap);

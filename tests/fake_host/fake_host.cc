@@ -80,8 +80,13 @@ fgp_host FakeHost::host() {
             return 1;
         }
         auto it = f->int_queries.find(name ? name : "");
-        if (it == f->int_queries.end())
+        if (it == f->int_queries.end()) {
+            if (f->scroll_px && name && std::strcmp(name, "camera.scroll_px") == 0) {
+                *out = 1;
+                return 1;
+            }
             return 0;
+        }
         *out = it->second;
         return 1;
     };

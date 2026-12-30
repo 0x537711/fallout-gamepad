@@ -90,6 +90,9 @@ int main(void) {
     EXPECT(init.struct_size == sizeof(fgp_init));
     EXPECT(init.api_version == FGP_API_VERSION);
     EXPECT(fgp_api_version() == FGP_API_VERSION);
+    EXPECT(FGP_API_VERSION == 6);
+    EXPECT(FGP_CMD_SCROLL_PX == FGP_CMD_RADIAL_PICK + 1);
+    EXPECT(offsetof(fgp_host_state, map_offset_x) > offsetof(fgp_host_state, palette_generation));
 
     /* A NULL required callback fails with a message. */
     host.perform = NULL;

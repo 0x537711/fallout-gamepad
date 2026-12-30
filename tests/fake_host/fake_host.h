@@ -95,6 +95,7 @@ public:
     std::map<std::string, int32_t> keys;    /* resolve_key */
     std::map<std::string, int32_t> actions; /* resolve_action */
     std::map<std::string, int32_t> int_queries;
+    bool scroll_px = false; /* query_int "camera.scroll_px" answers 1 (API 6) */
     /* query_int by (name, arg); consulted before int_queries (per-item queries) */
     std::map<std::pair<std::string, int32_t>, int32_t> int_queries_arg;
     std::map<std::string, std::string> text_queries;

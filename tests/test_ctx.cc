@@ -278,10 +278,12 @@ TEST_CASE("public struct layout is locked (LP64)") {
     CHECK(sizeof(fgp_device_state) == 48);
     CHECK(offsetof(fgp_device_state, axes) == 12);
     CHECK(offsetof(fgp_device_state, caps) == 44);
-    CHECK(sizeof(fgp_host_state) == 112);
+    CHECK(sizeof(fgp_host_state) == 120);
     CHECK(offsetof(fgp_host_state, conditions) == 40);
     CHECK(offsetof(fgp_host_state, screen_tag) == 48);
     CHECK(offsetof(fgp_host_state, palette_generation) == 108);
+    CHECK(offsetof(fgp_host_state, map_offset_x) == 112);
+    CHECK(offsetof(fgp_host_state, map_offset_y) == 116);
     CHECK(sizeof(fgp_ui_window) == 40);
     CHECK(sizeof(fgp_ui_element) == 52);
     CHECK(sizeof(fgp_object) == 96);
@@ -492,7 +494,7 @@ TEST_CASE("stubs answer with defaults") {
     CHECK(fgp_debug_state_json(ctx, &json) == FGP_OK);
     REQUIRE(json);
     std::string s = json;
-    CHECK(contains(s, "\"api_version\":5"));
+    CHECK(contains(s, "\"api_version\":6"));
     CHECK(contains(s, "\"screen_tag\":\"main\\\"menu\""));
     CHECK(contains(s, "\"combat\":true"));
     CHECK(contains(s, "\"tick\":1"));

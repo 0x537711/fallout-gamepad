@@ -114,6 +114,12 @@ TEST_CASE("FakeHost: keys, actions and named queries") {
     CHECK(v == 1);
     CHECK(h.query_int(h.user, "missing", 0, &v) == 0);
 
+    CHECK(h.query_int(h.user, "camera.scroll_px", 0, &v) == 0);
+    fh.scroll_px = true;
+    v = 0;
+    CHECK(h.query_int(h.user, "camera.scroll_px", 0, &v) == 1);
+    CHECK(v == 1);
+
     char buf[4];
     CHECK(h.query_text(h.user, "attack_mode.name", 0, buf, sizeof buf) == 1);
     CHECK(std::string(buf) == "bur"); /* truncated, NUL terminated */
