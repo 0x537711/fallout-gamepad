@@ -45,6 +45,20 @@
  *
  * Off the hex map (player_tile < 0, a screen tag, or a non-world context) nothing scrolls and
  * nothing is drawn; a map change goes back to follow.
+ *
+ * Pixel scrolling (docs/design/smooth-camera.md): when the host answers query_int
+ * "camera.scroll_px" = 1 (asked once per map; one log line the first time it does not), follow
+ * moves the view in px with FGP_CMD_SCROLL_PX (same phases as SCROLL_MAP; 0 = nothing moved, a
+ * refusal). The view centre is then the centre tile's point minus host_state.map_offset. The
+ * camera works on camera-free positions, px from an anchor tile (the first camera_center_tile of
+ * the map, re-read every tick; a new one when it stops being valid): the view centre C and the
+ * subject S. S is low-passed by a critically damped spring with time constant camera.smooth_ms
+ * (0 = raw), snapped on a map change, a new anchor, CENTER_ON, and a jump of more than half the
+ * screen height. Follow moves the view by exactly the part of S - C outside the dead box, whole
+ * px towards zero (no rounding up, so no overshoot). A refused SCROLL_PX holds only the refused
+ * direction at that (centre, player) pair; the other axis keeps following. Look, return and the
+ * recentres keep the tile-step path for now. Without the capability everything above is the
+ * tile-step camera, unchanged.
  */
 #ifndef FGP_WORLD_CAMERA_H
 #define FGP_WORLD_CAMERA_H

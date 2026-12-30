@@ -64,8 +64,9 @@ fgp_host FakeHost::host() {
     };
     h.perform = [](void *u, const fgp_command *cmd) -> int {
         FakeHost *f = self(u);
-        f->performs.push_back({*cmd, f->perform_result});
-        return f->perform_result;
+        const int result = f->perform_hook ? f->perform_hook(*cmd) : f->perform_result;
+        f->performs.push_back({*cmd, result});
+        return result;
     };
     h.log = [](void *u, int level, const char *msg) {
         self(u)->logs.emplace_back(level, msg ? msg : "");

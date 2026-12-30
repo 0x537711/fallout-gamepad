@@ -4,7 +4,9 @@
 
 /* Camera (K01): follow dead box, LT look + Survey, park and return, recentre, edge arrow. The
  * FakeHost plays the engine: SCROLL_MAP moves the player's screen point by the step size,
- * CENTER_ON puts it at the view centre. */
+ * CENTER_ON puts it at the view centre. CamRig(true) plays an engine with FGP_CMD_SCROLL_PX
+ * (smooth-camera spec): a residual map_offset within half a step, whole steps of the centre tile,
+ * optional camera px limits. */
 
 #include "doctest.h"
 
@@ -13,9 +15,13 @@
 #include "world/camera.h"
 #include "world/candidates.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace cam = fgp::camera;
@@ -26,12 +32,33 @@ namespace {
 constexpr int kCenterTile = 1;
 constexpr int kCx = 640, kCy = 310; /* view centre: 1280 x 620 iso window */
 
+constexpr int kStepX = 32, kStepY = 24; /* the engine's scroll step */
+constexpr int kNoLimit = 1000000;
+
 struct CamRig : bindtest::Rig {
     size_t applied = 0;
     int scroll_cmds = 0, center_cmds = 0;
     int32_t phase = FGP_PHASE_WORLD; /* the safe point step() runs */
 
-    CamRig() {
+    /* SCROLL_PX model (px = true). The view has moved cam px (right / down) since the start; the
+     * centre tile is grid cell `grid` and the residual off = grid * step - cam stays within half
+     * a step (16 / 12). Every grid tile is drawn at kC + grid * step - cam, so the centre tile at
+     * kC + off, and state.map_offset = off. lim_*: camera px limits; a move is clamped to them
+     * per axis and reports 0 only when nothing moved. */
+    bool px = false;
+    int cam_x = 0, cam_y = 0, grid_x = 0, grid_y = 0, off_x = 0, off_y = 0;
+    int lim_x_min = -kNoLimit, lim_x_max = kNoLimit, lim_y_min = -kNoLimit, lim_y_max = kNoLimit;
+    int px_cmds = 0, map_salt = 0;
+    int partial = 0; /* SCROLL_PX clamped on one axis that moved the other */
+    std::vector<std::pair<int, int>> px_moves;         /* accepted SCROLL_PX, as moved */
+    std::map<int32_t, std::pair<int, int>> grid_tiles; /* tile id -> grid cell */
+
+    explicit CamRig(bool px_model = false) : px(px_model) {
+        fh.scroll_px = px;
+        if (px) {
+            fh.perform_hook = [this](const fgp_command &c) { return engine(c); };
+            layout();
+        }
         fh.state.screen_w = 1280;
         fh.state.screen_h = 720;
         fh.state.player_tile = 120;
@@ -45,10 +72,128 @@ struct CamRig : bindtest::Rig {
         fh.tiles[kCenterTile] = t;
         tick();
     }
+    int32_t tile_id(int gx, int gy) const {
+        if (map_salt == 0 && gx == 0 && gy == 0)
+            return kCenterTile;
+        return 1000000 * (map_salt + 1) + (gy + 500) * 1000 + (gx + 500);
+    }
+    /* the centre tile, the grid tiles seen so far and map_offset after the view moved */
+    void layout() {
+        const int32_t id = tile_id(grid_x, grid_y);
+        grid_tiles[id] = {grid_x, grid_y};
+        for (const auto &[tile, g] : grid_tiles) {
+            fgp_test::FakeTile t;
+            t.x = kCx + g.first * kStepX - cam_x;
+            t.y = kCy + g.second * kStepY - cam_y;
+            fh.tiles[tile] = t;
+        }
+        fh.state.camera_center_tile = id;
+        fh.state.map_offset_x = off_x;
+        fh.state.map_offset_y = off_y;
+    }
+    static void rebase(int *off, int *grid, int step) {
+        while (*off < -step / 2) {
+            *off += step;
+            ++*grid;
+        }
+        while (*off > step / 2) {
+            *off -= step;
+            --*grid;
+        }
+    }
+    int scroll_px(int dx, int dy) {
+        const int nx =
+            std::clamp(cam_x + dx, std::min(lim_x_min, cam_x), std::max(lim_x_max, cam_x));
+        const int ny =
+            std::clamp(cam_y + dy, std::min(lim_y_min, cam_y), std::max(lim_y_max, cam_y));
+        const int mx = nx - cam_x, my = ny - cam_y;
+        if (mx == 0 && my == 0)
+            return 0;
+        partial += mx != dx || my != dy;
+        cam_x = nx;
+        cam_y = ny;
+        fh.state.player_x -= mx;
+        fh.state.player_y -= my;
+        off_x -= mx;
+        off_y -= my;
+        rebase(&off_x, &grid_x, kStepX);
+        rebase(&off_y, &grid_y, kStepY);
+        px_moves.emplace_back(mx, my);
+        px_cmds++;
+        return 1;
+    }
+    /* the px engine applies every command at once (perform_hook) */
+    int engine(const fgp_command &c) {
+        int result = 1;
+        if (c.type == FGP_CMD_SCROLL_PX) {
+            result = scroll_px(c.arg, c.arg2);
+        } else if (c.type == FGP_CMD_SCROLL_MAP) {
+            cam_x += kStepX * c.arg;
+            cam_y += kStepY * c.arg2;
+            grid_x += c.arg;
+            grid_y += c.arg2;
+            fh.state.player_x -= kStepX * c.arg;
+            fh.state.player_y -= kStepY * c.arg2;
+            scroll_cmds++;
+        } else if (c.type == FGP_CMD_CENTER_ON) {
+            /* the player's grid cell to the centre, residual 0 */
+            const int wx = player_wx(), wy = player_wy();
+            grid_x = static_cast<int>(std::lround(double(wx) / kStepX));
+            grid_y = static_cast<int>(std::lround(double(wy) / kStepY));
+            cam_x = grid_x * kStepX;
+            cam_y = grid_y * kStepY;
+            off_x = off_y = 0;
+            set_player_world(wx, wy);
+            center_cmds++;
+        }
+        layout();
+        return result;
+    }
+    /* camera-free player position: px from where the view centre was at the start */
+    int player_wx() const { return fh.state.player_x - kCx + cam_x; }
+    int player_wy() const { return fh.state.player_y - kCy + cam_y; }
+    void set_player_world(int wx, int wy) {
+        fh.state.player_x = kCx + wx - cam_x;
+        fh.state.player_y = kCy + wy - cam_y;
+    }
+    /* a new map: the view now looks `shift` px further right (the player and the centre tile move
+       that far in camera-free terms; on screen the player stays). renumber: the tile ids of the
+       old map are gone. */
+    void new_map(int shift, bool renumber) {
+        if (renumber) {
+            for (const auto &tg : grid_tiles)
+                fh.tiles.erase(tg.first);
+            grid_tiles.clear();
+            map_salt++;
+        }
+        const int px_before = fh.state.player_x;
+        cam_x += shift;
+        grid_x = static_cast<int>(std::lround(double(cam_x) / kStepX));
+        off_x = grid_x * kStepX - cam_x;
+        fh.state.player_x = px_before;
+        fh.state.map_generation++;
+        layout();
+    }
+    double px_value(const char *key) {
+        char *json = nullptr;
+        REQUIRE(fgp_debug_state_json(ctx, &json) == FGP_OK);
+        cJSON *root = cJSON_Parse(json);
+        std::free(json);
+        REQUIRE(root);
+        const cJSON *m = cJSON_GetObjectItem(cJSON_GetObjectItem(root, "modules"), "camera");
+        const cJSON *v = cJSON_GetObjectItem(cJSON_GetObjectItem(m, "px"), key);
+        const double out = cJSON_IsNumber(v) ? v->valuedouble : -1e9;
+        cJSON_Delete(root);
+        return out;
+    }
     /* one tick plus a safe point, then the fake engine applies what was performed */
     void step(uint64_t ms = 16) {
         tick(ms);
         fgp_safe_point(ctx, phase);
+        if (px) {
+            applied = fh.performs.size(); /* engine() applied them */
+            return;
+        }
         for (; applied < fh.performs.size(); ++applied) {
             const fgp_test::PerformRecord &p = fh.performs[applied];
             if (!p.result)
@@ -664,4 +809,217 @@ TEST_CASE("camera: combat that starts in an enemy turn recentres at the player's
     r.phase = FGP_PHASE_COMBAT_TURN;
     r.steps(50);
     CHECK(r.center_cmds == 1);
+}
+
+/* ---- pixel scrolling (FGP_CMD_SCROLL_PX, camera.scroll_px; smooth-camera spec) ---- */
+
+namespace {
+
+constexpr int kHalfW = 100, kHalfH = 56; /* the default half box at 1280x720 (see above) */
+constexpr double kSpeed = 60.0;          /* px/s */
+constexpr uint64_t kQuantMs = 100;       /* the engine moves the player's point at 10 Hz */
+
+/* the six hex screen directions (E, W and the four diagonals at 16 x 12 px per half hex) */
+const double kDirs[6][2] = {{1, 0}, {-1, 0}, {0.8, -0.6}, {0.8, 0.6}, {-0.8, 0.6}, {-0.8, -0.6}};
+
+/* Walk the player from its current camera-free point along (ux, uy) at kSpeed for walk_ms, its
+ * reported point updated at 10 Hz (its tile per 32 x 24 px cell), in 16 ms steps; then stand for
+ * stand_ms. per_step runs after every step with the time since the walk began. */
+template <typename F>
+void walk_px(CamRig &r, double ux, double uy, uint64_t walk_ms, uint64_t stand_ms, F per_step) {
+    const int x0 = r.player_wx(), y0 = r.player_wy();
+    const uint64_t t0 = r.t_ms;
+    while (r.t_ms - t0 < walk_ms + stand_ms) {
+        r.step();
+        const uint64_t t = std::min<uint64_t>(r.t_ms - t0, walk_ms);
+        const double q = double(t / kQuantMs * kQuantMs) / 1000.0;
+        const int wx = x0 + static_cast<int>(std::lround(ux * kSpeed * q));
+        const int wy = y0 + static_cast<int>(std::lround(uy * kSpeed * q));
+        r.set_player_world(wx, wy);
+        r.fh.state.player_tile = 500000 + (wy / kStepY) * 1000 + wx / kStepX;
+        per_step(r.t_ms - t0);
+    }
+}
+
+} // namespace
+
+TEST_CASE("camera: px capability absent keeps the step path") {
+    CamRig r; /* the host does not answer camera.scroll_px */
+    int moved = 0;
+    for (int i = 1; i <= 30; ++i) {
+        const int to = static_cast<int>(std::lround(200.0 * i / 30));
+        r.walk_hex(to - moved, 0);
+        moved = to;
+        r.step();
+    }
+    r.steps(200);
+    /* the step follow: a scroll each time the player passes 100, 132, 164, 196 px */
+    CHECK(r.scroll_cmds == 4);
+    for (const auto &p : r.fh.performs) {
+        CHECK(p.cmd.type == FGP_CMD_SCROLL_MAP);
+        CHECK(p.cmd.arg == 1);
+        CHECK(p.cmd.arg2 == 0);
+    }
+    CHECK(r.fh.int_query_calls["camera.scroll_px"] == 1); /* asked once per map */
+    int lines = 0;
+    for (const auto &l : r.fh.logs)
+        lines += l.second.find("camera.scroll_px") != std::string::npos;
+    CHECK(lines == 1);
+    r.fh.state.map_generation++;
+    r.steps(50);
+    CHECK(r.fh.int_query_calls["camera.scroll_px"] == 2); /* asked again on a new map */
+}
+
+TEST_CASE("camera: px follow keeps the subject in the box, all directions") {
+    for (const auto &d : kDirs) {
+        CAPTURE(d[0]);
+        CAPTURE(d[1]);
+        CamRig r(true);
+        r.steps(100);
+        double worst_x = 0, worst_y = 0, worst_raw_x = 0, worst_raw_y = 0;
+        walk_px(r, d[0], d[1], 3000, 0, [&](uint64_t t) {
+            if (t < 1000)
+                return;
+            /* the filtered subject against the camera (both camera-free) */
+            worst_x = std::max(worst_x, std::abs(r.px_value("subj_x") - r.cam_x));
+            worst_y = std::max(worst_y, std::abs(r.px_value("subj_y") - r.cam_y));
+            worst_raw_x = std::max(worst_raw_x, double(std::abs(r.dx())));
+            worst_raw_y = std::max(worst_raw_y, double(std::abs(r.dy())));
+        });
+        CHECK(worst_x <= kHalfW + 2);
+        CHECK(worst_y <= kHalfH + 2);
+        /* the reported point leads the filtered one by the filter's lag (2 tau v for a critically
+           damped spring, tau = camera.smooth_ms 120) plus one 10 Hz jump */
+        const double lag = 2 * 0.120 * kSpeed, jump = kSpeed * kQuantMs / 1000.0;
+        CHECK(worst_raw_x <= kHalfW + 2 + (lag + jump) * std::abs(d[0]));
+        CHECK(worst_raw_y <= kHalfH + 2 + (lag + jump) * std::abs(d[1]));
+        /* it did follow, in the walk's direction */
+        CHECK(r.cam_x * d[0] >= 20 * std::abs(d[0]));
+        CHECK(r.cam_y * d[1] >= 20 * std::abs(d[1]));
+        CHECK(r.scroll_cmds == 0); /* no SCROLL_MAP */
+        CHECK(r.px_cmds > 0);
+    }
+}
+
+TEST_CASE("camera: px follow has no overshoot") {
+    for (const auto &d : kDirs) {
+        CAPTURE(d[0]);
+        CAPTURE(d[1]);
+        CamRig r(true);
+        r.steps(100);
+        walk_px(r, d[0], d[1], 2500, 2000, [](uint64_t) {});
+        REQUIRE(!r.px_moves.empty());
+        /* the camera only ever moves along the walk: never back towards where it was */
+        for (const auto &m : r.px_moves) {
+            CHECK(m.first * d[0] >= 0);
+            CHECK(m.second * d[1] >= 0);
+            if (d[1] == 0)
+                CHECK(m.second == 0);
+        }
+        /* at rest the subject sits inside the box, and the camera has stopped */
+        CHECK(std::abs(r.dx()) <= kHalfW + 1);
+        CHECK(std::abs(r.dy()) <= kHalfH + 1);
+        const size_t n = r.px_moves.size();
+        r.steps(500);
+        CHECK(r.px_moves.size() == n);
+    }
+}
+
+namespace {
+
+/* per-step camera x motion while the camera pushes the box at 60 px/s, the player's point jumping
+   6 px every 100 ms */
+std::vector<int> stair_steps(int smooth_ms) {
+    CamRig r(true);
+    REQUIRE(fgp_tunable_set(r.ctx, "camera.smooth_ms", smooth_ms) == FGP_OK);
+    r.steps(100);
+    std::vector<int> out;
+    int last = r.cam_x;
+    walk_px(r, 1, 0, 5000, 0, [&](uint64_t t) {
+        if (t > 2500) /* the box edge was reached at ~1.7 s */
+            out.push_back(r.cam_x - last);
+        last = r.cam_x;
+    });
+    return out;
+}
+
+} // namespace
+
+TEST_CASE("camera: px filter removes the 10 Hz stair") {
+    const std::vector<int> v = stair_steps(120);
+    REQUIRE(!v.empty());
+    double sum = 0;
+    int peak = 0;
+    for (int dx : v) {
+        sum += std::abs(dx);
+        peak = std::max(peak, std::abs(dx));
+    }
+    const double mean = sum / double(v.size());
+    CHECK(mean > 0.8); /* it follows at the walk's speed (0.96 px per 16 ms) */
+    CHECK(peak <= 2 * mean);
+
+    SUBCASE("camera.smooth_ms 0: the raw point, in 6 px bursts") {
+        const std::vector<int> raw = stair_steps(0);
+        CHECK(*std::max_element(raw.begin(), raw.end()) >= 5);
+    }
+}
+
+TEST_CASE("camera: px map change snaps the filter and the anchor") {
+    for (const bool far : {false, true}) {
+        CAPTURE(far);
+        CamRig r(true);
+        r.steps(100);
+        walk_px(r, 1, 0, 1000, 0, [](uint64_t) {});
+        /* the new map: the player and the centre tile 200 (or 2000, the tiles renumbered) px
+           away in camera-free terms; on screen the player now stands 50 px past the box edge */
+        r.new_map(far ? 2000 : 200, far);
+        r.fh.state.player_x = kCx + kHalfW + 50;
+        const size_t before = r.px_moves.size();
+        r.steps(500);
+        int total = 0;
+        for (size_t i = before; i < r.px_moves.size(); ++i) {
+            CHECK(std::abs(r.px_moves[i].first) <= 50); /* never more than the box overflow */
+            CHECK(r.px_moves[i].first >= 0);
+            CHECK(r.px_moves[i].second == 0);
+            total += r.px_moves[i].first;
+        }
+        CHECK(total == 50);
+        CHECK(r.px_moves.size() == before + 1); /* the filter snapped: one move, at once */
+        CHECK(r.dx() == kHalfW);
+    }
+}
+
+TEST_CASE("camera: px a jump of more than half a screen snaps the filter") {
+    CamRig r(true);
+    r.steps(100);
+    r.set_player_world(r.player_wx() + 500, r.player_wy()); /* same map: an elevator, say */
+    const size_t before = r.px_moves.size();
+    r.steps(500);
+    REQUIRE(r.px_moves.size() == before + 1); /* at once, not chased over the filter time */
+    CHECK(r.px_moves.back().first == 500 - kHalfW);
+    CHECK(r.dx() == kHalfW);
+}
+
+TEST_CASE("camera: px follow at a limit moves the free axis; a move that moves nothing is 0") {
+    CamRig r(true);
+    r.lim_x_max = 20;
+    r.steps(100);
+    walk_px(r, 0.8, 0.6, 4000, 0, [](uint64_t) {});
+    CHECK(r.cam_x == 20);
+    CHECK(r.partial > 0);                                          /* x clamped, y applied */
+    CHECK(std::abs(r.px_value("subj_y") - r.cam_y) <= kHalfH + 2); /* y kept following */
+    /* both axes held, the player standing past the box: one refused move, not retried */
+    r.lim_y_max = r.cam_y;
+    walk_px(r, 0, 1, 300, 0, [](uint64_t) {});
+    auto refused = [&r] {
+        int n = 0;
+        for (const auto &p : r.fh.performs)
+            n += p.cmd.type == FGP_CMD_SCROLL_PX && !p.result;
+        return n;
+    };
+    const int before = refused();
+    CHECK(before >= 1);
+    r.steps(500);
+    CHECK(refused() == before);
+    CHECK(r.state_value("state") == "follow");
 }

@@ -12,6 +12,7 @@
 #include "fallout_gamepad/fallout_gamepad.h"
 
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <string>
 #include <vector>
@@ -116,6 +117,9 @@ public:
     int32_t text_glyph_w = 6, text_glyph_h = 10; /* rasterize_text: cell size per byte */
     std::map<std::string, FakeFile> files;
     int perform_result = 1; /* returned by perform() */
+    /* when set, perform() calls it and returns its result instead (an engine model that applies
+       the command at once and decides its result, e.g. CamRig's SCROLL_PX limits) */
+    std::function<int(const fgp_command &)> perform_hook;
     bool capture_ok = true;
     /* false: write_file records the path, stores nothing and returns 0; write_fail_path does
        the same for that one path only */

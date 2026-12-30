@@ -88,6 +88,9 @@
     { "key": "camera.recenter_on_turn", "type": "bool", "default": true, "unit": "", "group": "camera", "ux": "UX §4.3 Camera rules, §7 Camera", "doc": "Recentre on combat start and turn start" },
     { "key": "camera.invert_x", "type": "bool", "default": false, "unit": "", "group": "camera", "ux": "UX §7 Sticks", "doc": "Invert camera pan X" },
     { "key": "camera.invert_y", "type": "bool", "default": false, "unit": "", "group": "camera", "ux": "UX §7 Sticks", "doc": "Invert camera pan Y" },
+    { "key": "camera.smooth_ms", "type": "int", "default": 120, "min": 0, "max": 400, "unit": "ms", "group": "camera", "ux": "UX §4.3 Camera rules", "doc": "Pixel camera (host with FGP_CMD_SCROLL_PX): time constant of the critically damped filter on the followed point; 0 = raw" },
+    { "key": "camera.settle_delay_ms", "type": "int", "default": 250, "min": 0, "max": 2000, "unit": "ms", "group": "camera", "ux": "UX §4.3 Camera rules", "doc": "Pixel camera: stillness of the subject and the camera before the view settles to the tile grid" },
+    { "key": "camera.settle_ms", "type": "int", "default": 300, "min": 0, "max": 1000, "unit": "ms", "group": "camera", "ux": "UX §4.3 Camera rules", "doc": "Pixel camera: ease time of the settle to the tile grid; 0 = never settle" },
 
     { "key": "dest.sectors", "type": "enum", "default": "screen", "values": ["screen", "even"], "unit": "", "group": "dest", "ux": "UX §4.4 Destination hex", "doc": "Stick angle to direction: nearest true screen direction, or twelve even 30 degree sectors" },
     { "key": "dest.step_rate", "type": "float", "default": 12, "min": 4, "max": 20, "unit": "hexes/s", "group": "dest", "ux": "UX §4.4 Destination hex, §7 Sticks", "doc": "Destination step rate at full push" },

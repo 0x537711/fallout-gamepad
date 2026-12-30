@@ -33,6 +33,7 @@ constexpr int kStepY = 24; /* px per y step */
 constexpr uint64_t kMaxDtUs = 100000; /* a stalled frame does not pan a whole screen */
 constexpr double kUsPerMs = 1000.0;
 constexpr double kUsPerS = 1e6;
+constexpr double kMsPerS = 1000.0;
 constexpr double kRefW = 640.0, kRefH = 480.0; /* camera.dead_box_* are given at 640x480 */
 constexpr int kLabelImageBase = 0x4B3000;      /* Survey label images (this module only) */
 constexpr int kLabelCacheMax = 96;
@@ -41,6 +42,48 @@ constexpr uint32_t kLabelBack = 0x000000A0u;
 constexpr int kArrowInset = 18; /* arrow tip distance from the view edge, px */
 constexpr int kArrowLen = 16;
 constexpr int kArrowHalf = 8;
+
+/* A critically damped spring on a 2-D point (the px camera's subject filter). */
+struct Smooth {
+    float x = 0, y = 0, vx = 0, vy = 0;
+    bool init = false; /* false: the next step snaps to the target */
+};
+
+/* One step of dt_s towards (tx, ty) with time constant tau_s: the exact solution of
+ * e'' + 2 e' / tau + e / tau^2 = 0 for the error e = pos - target, the target held over the step.
+ * It never overshoots a target at rest. tau_s <= 0 (or !init) puts the point on the target. */
+void smooth_axis(float *pos, float *vel, float target, float w, float dt_s) {
+    const float e = *pos - target;
+    const float j = *vel + w * e;
+    const float decay = std::exp(-w * dt_s);
+    *pos = target + (e + j * dt_s) * decay;
+    *vel = (*vel - w * j * dt_s) * decay;
+}
+
+void smooth_step(Smooth &s, float tx, float ty, float tau_s, float dt_s) {
+    if (!s.init || tau_s <= 0) {
+        s.x = tx;
+        s.y = ty;
+        s.vx = s.vy = 0;
+        s.init = true;
+        return;
+    }
+    if (dt_s <= 0)
+        return;
+    const float w = 1 / tau_s;
+    smooth_axis(&s.x, &s.vx, tx, w, dt_s);
+    smooth_axis(&s.y, &s.vy, ty, w, dt_s);
+}
+
+int sign(int v) {
+    return (v > 0) - (v < 0);
+}
+
+/* Whole px past +-half (towards zero: the camera never moves further than the overflow). */
+int overflow_px(float offset, int half) {
+    const float h = static_cast<float>(std::max(0, half));
+    return static_cast<int>(offset - std::clamp(offset, -h, h));
+}
 
 struct Label {
     int image = 0, w = 0, h = 0;
@@ -56,7 +99,7 @@ struct State {
     /* tunables */
     int t_follow = -1, t_speed = -1, t_recenter = -1, t_box_w = -1, t_box_h = -1, t_survey = -1,
         t_tap = -1, t_return = -1, t_on_turn = -1, t_inv_x = -1, t_inv_y = -1, t_hold_scale = -1,
-        t_arrow = -1, t_rim = -1;
+        t_arrow = -1, t_rim = -1, t_smooth = -1;
 
     /* contexts */
     int ctx_look = -1, ctx_turn = -1, ctx_wait = -1, ctx_world = -1;
@@ -78,11 +121,21 @@ struct State {
     /* subject */
     int32_t subject_tile = -1; /* combat destination (M02), -1 = player */
 
+    /* pixel scrolling (FGP_CMD_SCROLL_PX): the host's camera.scroll_px, asked once per map */
+    bool px = false, px_asked = false, px_logged = false;
+    /* camera-free positions: px from the anchor tile's point (the first camera_center_tile seen
+       on this map, re-read every tick), so the camera's own motion does not move them */
+    int32_t anchor_tile = -1;
+    int view_x = 0, view_y = 0; /* the view centre (C) */
+    Smooth subj;                /* the subject (S), filtered with camera.smooth_ms */
+
     /* pending commands for the next safe point */
     int pend_dx = 0, pend_dy = 0;
+    int pend_px_x = 0, pend_px_y = 0; /* SCROLL_PX, whole px */
     bool pend_center = false;
     /* a follow scroll refused at this (centre, player) pair is not retried until one changes */
     int32_t blocked_center = -2, blocked_player = -2;
+    int blocked_sx = 0, blocked_sy = 0; /* px follow: the directions of the refused SCROLL_PX */
 
     /* view of the last tick */
     bool on_map = false, view_ok = false;
@@ -99,6 +152,7 @@ struct State {
 
     /* counters (state JSON) */
     uint64_t scrolls = 0, scroll_steps = 0, refused = 0, centers = 0, returns = 0, looks = 0;
+    uint64_t scroll_px = 0;    /* px moved by SCROLL_PX (the larger axis per command) */
     uint64_t wait_ignored = 0; /* F1: centre requests (tap LT, double tap) in combat.wait */
     int last_dx = 0, last_dy = 0, last_result = -1;
 };
@@ -141,6 +195,7 @@ void clear_survey(Ctx &ctx, State &s) {
 void center_now(State &s) {
     s.pend_center = true;
     s.pend_dx = s.pend_dy = 0;
+    s.pend_px_x = s.pend_px_y = 0;
     s.acc_x = s.acc_y = 0;
     s.mode = Mode::Follow;
 }
@@ -158,6 +213,7 @@ void enter_look(Ctx &ctx, State &s) {
     s.panned = false;
     s.acc_x = s.acc_y = 0;
     s.pend_dx = s.pend_dy = 0;
+    s.pend_px_x = s.pend_px_y = 0;
     s.looks++;
     /* the left stick pans (owner, 2026-12-21): it walks again only after it has centred */
     s.pan_left = bindings::stick_role(ctx, bindings::Stick::Left) == bindings::Role::Pan;
@@ -289,8 +345,13 @@ bool read_view(Ctx &ctx, State &s, bool combat) {
         return false;
     s.cx = ti.x;
     s.cy = ti.y;
-    const int vh = std::max(1, std::min(hs.screen_h > 0 ? hs.screen_h : 2 * ti.y, 2 * ti.y));
-    s.view = {0, 0, hs.screen_w > 0 ? hs.screen_w : 2 * ti.x, vh};
+    if (s.px) {
+        /* the fixed view centre: where the centre tile is drawn with no residual */
+        s.cx -= hs.map_offset_x;
+        s.cy -= hs.map_offset_y;
+    }
+    const int vh = std::max(1, std::min(hs.screen_h > 0 ? hs.screen_h : 2 * s.cy, 2 * s.cy));
+    s.view = {0, 0, hs.screen_w > 0 ? hs.screen_w : 2 * s.cx, vh};
     s.sx = hs.player_x;
     s.sy = hs.player_y;
     if (combat && s.subject_tile >= 0) {
@@ -302,6 +363,29 @@ bool read_view(Ctx &ctx, State &s, bool combat) {
         }
     }
     return true;
+}
+
+/* px mode: the view centre and the filtered subject relative to the anchor tile (after
+   read_view). A jump of more than half a screen (a teleport) snaps the filter. */
+void track_px(Ctx &ctx, State &s, uint64_t dt_us) {
+    const fgp_host_state &hs = ctx.host_state;
+    fgp_tile_info a;
+    std::memset(&a, 0, sizeof a);
+    if (s.anchor_tile < 0 || !ctx.host.query_tile(ctx.host.user, s.anchor_tile, &a) || !a.valid) {
+        /* re-anchor on the centre tile (read_view found it valid): the positions jump */
+        s.anchor_tile = hs.camera_center_tile;
+        std::memset(&a, 0, sizeof a);
+        ctx.host.query_tile(ctx.host.user, s.anchor_tile, &a);
+        s.subj.init = false;
+    }
+    s.view_x = s.cx - a.x;
+    s.view_y = s.cy - a.y;
+    const float tx = static_cast<float>(s.sx - a.x), ty = static_cast<float>(s.sy - a.y);
+    const float jump = static_cast<float>(hs.screen_h > 0 ? hs.screen_h : s.view.h) / 2;
+    if (std::fabs(tx - s.subj.x) > jump || std::fabs(ty - s.subj.y) > jump)
+        s.subj.init = false;
+    smooth_step(s.subj, tx, ty, static_cast<float>(tv(ctx, s.t_smooth) / kMsPerS),
+                static_cast<float>(double(dt_us) / kUsPerS));
 }
 
 void cam_tick(Ctx &ctx, void *p, uint64_t now) {
@@ -322,6 +406,21 @@ void cam_tick(Ctx &ctx, void *p, uint64_t now) {
         }
         s.map_gen = hs.map_generation;
         s.have_gen = true;
+        s.px_asked = false; /* asked again on a new map (the host may have changed) */
+        s.pend_px_x = s.pend_px_y = 0;
+        s.anchor_tile = -1;
+        s.subj.init = false;
+    }
+    if (!s.px_asked && hs.player_tile >= 0) {
+        int32_t v = 0;
+        s.px = ctx.host.query_int &&
+               ctx.host.query_int(ctx.host.user, "camera.scroll_px", 0, &v) == 1 && v == 1;
+        s.px_asked = true;
+        if (!s.px && !s.px_logged) {
+            s.px_logged = true;
+            logf(ctx, FGP_LOG_INFO,
+                 "camera: the host has no camera.scroll_px; the view moves in whole tile steps");
+        }
     }
 
     const int base = context::base(ctx);
@@ -354,6 +453,7 @@ void cam_tick(Ctx &ctx, void *p, uint64_t now) {
         s.arrow = false;
         s.view_ok = false;
         s.pend_dx = s.pend_dy = 0;
+        s.pend_px_x = s.pend_px_y = 0;
         return;
     }
 
@@ -395,6 +495,8 @@ void cam_tick(Ctx &ctx, void *p, uint64_t now) {
         s.arrow = false;
         return;
     }
+    if (s.px)
+        track_px(ctx, s, dt);
     const int offx = s.sx - s.cx, offy = s.sy - s.cy;
 
     switch (s.mode) {
@@ -459,10 +561,20 @@ void cam_tick(Ctx &ctx, void *p, uint64_t now) {
         const double ky = hs.screen_h > 0 ? hs.screen_h / kRefH : 1.0;
         const int hw = static_cast<int>(tv(ctx, s.t_box_w) * kx / 2);
         const int hh = static_cast<int>(tv(ctx, s.t_box_h) * ky / 2);
+        const bool blocked =
+            hs.camera_center_tile == s.blocked_center && hs.player_tile == s.blocked_player;
+        if (s.px) {
+            /* the filtered subject against the view centre: move by exactly the overflow */
+            const int mx = overflow_px(s.subj.x - float(s.view_x), hw);
+            const int my = overflow_px(s.subj.y - float(s.view_y), hh);
+            /* only the refused direction waits: the other axis keeps following */
+            s.pend_px_x = blocked && sign(mx) == s.blocked_sx ? 0 : mx;
+            s.pend_px_y = blocked && sign(my) == s.blocked_sy ? 0 : my;
+            break;
+        }
         const int fx = follow_steps(offx, hw, kStepX);
         const int fy = follow_steps(offy, hh, kStepY);
-        if ((fx || fy) &&
-            !(hs.camera_center_tile == s.blocked_center && hs.player_tile == s.blocked_player)) {
+        if ((fx || fy) && !blocked) {
             s.pend_dx = fx;
             s.pend_dy = fy;
         } else {
@@ -476,6 +588,36 @@ void cam_tick(Ctx &ctx, void *p, uint64_t now) {
               s.sy >= s.view.y + s.view.h;
     if (s.arrow)
         draw_arrow(ctx, s);
+}
+
+/* Perform a SCROLL_MAP or SCROLL_PX; 0 is a refusal (nothing moved). */
+void scroll(Ctx &ctx, State &s, fgp_command &c) {
+    s.last_dx = c.arg;
+    s.last_dy = c.arg2;
+    s.last_result = ctx.host.perform(ctx.host.user, &c);
+    s.scrolls++;
+    if (!s.last_result) {
+        s.refused++;
+        if (s.mode == Mode::Return)
+            s.mode = Mode::Follow; /* the view cannot get closer: a map limit */
+        else if (s.mode == Mode::Follow) {
+            const bool again = s.blocked_center == ctx.host_state.camera_center_tile &&
+                               s.blocked_player == ctx.host_state.player_tile;
+            s.blocked_center = ctx.host_state.camera_center_tile;
+            s.blocked_player = ctx.host_state.player_tile;
+            /* px: a direction stays refused at this pair until it changes (an axis left out of
+               this move keeps what an earlier refusal found) */
+            const bool px = c.type == FGP_CMD_SCROLL_PX;
+            if (!again || c.arg != 0)
+                s.blocked_sx = px ? sign(c.arg) : 0;
+            if (!again || c.arg2 != 0)
+                s.blocked_sy = px ? sign(c.arg2) : 0;
+        } else if (s.mode == Mode::Look) {
+            s.acc_x = s.acc_y = 0;
+        }
+    } else {
+        s.blocked_center = s.blocked_player = -2;
+    }
 }
 
 void cam_safe_point(Ctx &ctx, void *p, fgp_phase phase) {
@@ -499,38 +641,32 @@ void cam_safe_point(Ctx &ctx, void *p, fgp_phase phase) {
         s.last_result = ctx.host.perform(ctx.host.user, &c);
         s.centers++;
         s.blocked_center = s.blocked_player = -2;
+        s.subj.init = false; /* the filter snaps: no lag to chase after the cut */
         return;
     }
-    if (s.pend_dx == 0 && s.pend_dy == 0)
-        return;
-    c.type = FGP_CMD_SCROLL_MAP;
     c.phases |= FGP_PHASE_COMBAT_WAIT;
-    c.arg = s.pend_dx;
-    c.arg2 = s.pend_dy;
-    s.last_dx = s.pend_dx;
-    s.last_dy = s.pend_dy;
-    s.pend_dx = s.pend_dy = 0;
-    s.last_result = ctx.host.perform(ctx.host.user, &c);
-    s.scrolls++;
-    s.scroll_steps += static_cast<uint64_t>(std::max(std::abs(c.arg), std::abs(c.arg2)));
-    if (!s.last_result) {
-        s.refused++;
-        if (s.mode == Mode::Return)
-            s.mode = Mode::Follow; /* the view cannot get closer: a map limit */
-        else if (s.mode == Mode::Follow) {
-            s.blocked_center = ctx.host_state.camera_center_tile;
-            s.blocked_player = ctx.host_state.player_tile;
-        } else if (s.mode == Mode::Look) {
-            s.acc_x = s.acc_y = 0;
-        }
-    } else {
-        s.blocked_center = s.blocked_player = -2;
+    if (s.pend_px_x != 0 || s.pend_px_y != 0) {
+        c.type = FGP_CMD_SCROLL_PX;
+        c.arg = s.pend_px_x;
+        c.arg2 = s.pend_px_y;
+        s.pend_px_x = s.pend_px_y = 0;
+        scroll(ctx, s, c);
+        s.scroll_px += static_cast<uint64_t>(std::max(std::abs(c.arg), std::abs(c.arg2)));
+    }
+    if (s.pend_dx != 0 || s.pend_dy != 0) {
+        c.type = FGP_CMD_SCROLL_MAP;
+        c.arg = s.pend_dx;
+        c.arg2 = s.pend_dy;
+        s.pend_dx = s.pend_dy = 0;
+        scroll(ctx, s, c);
+        s.scroll_steps += static_cast<uint64_t>(std::max(std::abs(c.arg), std::abs(c.arg2)));
     }
 }
 
 void cam_reset(Ctx &ctx, void *p, ResetReason why) {
     State &s = *static_cast<State *>(p);
     s.pend_dx = s.pend_dy = 0;
+    s.pend_px_x = s.pend_px_y = 0;
     s.acc_x = s.acc_y = 0;
     if (why == ResetReason::MapChange) {
         s.faint.clear();
@@ -559,6 +695,7 @@ void cam_start(Ctx &ctx, void *p) {
     s.t_on_turn = tunables::find(ctx, "camera.recenter_on_turn");
     s.t_inv_x = tunables::find(ctx, "camera.invert_x");
     s.t_inv_y = tunables::find(ctx, "camera.invert_y");
+    s.t_smooth = tunables::find(ctx, "camera.smooth_ms");
     s.t_hold_scale = tunables::find(ctx, "hold.scale");
     s.t_arrow = tunables::find(ctx, "overlay.focus_color");
     s.t_rim = tunables::find(ctx, "overlay.focus_rim_color");
@@ -587,6 +724,13 @@ void cam_dump(Ctx &ctx, void *p, cJSON *obj) {
     cJSON_AddNumberToObject(sub, "y", s.sy);
     cJSON_AddNumberToObject(sub, "dx", s.sx - s.cx);
     cJSON_AddNumberToObject(sub, "dy", s.sy - s.cy);
+    cJSON *px = cJSON_AddObjectToObject(obj, "px");
+    cJSON_AddBoolToObject(px, "on", s.px);
+    cJSON_AddNumberToObject(px, "anchor_tile", s.anchor_tile);
+    cJSON_AddNumberToObject(px, "view_x", s.view_x);
+    cJSON_AddNumberToObject(px, "view_y", s.view_y);
+    cJSON_AddNumberToObject(px, "subj_x", s.subj.x);
+    cJSON_AddNumberToObject(px, "subj_y", s.subj.y);
     cJSON_AddBoolToObject(obj, "edge_arrow", s.arrow);
     cJSON_AddNumberToObject(obj, "parked_tile", s.parked_tile);
     cJSON_AddNumberToObject(obj, "survey_count", s.survey_count);
@@ -594,6 +738,7 @@ void cam_dump(Ctx &ctx, void *p, cJSON *obj) {
     cJSON *c = cJSON_AddObjectToObject(obj, "counters");
     cJSON_AddNumberToObject(c, "scrolls", static_cast<double>(s.scrolls));
     cJSON_AddNumberToObject(c, "scroll_steps", static_cast<double>(s.scroll_steps));
+    cJSON_AddNumberToObject(c, "scroll_px", static_cast<double>(s.scroll_px));
     cJSON_AddNumberToObject(c, "refused", static_cast<double>(s.refused));
     cJSON_AddNumberToObject(c, "centers", static_cast<double>(s.centers));
     cJSON_AddNumberToObject(c, "returns", static_cast<double>(s.returns));
