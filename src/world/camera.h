@@ -61,20 +61,24 @@
  * subject as it moves; done within 1 px, or after a second ease time. Tap LT, the double tap
  * and the turn recentres use that ease towards the player, the cut's target, even when the
  * combat destination is the subject (camera.recenter_ms 0: the CENTER_ON cut, as above).
- * Settle (follow and parked, at rest): when the filtered subject has moved no more than 0.5 px
- * and the camera has not moved for camera.settle_delay_ms, and follow has nothing to do, the
- * view eases over camera.settle_ms (smoothstep, whole px) to residual 0: the move
- * (map_offset_x + k*32, map_offset_y + j*24), k, j in {-1, 0, 1}, smallest |dx| + |dy| that
- * keeps S in the dead box (parked: preferred, else the nearest). On the grid at rest, follow
- * (and a new settle) allows the reported point 2 px (kRestSlackPx) past the box until it moves
- * that far, so a 1 px idle-animation shift never steps the view off the grid. Once per rest; the
- * reported point moving more than 0.5 px stops it (follow takes over), and so does the view moving
- * other than by the settle's own steps (a mouse scroll). camera.settle_ms 0 never settles. Refusals
- * (SCROLL_PX 0, nothing moved): follow holds only the refused direction at that (centre, player)
- * pair, the other axis keeps following (a move clamped on one axis that moved the other is not a
- * refusal); a return goes to follow; look clears its accumulators; a settle stops until the subject
- * moves. Positions are re-read from the host every tick. Without the capability everything above is
- * the tile-step camera, unchanged.
+ * Rest is the host's signal, not the reported point (the idle animation moves the point by
+ * its frame offsets, by any amount): the player tile, FGP_PF_MOVING and the combat subject tile
+ * (M02) unchanged. Settle (follow and parked): after camera.settle_delay_ms of rest with the
+ * camera still (no move but the settle's own), and follow with nothing to do, the view eases
+ * over camera.settle_ms (smoothstep, whole px) to residual 0: the move
+ * (map_offset_x + k*32, map_offset_y + j*24), k, j in {-1, 0, 1}, smallest |dx| + |dy| that keeps
+ * S in the dead box (parked: preferred, else the nearest). Then the view holds: follow and the
+ * settle send nothing until the rest ends (a new tile, walking, a new destination), or look, a
+ * return, a map change or CENTER_ON, or the view moves by something else (then it settles
+ * again). Once per rest, and again after any other camera move. The end of the rest stops a
+ * running settle (follow takes over), and so does the view moving other than by the settle's own
+ * steps (a mouse scroll); a settle step refused at a map limit keeps that axis where it got and
+ * finishes the other, and is not retried until the subject moves. camera.settle_ms 0 never
+ * settles. Refusals (SCROLL_PX 0, nothing moved): follow holds only the refused direction at that
+ * (centre, player) pair, the other axis keeps following (a move clamped on one axis that moved the
+ * other is not a refusal); a return goes to follow; look clears its accumulators. Positions are
+ * re-read from the host every tick. Without the capability everything above is the tile-step
+ * camera, unchanged.
  */
 #ifndef FGP_WORLD_CAMERA_H
 #define FGP_WORLD_CAMERA_H

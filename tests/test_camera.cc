@@ -833,6 +833,11 @@ void walk_px(CamRig &r, double ux, double uy, uint64_t walk_ms, uint64_t stand_m
     const int x0 = r.player_wx(), y0 = r.player_wy();
     const uint64_t t0 = r.t_ms;
     while (r.t_ms - t0 < walk_ms + stand_ms) {
+        /* the engine's FGP_PF_MOVING while the walk lasts */
+        if (r.t_ms - t0 < walk_ms)
+            r.fh.state.player_flags |= FGP_PF_MOVING;
+        else
+            r.fh.state.player_flags &= ~FGP_PF_MOVING;
         r.step();
         const uint64_t t = std::min<uint64_t>(r.t_ms - t0, walk_ms);
         const double q = double(t / kQuantMs * kQuantMs) / 1000.0;
@@ -842,6 +847,8 @@ void walk_px(CamRig &r, double ux, double uy, uint64_t walk_ms, uint64_t stand_m
         r.fh.state.player_tile = 500000 + (wy / kStepY) * 1000 + wx / kStepX;
         per_step(r.t_ms - t0);
     }
+    if (r.t_ms - t0 >= walk_ms)
+        r.fh.state.player_flags &= ~FGP_PF_MOVING; /* stopped (the next tick sees it) */
 }
 
 } // namespace
@@ -1487,4 +1494,149 @@ TEST_CASE("camera: px a small walk after a settle still follows") {
     CHECK(r.cam_x - cam0 >= 50); /* 60 px walked, from the box edge */
     CHECK(std::abs(r.dx()) <= kHalfW + 1);
     CHECK(r.fh.state.map_offset_x == 0); /* and settled again */
+}
+
+TEST_CASE("camera: px an idle excursion far past the box at rest does not move the view") {
+    CamRig r(true);
+    settle_at_edge(r);
+    REQUIRE(r.px_value("rest_hold") == 1);
+    const int wx = r.player_wx(), wy = r.player_wy();
+    const size_t n = r.fh.performs.size();
+    /* fidget frames: the point 8 px out (either way, both axes), the tile unchanged, not moving */
+    for (int i = 0; i < 20; ++i) {
+        const int d = i % 4 == 0 ? 8 : i % 4 == 2 ? -8 : 0;
+        r.set_player_world(wx + d, wy + d);
+        r.steps(150);
+    }
+    r.set_player_world(wx + 8, wy);
+    r.steps(3000);
+    /* a slow drift, 1 px per 400 ms to 12 px out: no re-armed hold creeps along with it */
+    for (int d = 1; d <= 12; ++d) {
+        r.set_player_world(wx + d, wy);
+        r.steps(400);
+    }
+    r.steps(2000);
+    CHECK(r.fh.performs.size() == n);
+    CHECK(r.fh.state.map_offset_x == 0);
+    CHECK(r.fh.state.map_offset_y == 0);
+    CHECK(r.px_value("rest_hold") == 1);
+}
+
+TEST_CASE("camera: px a residual at rest settles to 0 and stays") {
+    for (const int push : {1, -13, 7}) {
+        CAPTURE(push);
+        CamRig r(true);
+        settle_at_edge(r);
+        /* the view moved off the grid with the player standing (the adapter's view of a stray
+           move): residual != 0 */
+        REQUIRE(r.scroll_px(push, 0) == 1);
+        r.layout();
+        REQUIRE(r.fh.state.map_offset_x != 0);
+        r.steps(1500);
+        CHECK(r.fh.state.map_offset_x == 0);
+        CHECK(r.fh.state.map_offset_y == 0);
+        CHECK(std::abs(r.dx()) <= kHalfW);
+        const size_t n = r.fh.performs.size();
+        r.steps(3000);
+        CHECK(r.fh.performs.size() == n); /* and stays */
+    }
+}
+
+TEST_CASE("camera: px a follow move after a settle is settled again") {
+    CamRig r(true);
+    settle_at_edge(r);
+    for (int i = 0; i < 3; ++i) {
+        CAPTURE(i);
+        /* a short walk across a tile, then rest: follow moves the view, then the settle */
+        const size_t n = r.px_moves.size();
+        walk_px(r, 1, 0, 700, 0, [](uint64_t) {});
+        REQUIRE(r.px_moves.size() > n);
+        r.steps(2000);
+        CHECK(r.fh.state.map_offset_x == 0);
+        CHECK(r.px_value("rest_hold") == 1);
+        const size_t m = r.fh.performs.size();
+        r.steps(2000);
+        CHECK(r.fh.performs.size() == m);
+    }
+}
+
+TEST_CASE("camera: px the rest hold ends on look, return, a map change and CENTER_ON") {
+    CamRig r(true);
+    settle_at_edge(r);
+    REQUIRE(r.px_value("rest_hold") == 1);
+    SUBCASE("look, then the return") {
+        r.lt(true);
+        r.step();
+        CHECK(r.px_value("rest_hold") == 0);
+        r.pad.axes[FGP_AXIS_LX] = -1.0f;
+        r.steps(300);
+        r.pad.axes[FGP_AXIS_LX] = 0;
+        r.step();
+        r.lt(false);
+        r.steps(1500); /* parked: settles, holds */
+        REQUIRE(r.mode() == cam::Mode::Parked);
+        CHECK(r.fh.state.map_offset_x == 0);
+        CHECK(r.px_value("rest_hold") == 1);
+        r.walk_hex(32, 0);
+        r.step();
+        REQUIRE(r.mode() == cam::Mode::Return);
+        CHECK(r.px_value("rest_hold") == 0);
+    }
+    SUBCASE("a map change") {
+        r.new_map(200, false);
+        r.step();
+        CHECK(r.px_value("rest_hold") == 0);
+    }
+    SUBCASE("CENTER_ON") {
+        REQUIRE(fgp_tunable_set(r.ctx, "camera.recenter_ms", 0) == FGP_OK);
+        r.lt(true);
+        r.step();
+        r.lt(false);
+        r.step();
+        r.step();
+        REQUIRE(r.center_cmds == 1);
+        CHECK(r.px_value("rest_hold") == 0);
+        /* the subject now inside the box: it follows again when pushed past it */
+        r.steps(1000);
+        CHECK(r.px_value("rest_hold") == 1); /* rest again, on the grid */
+    }
+    /* after the hold ends, follow works: a walk moves the view */
+    const int cam0 = r.cam_x;
+    walk_px(r, 1, 0, 3000, 0, [](uint64_t) {});
+    CHECK(r.cam_x > cam0);
+}
+
+TEST_CASE("camera: px in combat the rest hold ends when the destination changes (M02)") {
+    CamRig r(true);
+    REQUIRE(fgp_tunable_set(r.ctx, "camera.recenter_on_turn", 0) == FGP_OK);
+    r.set_conditions({"combat", "player_turn"});
+    r.steps(100);
+    r.grid_tiles[777] = {2, 0};
+    r.grid_tiles[778] = {12, 0}; /* far right: past the box */
+    r.layout();
+    cam::set_subject_tile(*r.ctx, 777);
+    r.steps(2000);
+    REQUIRE(r.px_value("rest_hold") == 1);
+    const int cam0 = r.cam_x;
+    cam::set_subject_tile(*r.ctx, 778);
+    r.steps(1500);
+    CHECK(r.cam_x - cam0 >= 12 * kStepX - kHalfW - 2 * kStepX); /* followed the new destination */
+    CHECK(r.fh.state.map_offset_x == 0);
+}
+
+TEST_CASE("camera: px a settle cut short by a map limit is not retried") {
+    CamRig r(true);
+    settle_at_edge(r);
+    /* off the grid on both axes, then x frozen at a limit: the settle can only fix y */
+    REQUIRE(r.scroll_px(5, 5) == 1);
+    r.layout();
+    r.lim_x_min = r.lim_x_max = r.cam_x;
+    const size_t n = r.fh.performs.size();
+    r.steps(2000);
+    CHECK(r.fh.state.map_offset_y == 0);
+    CHECK(r.fh.state.map_offset_x != 0); /* held by the limit */
+    CHECK(r.fh.performs.size() > n);
+    const size_t m = r.fh.performs.size();
+    r.steps(4000);
+    CHECK(r.fh.performs.size() == m); /* no settle loop */
 }

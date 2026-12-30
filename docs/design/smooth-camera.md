@@ -187,6 +187,15 @@ in how the view moves when the host supports `SCROLL_PX`. The step path stays as
   stopped, ease the residual to the nearest grid position that keeps the subject in the box, over
   `camera.settle_ms`. The view comes to rest at residual 0. `camera.settle_ms = 0` disables
   settling (the residual stays until something re-centres).
+  - "Still" is the host's signal: the player tile, `FGP_PF_MOVING` and the combat destination tile
+    unchanged. The reported point is not used for it: the idle animation (`_dude_fidget`) moves
+    `player_x/y` by its per-frame offsets, by any amount, with the player standing.
+  - Once on the grid the view holds: follow and the settle send nothing until the rest ends (new
+    tile, walking, new destination), look, a return, a map change, `CENTER_ON`, or the view moves
+    by something else (then it settles again). So at rest the subject may sit past the dead box by
+    an idle excursion and the view stays on the grid.
+  - A settle step refused at a map limit keeps that axis where it got and finishes the other; it is
+    not retried until the subject moves.
 - **Look / pan**: the existing float accumulators (`acc_x/acc_y`) are sent as px each tick, with no
   whole-step extraction. On LT release the camera parks as today. The settle runs at rest.
 - **Return**: ease the px offset to centre over `camera.recenter_ms` with an ease-in-out curve,
