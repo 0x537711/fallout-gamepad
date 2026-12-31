@@ -41,8 +41,12 @@
  *                    detour or a wall slide may do it)
  *   6 after_release  after Look ends (kReleaseGraceSamples shown samples skipped: the last pan
  *                    step performed at the last Look tick's safe point), any camera motion
- *                    while Parked that is not a centre. Return (the ease back) is allowed and
- *                    counted as return_samples; parked_ms, parked_max_px
+ *                    while Parked that is not a centre and not the px settle to the grid (an
+ *                    interval whose camera scroll commands were all settle moves: the designed
+ *                    settle at rest, counted as after_release_settle_frames). Motion from any
+ *                    other command, or from none (a foreign scroll), still counts. Return (the
+ *                    ease back) is allowed and counted as return_samples; parked_ms,
+ *                    parked_max_px (all parked motion, the settle included)
  *   7 foreign        (data) camera motion with no scroll step and no centre of ours since the
  *                    previous shown sample: the engine or a real mouse scrolled
  *   8 px motion      (data) per judged frame max(|c.x|, |c.y|) in a histogram with bins 0, 1-2,
@@ -111,6 +115,9 @@ struct TraceSample {
     int cam_mode = kCamFollow;
     float pan_x = 0, pan_y = 0; /* the pan-role stick, after camera.invert_x / _y */
     uint32_t cam_scroll_steps_delta = 0, cam_centers_delta = 0, issues_accepted_delta = 0;
+    /* camera scroll commands performed since the previous sample, and how many of them were the
+     * px settle to the grid (camera::Probe scrolls, settle_moves) */
+    uint32_t cam_scrolls_delta = 0, cam_settle_moves_delta = 0;
     /* the view's offset from the host grid position (host_state.map_offset_x/y); off_known is
      * false when the host cannot scroll in px (the offset is then always 0 and unmeasured) */
     bool off_known = false;
@@ -145,6 +152,9 @@ struct TraceStats {
                  after_release = 0, return_samples = 0, foreign = 0;
         uint64_t multi_step_frames = 0, against_pan_frames = 0, follow_against_walk_frames = 0,
                  after_release_frames = 0, foreign_frames = 0;
+        /* parked frames after release whose motion came only from the px settle (not counted
+         * in after_release; data) */
+        uint64_t after_release_settle_frames = 0;
         double parked_ms = 0;
         int32_t parked_max_px = 0;
         /* px motion (data, no pass marks): per judged frame max(|dx|, |dy|) of the view without
@@ -195,7 +205,7 @@ private:
     std::vector<std::string> warnings_;
     uint32_t map_gen_ = 0;
     int32_t anchor_ = -1;
-    uint64_t steps_ = 0, centers_ = 0, accepted_ = 0;
+    uint64_t steps_ = 0, centers_ = 0, accepted_ = 0, scrolls_ = 0, settles_ = 0;
     uint64_t start_us_ = 0, end_us_ = 0;
     int t_inv_x_ = -1, t_inv_y_ = -1;
 };

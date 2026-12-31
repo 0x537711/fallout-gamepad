@@ -183,6 +183,7 @@ struct State {
 
     /* counters (state JSON) */
     uint64_t scrolls = 0, scroll_steps = 0, refused = 0, centers = 0, returns = 0, looks = 0;
+    uint64_t settle_moves = 0; /* SCROLL_PX commands of the settle (trace: after_release) */
     uint64_t scroll_px_requested =
         0; /* px asked of SCROLL_PX (larger axis per command), NOT px moved: a refused or partial
               command still counts; measure motion from the trace */
@@ -875,6 +876,8 @@ void cam_safe_point(Ctx &ctx, void *p, fgp_phase phase) {
         s.pend_px_x = s.pend_px_y = 0;
         s.vt_cmd_x = c.arg;
         s.vt_cmd_y = c.arg2;
+        if (s.pend_settle)
+            s.settle_moves++;
         scroll(ctx, s, c);
         s.scroll_px_requested += static_cast<uint64_t>(std::max(std::abs(c.arg), std::abs(c.arg2)));
         if (!s.pend_settle) {
@@ -1030,6 +1033,7 @@ Probe probe(Ctx &ctx) {
         p.last_result = s->last_result;
         p.on_map = s->on_map;
         p.px = s->px;
+        p.settle_moves = s->settle_moves;
     }
     return p;
 }

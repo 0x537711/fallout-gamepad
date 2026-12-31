@@ -107,7 +107,8 @@ struct Probe {
     uint64_t scrolls = 0, scroll_steps = 0, refused = 0, centers = 0;
     int last_dx = 0, last_dy = 0, last_result = -1;
     bool on_map = false;
-    bool px = false; /* the host scrolls in px (camera.scroll_px) on this map */
+    bool px = false;           /* the host scrolls in px (camera.scroll_px) on this map */
+    uint64_t settle_moves = 0; /* SCROLL_PX commands performed for the settle to the grid */
 };
 /** The counters as they are (a default Probe when the module is absent). */
 Probe probe(Ctx &ctx);

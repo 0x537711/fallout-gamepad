@@ -93,7 +93,8 @@
             "against_pan": { "$ref": "#/$defs/count" },
             "follow_against_walk": { "$ref": "#/$defs/count" },
             "after_release": { "$ref": "#/$defs/count" },
-            "foreign": { "$ref": "#/$defs/count" }
+            "foreign": { "$ref": "#/$defs/count" },
+            "after_release_settle": { "$ref": "#/$defs/count", "description": "Parked frames after release moved only by the px settle to the grid: not counted in after_release (data; optional, absent before the pixel camera)" }
           },
           "additionalProperties": false
         }

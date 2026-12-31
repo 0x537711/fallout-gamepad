@@ -57,6 +57,8 @@ struct Seq {
         cur.issues_accepted_delta = 0;
         cur.cam_scroll_steps_delta = 0;
         cur.cam_centers_delta = 0;
+        cur.cam_scrolls_delta = 0;
+        cur.cam_settle_moves_delta = 0;
         return *this;
     }
 };
@@ -353,6 +355,69 @@ TEST_CASE("trace: px moves fill the px histogram, the max and the follow reversa
     CHECK(c.max_px_per_frame == 33);
     CHECK(c.reversals_x == 2); /* +4 -> -4 and -4 -> +4, in Follow only */
     CHECK(c.reversals_y == 1);
+}
+
+/* Parked after a px look: n settle frames (one SCROLL_PX of the settle each), then optionally a
+   drift of one px move that is not the settle. */
+static h::TraceStats parked_px(bool drift, bool mixed) {
+    Seq s;
+    s.cur.off_known = true;
+    s.cur.cam_mode = h::kCamLook;
+    s.cur.pan_x = 1;
+    s.push();
+    s.cur.ax -= 12;
+    s.cur.cam_scrolls_delta = 1;
+    s.push();
+    s.cur.cam_mode = h::kCamParked; /* released; the grace sample carries the last pan move */
+    s.cur.pan_x = 0;
+    s.cur.ax -= 12;
+    s.cur.cam_scrolls_delta = 1;
+    s.push();
+    s.push().push();
+    for (int i = 0; i < 4; ++i) { /* the settle eases 8 px back to the grid */
+        s.cur.ax += 2;
+        s.cur.cam_scrolls_delta = 1;
+        s.cur.cam_settle_moves_delta = 1;
+        s.push();
+    }
+    s.push().push();
+    if (drift) { /* a px move that is not the settle (e.g. the stick) */
+        s.cur.ax -= 3;
+        s.cur.cam_scrolls_delta = 1;
+        s.push();
+    }
+    if (mixed) { /* settle and another command in one shown interval: counts */
+        s.cur.ax -= 3;
+        s.cur.cam_scrolls_delta = 2;
+        s.cur.cam_settle_moves_delta = 1;
+        s.push();
+    }
+    s.push();
+    return h::analyse(s.v, {});
+}
+
+TEST_CASE("trace: the px settle while parked is not a release drift; any other motion is") {
+    const h::TraceStats ok = parked_px(false, false);
+    CHECK(ok.camera.after_release == 0);
+    CHECK(ok.camera.after_release_frames == 0);
+    CHECK(ok.camera.after_release_settle_frames == 4);
+    CHECK(ok.camera.parked_max_px == 8); /* parked motion is still measured */
+    const h::TraceStats drift = parked_px(true, false);
+    CHECK(drift.camera.after_release == 1);
+    CHECK(drift.camera.after_release_frames == 1);
+    CHECK(drift.camera.after_release_settle_frames == 4);
+    const h::TraceStats mixed = parked_px(false, true);
+    CHECK(mixed.camera.after_release == 1);
+    /* a foreign scroll (no command of ours) while parked still counts */
+    Seq f;
+    f.cur.cam_mode = h::kCamLook;
+    f.push();
+    f.cur.cam_mode = h::kCamParked;
+    f.push().push();
+    f.cur.ax -= 32;
+    f.push();
+    f.push();
+    CHECK(h::analyse(f.v, {}).camera.after_release == 1);
 }
 
 TEST_CASE("trace: settle_ms_measured runs from the subject stopping to the offset reaching 0") {
