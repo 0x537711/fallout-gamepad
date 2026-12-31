@@ -59,6 +59,7 @@ struct Seq {
         cur.cam_centers_delta = 0;
         cur.cam_scrolls_delta = 0;
         cur.cam_settle_moves_delta = 0;
+        cur.cam_settle_px_x = cur.cam_settle_px_y = 0;
         return *this;
     }
 };
@@ -357,8 +358,10 @@ TEST_CASE("trace: px moves fill the px histogram, the max and the follow reversa
     CHECK(c.reversals_y == 1);
 }
 
-/* Parked after a px look: n settle frames (one SCROLL_PX of the settle each), then optionally a
-   drift of one px move that is not the settle. */
+/* Parked after a px look: 4 settle frames (one SCROLL_PX of the settle each), then optionally a
+   drift of one px move that is not the settle. The first parked sample is the release grace
+   (kReleaseGraceSamples == 1): it carries the last pan move and is never judged, so the settle
+   frames start after it. */
 static h::TraceStats parked_px(bool drift, bool mixed) {
     Seq s;
     s.cur.off_known = true;
@@ -374,10 +377,11 @@ static h::TraceStats parked_px(bool drift, bool mixed) {
     s.cur.cam_scrolls_delta = 1;
     s.push();
     s.push().push();
-    for (int i = 0; i < 4; ++i) { /* the settle eases 8 px back to the grid */
+    for (int i = 0; i < 4; ++i) { /* the settle eases the view 8 px left, back to the grid */
         s.cur.ax += 2;
         s.cur.cam_scrolls_delta = 1;
         s.cur.cam_settle_moves_delta = 1;
+        s.cur.cam_settle_px_x = -2;
         s.push();
     }
     s.push().push();
@@ -390,8 +394,27 @@ static h::TraceStats parked_px(bool drift, bool mixed) {
         s.cur.ax -= 3;
         s.cur.cam_scrolls_delta = 2;
         s.cur.cam_settle_moves_delta = 1;
+        s.cur.cam_settle_px_x = 3;
         s.push();
     }
+    s.push();
+    return h::analyse(s.v, {});
+}
+
+/* Parked: one settle command asking for (req_x, 0) px, while the view moves by (mv_x, 0) in the
+   same shown interval (the rest a foreign scroll, e.g. the mouse). */
+static h::TraceStats parked_settle_with(int req_x, int mv_x) {
+    Seq s;
+    s.cur.off_known = true;
+    s.cur.cam_mode = h::kCamLook;
+    s.push();
+    s.cur.cam_mode = h::kCamParked;
+    s.push().push();  /* the grace sample (kReleaseGraceSamples == 1), then a judged still one */
+    s.cur.ax -= mv_x; /* the view moving right by mv_x: the anchor moves left */
+    s.cur.cam_scrolls_delta = 1;
+    s.cur.cam_settle_moves_delta = 1;
+    s.cur.cam_settle_px_x = req_x;
+    s.push();
     s.push();
     return h::analyse(s.v, {});
 }
@@ -418,6 +441,18 @@ TEST_CASE("trace: the px settle while parked is not a release drift; any other m
     f.push();
     f.push();
     CHECK(h::analyse(f.v, {}).camera.after_release == 1);
+}
+
+TEST_CASE("trace: a foreign scroll in the same interval as a settle command still counts") {
+    /* the settle's own move (and a partial one, refused at a limit): excluded */
+    CHECK(parked_settle_with(3, 3).camera.after_release == 0);
+    CHECK(parked_settle_with(3, 3).camera.after_release_settle_frames == 1);
+    CHECK(parked_settle_with(3, 1).camera.after_release == 0);
+    /* a mouse step on top of a 3 px settle: larger than asked */
+    CHECK(parked_settle_with(3, 35).camera.after_release == 1);
+    CHECK(parked_settle_with(3, 35).camera.after_release_settle_frames == 0);
+    /* the opposite way */
+    CHECK(parked_settle_with(3, -29).camera.after_release == 1);
 }
 
 TEST_CASE("trace: settle_ms_measured runs from the subject stopping to the offset reaching 0") {

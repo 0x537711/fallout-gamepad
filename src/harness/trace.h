@@ -42,9 +42,11 @@
  *   6 after_release  after Look ends (kReleaseGraceSamples shown samples skipped: the last pan
  *                    step performed at the last Look tick's safe point), any camera motion
  *                    while Parked that is not a centre and not the px settle to the grid (an
- *                    interval whose camera scroll commands were all settle moves: the designed
- *                    settle at rest, counted as after_release_settle_frames). Motion from any
- *                    other command, or from none (a foreign scroll), still counts. Return (the
+ *                    interval whose camera scroll commands were all settle moves and whose
+ *                    motion lies, per axis, between 0 and what those commands asked for: the
+ *                    designed settle at rest, counted as after_release_settle_frames). Motion
+ *                    from any other command, from none (a foreign scroll), or beyond or against
+ *                    the settle's request in the same interval still counts. Return (the
  *                    ease back) is allowed and counted as return_samples; parked_ms,
  *                    parked_max_px (all parked motion, the settle included)
  *   7 foreign        (data) camera motion with no scroll step and no centre of ours since the
@@ -118,6 +120,8 @@ struct TraceSample {
     /* camera scroll commands performed since the previous sample, and how many of them were the
      * px settle to the grid (camera::Probe scrolls, settle_moves) */
     uint32_t cam_scrolls_delta = 0, cam_settle_moves_delta = 0;
+    /* the view motion those settle commands asked for (px, +x right, +y down) */
+    int32_t cam_settle_px_x = 0, cam_settle_px_y = 0;
     /* the view's offset from the host grid position (host_state.map_offset_x/y); off_known is
      * false when the host cannot scroll in px (the offset is then always 0 and unmeasured) */
     bool off_known = false;
@@ -206,6 +210,7 @@ private:
     uint32_t map_gen_ = 0;
     int32_t anchor_ = -1;
     uint64_t steps_ = 0, centers_ = 0, accepted_ = 0, scrolls_ = 0, settles_ = 0;
+    int64_t settle_px_x_ = 0, settle_px_y_ = 0;
     uint64_t start_us_ = 0, end_us_ = 0;
     int t_inv_x_ = -1, t_inv_y_ = -1;
 };

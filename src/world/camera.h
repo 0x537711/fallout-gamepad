@@ -109,6 +109,7 @@ struct Probe {
     bool on_map = false;
     bool px = false;           /* the host scrolls in px (camera.scroll_px) on this map */
     uint64_t settle_moves = 0; /* SCROLL_PX commands performed for the settle to the grid */
+    int64_t settle_px_x = 0, settle_px_y = 0; /* the px those commands asked for, summed */
 };
 /** The counters as they are (a default Probe when the module is absent). */
 Probe probe(Ctx &ctx);

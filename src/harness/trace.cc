@@ -99,6 +99,7 @@ TraceStats analyse(const std::vector<TraceSample> &v, const std::vector<StickLeg
     bool have_issue = false;
     uint64_t last_issue_us = 0;
     uint64_t acc_steps = 0, acc_centers = 0, acc_issues = 0, acc_scrolls = 0, acc_settles = 0;
+    int64_t acc_settle_x = 0, acc_settle_y = 0;
     bool have_heading = false;
     double hx = 0, hy = 0;
     /* release window */
@@ -117,6 +118,8 @@ TraceStats analyse(const std::vector<TraceSample> &v, const std::vector<StickLeg
         acc_centers += s.cam_centers_delta;
         acc_scrolls += s.cam_scrolls_delta;
         acc_settles += s.cam_settle_moves_delta;
+        acc_settle_x += s.cam_settle_px_x;
+        acc_settle_y += s.cam_settle_px_y;
         acc_issues += s.issues_accepted_delta;
         cam.centers += s.cam_centers_delta;
         if (s.issues_accepted_delta) {
@@ -260,7 +263,15 @@ TraceStats analyse(const std::vector<TraceSample> &v, const std::vector<StickLeg
                     } else if (s.cam_mode == kCamParked) {
                         /* the px settle to the grid is designed (it runs at rest, parked too);
                            an interval moved by settle commands alone is not a release drift */
-                        const bool settle_only = acc_settles > 0 && acc_settles == acc_scrolls;
+                        /* within the request per axis: a foreign scroll in the same interval
+                           (larger, or the other way) is not hidden */
+                        const auto within = [](double c, int64_t req) {
+                            return c >= double(std::min<int64_t>(0, req)) &&
+                                   c <= double(std::max<int64_t>(0, req));
+                        };
+                        const bool settle_only = acc_settles > 0 && acc_settles == acc_scrolls &&
+                                                 within(cx, acc_settle_x) &&
+                                                 within(cy, acc_settle_y);
                         rel = moved && acc_centers == 0 && !settle_only;
                         if (moved && acc_centers == 0 && settle_only)
                             ++cam.after_release_settle_frames;
@@ -292,6 +303,7 @@ TraceStats analyse(const std::vector<TraceSample> &v, const std::vector<StickLeg
             }
         }
         acc_steps = acc_centers = acc_issues = acc_scrolls = acc_settles = 0;
+        acc_settle_x = acc_settle_y = 0;
         p = &s;
     }
     m.pose_drops.per_20_hexes = per20(m.pose_drops.steady_events, steady_hexes);
@@ -392,6 +404,8 @@ void MotionTrace::begin(Ctx &ctx) {
     centers_ = cp.centers;
     scrolls_ = cp.scrolls;
     settles_ = cp.settle_moves;
+    settle_px_x_ = cp.settle_px_x;
+    settle_px_y_ = cp.settle_px_y;
     accepted_ = world::walk::measure(ctx).accepted;
     start_us_ = end_us_ = ctx.now_us;
     t_inv_x_ = tunables::find(ctx, "camera.invert_x");
@@ -472,12 +486,18 @@ void MotionTrace::sample(Ctx &ctx) {
     s.cam_centers_delta = uint32_t(cp.centers - std::min(centers_, cp.centers));
     s.cam_scrolls_delta = uint32_t(cp.scrolls - std::min(scrolls_, cp.scrolls));
     s.cam_settle_moves_delta = uint32_t(cp.settle_moves - std::min(settles_, cp.settle_moves));
+    if (s.cam_settle_moves_delta > 0) { /* (a module reset re-bases the sums with no delta) */
+        s.cam_settle_px_x = int32_t(cp.settle_px_x - settle_px_x_);
+        s.cam_settle_px_y = int32_t(cp.settle_px_y - settle_px_y_);
+    }
     const uint64_t acc = world::walk::measure(ctx).accepted;
     s.issues_accepted_delta = uint32_t(acc - std::min(accepted_, acc));
     steps_ = cp.scroll_steps;
     centers_ = cp.centers;
     scrolls_ = cp.scrolls;
     settles_ = cp.settle_moves;
+    settle_px_x_ = cp.settle_px_x;
+    settle_px_y_ = cp.settle_px_y;
     accepted_ = acc;
     samples_.push_back(s);
 }
@@ -487,21 +507,21 @@ std::string MotionTrace::csv() const {
         "t_us,presented,map_gen,tile,x,y,anchor_tile,anchor_valid,ax,ay,wx,wy,pose,anim,frame,"
         "moving,running,walk_engaged,walk_move_active,walk_phase,walk_sx,walk_sy,cam_mode,pan_x,"
         "pan_y,cam_scroll_steps_delta,cam_centers_delta,issues_accepted_delta,off_known,off_x,off_"
-        "y,cam_scrolls_delta,cam_settle_moves_delta\n";
+        "y,cam_scrolls_delta,cam_settle_moves_delta,cam_settle_px_x,cam_settle_px_y\n";
     o.reserve(o.size() + samples_.size() * 96);
     char b[320];
     for (const TraceSample &s : samples_) {
         std::snprintf(
             b, sizeof b,
             "%llu,%lld,%u,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.3f,%.3f,%d,"
-            "%.3f,%.3f,%u,%u,%u,%d,%d,%d,%u,%u\n",
+            "%.3f,%.3f,%u,%u,%u,%d,%d,%d,%u,%u,%d,%d\n",
             static_cast<unsigned long long>(s.t_us), static_cast<long long>(s.presented), s.map_gen,
             s.tile, s.x, s.y, s.anchor_tile, s.anchor_valid ? 1 : 0, s.ax, s.ay, s.wx, s.wy, s.pose,
             s.anim, s.frame, s.moving ? 1 : 0, s.running ? 1 : 0, s.walk_engaged ? 1 : 0,
             s.walk_move_active ? 1 : 0, s.walk_phase, double(s.walk_sx), double(s.walk_sy),
             s.cam_mode, double(s.pan_x), double(s.pan_y), s.cam_scroll_steps_delta,
             s.cam_centers_delta, s.issues_accepted_delta, s.off_known ? 1 : 0, s.off_x, s.off_y,
-            s.cam_scrolls_delta, s.cam_settle_moves_delta);
+            s.cam_scrolls_delta, s.cam_settle_moves_delta, s.cam_settle_px_x, s.cam_settle_px_y);
         o += b;
     }
     return o;

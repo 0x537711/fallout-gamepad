@@ -8,6 +8,8 @@
 Reads DUMPDIR/TRACE_NAME.trace.csv and DUMPDIR/result.json. Per sample (shown samples only):
   view motion c = -(delta anchor), off = host residual (map_offset).
   grid g = anchor - off (where the anchor would be drawn with residual 0 at the current centre).
+The CSV does not log the centre tile: a centre change is inferred from a change of g (the engine
+moved the grid under the view), and the accepted positions are those g values.
 Strict-limit check per axis: the view (anchor a) must lie between g (current centre's grid) and the
 previous distinct g on that axis (the last other centre the engine accepted), i.e. off == 0 or
 a in [min(g, gprev), max(g, gprev)]. Prints violations, reversals with context, settle episodes,

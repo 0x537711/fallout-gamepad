@@ -21,8 +21,6 @@
 #    "k02-mouse-go":[["edge","right",250],["shot","k02-mouse-x0"],["sleep",300],["shot","k02-mouse-x1"]],
 #    "k02-hover-go":[["hover","k02-scene",800,"k02-hover-x"]]}
 # Without it C has no mouse scroll (the settle alone) and no hover.
-# Task 8 (library 44b3e19, engine dev/smooth-camera 97d08a51): the rest after F's return failed
-# (residual y 24) in every run; see the smooth-camera task-8 report.
 profile fo2
 timeout 250s
 wait_until host.player_tile>=0 context=world.walk 120s

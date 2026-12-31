@@ -24,6 +24,9 @@ Requires python3-xlib and ImageMagick (import).
 """
 import json, os, re, subprocess, sys, time
 
+if len(sys.argv) != 3 or not os.path.isdir(sys.argv[1]) or not os.path.isfile(sys.argv[2]):
+    sys.exit("usage: fo-dev-xdrive.py OUTDIR PLAN.json  (OUTDIR: fo-dev-run's -o dir, with its "
+             "stdout in OUTDIR/run.out; PLAN: see the header)")
 outdir, plan = sys.argv[1], json.load(open(sys.argv[2]))
 log = open(os.path.join(outdir, "driver.log"), "a")
 
@@ -47,6 +50,10 @@ while disp is None and time.time() - t0 < 60:
 if disp is None:
     L("no display")
     sys.exit(1)
+if int(disp[1:]) < 100:
+    # fo-dev-run's Xephyr is always :100 or above; anything lower is a real desktop
+    L("refused display", disp)
+    sys.exit("fo-dev-xdrive: refusing display %s (fo-dev-run uses :100 and above)" % disp)
 L("display", disp)
 
 from Xlib import display as xdisplay, X
