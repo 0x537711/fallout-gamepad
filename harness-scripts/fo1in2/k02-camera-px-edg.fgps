@@ -1,0 +1,122 @@
+# fgps v1
+# Task 8 (smooth camera): px camera at EDG bounds (Fallout 1in2: Junktown entrance, junkent.map has
+# an .edg file, so tileSetCenter's scroll bounds come from map_edge.cc, not scroll blockers).
+# Fixture fo1in2/junktown (harness-scripts/saves.md), slot 1:
+#   fo-dev-run -g fallout1in2 -L fo1in2/junktown -l 1 -t 240 -x <this> -o <dir>
+# Mechanics only. Look (LT + left stick) up until the engine refuses (the EDG top bound), park,
+# settle; then vanilla keyboard steps from there: up (refused at the bound: the view does not
+# move), down, up again (back onto the bound the vanilla way). The anchor in k02g.trace.csv must be
+# the same after the last key as at the pad's rest (the pad rests on the vanilla position), and
+# the residual (off_x/off_y) must settle at most once per rest. The same at the bottom, left and
+# right bounds. Trace: k02g.trace.csv; strict-limit check from it (never past the last accepted
+# grid position).
+# Strict-limit check: tools/camera-trace-check.py <dir> k02g.
+profile fo1in2
+timeout 240s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+# slot 1, whatever slot data/savegame/slotdat.ini remembers: page 1, first slot
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+expect camera.px.on=true engine.camera.residual.x=0 engine.camera.residual.y=0
+trace start k02g
+trigger lt 1 4500ms nowait
+wait_until camera.state=look 2s
+stick left 0 -1 4200ms nowait
+wait 4600ms
+wait_until camera.state=parked 5s
+wait 2s
+dump k02g-top-parked
+expect engine.camera.residual.x=0 engine.camera.residual.y=0
+key arrow_up
+wait 400ms
+dump k02g-top-key1
+key arrow_down
+wait 400ms
+dump k02g-top-key2
+key arrow_up
+wait 400ms
+dump k02g-top-key3
+wait 1500ms
+trigger lt 1 4500ms nowait
+wait_until camera.state=look 2s
+stick left 0 1 4200ms nowait
+wait 4600ms
+wait_until camera.state=parked 5s
+wait 2s
+dump k02g-bottom-parked
+expect engine.camera.residual.x=0 engine.camera.residual.y=0
+key arrow_down
+wait 400ms
+dump k02g-bottom-key1
+key arrow_up
+wait 400ms
+dump k02g-bottom-key2
+key arrow_down
+wait 400ms
+dump k02g-bottom-key3
+wait 1500ms
+trigger lt 1 4500ms nowait
+wait_until camera.state=look 2s
+stick left -1 0 4200ms nowait
+wait 4600ms
+wait_until camera.state=parked 5s
+wait 2s
+dump k02g-left-parked
+expect engine.camera.residual.x=0 engine.camera.residual.y=0
+key arrow_left
+wait 400ms
+dump k02g-left-key1
+key arrow_right
+wait 400ms
+dump k02g-left-key2
+key arrow_left
+wait 400ms
+dump k02g-left-key3
+wait 1500ms
+trigger lt 1 4500ms nowait
+wait_until camera.state=look 2s
+stick left 1 0 4200ms nowait
+wait 4600ms
+wait_until camera.state=parked 5s
+wait 2s
+dump k02g-right-parked
+expect engine.camera.residual.x=0 engine.camera.residual.y=0
+key arrow_right
+wait 400ms
+dump k02g-right-key1
+key arrow_left
+wait 400ms
+dump k02g-right-key2
+key arrow_right
+wait 400ms
+dump k02g-right-key3
+wait 1500ms
+trigger lt 1 100ms
+wait_until camera.state=follow 3s
+wait 2s
+dump k02g-return-rest
+expect engine.camera.residual.x=0 engine.camera.residual.y=0
+stick left 0 -1 2500ms
+wait_until host.player_moving=false 5s
+wait 2s
+dump k02g-walk-rest
+expect engine.camera.residual.x=0 engine.camera.residual.y=0
+trace stop
+exit

@@ -388,3 +388,22 @@ objects run through the building. Load them directly (no main menu):
 `fo2/describe.fgps` loads `fo2/v01-items` directly (`-l 27 -- --dev-load-game=27`), not through the
 load screen's slot 1, so it does not collide with parallel runs that use slot 1. Then
 `tools/describe-compare.py <dir>` compares the box's text with the engine's examine for each item.
+
+## Smooth camera live checks (Task 8)
+
+`fo2/k02-camera-px*.fgps` and `fo1in2/k02-camera-px-edg.fgps` (docs/design/smooth-camera.md
+"Verification"), each with its command line in the header:
+
+| Script | Fixture | Game dir |
+|---|---|---|
+| `fo2/k02-camera-px.fgps` | `fo2/arroyo-village`, slot 21, `--dev-load-game=21` | `fallout2` |
+| `fo2/k02-camera-px-blocker.fgps` | `fo2/ncr-tandi-owner` (owner save, local only), slot 43 | `fallout2` |
+| `fo2/k02-camera-px-exit.fgps` | `fo2/arroyo-temple`, slot 1 | private copy (map change) |
+| `fo2/k02-camera-px-combat.fgps` | `fo2/temple-fight`, slot 1 | private copy |
+| `fo2/k02-camera-px-elevation.fgps` | none: new game, `[start] map=vctyvlt.map` | scratch copy (as `elevator.fgps`) |
+| `fo1in2/k02-camera-px-edg.fgps` | `fo1in2/junktown`, slot 1 | `fallout1in2` |
+
+The mouse edge-scroll and hover pick in `k02-camera-px.fgps` come from `tools/fo-dev-xdrive.py`
+(XTEST, cued by the script's dumps; the plan is in the script header). `tools/camera-trace-check.py
+<dir> <trace>` checks the strict limit (the view never past the last grid position the engine
+accepted) from the trace CSV.

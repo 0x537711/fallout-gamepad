@@ -1,0 +1,72 @@
+# fgps v1
+# Task 8 (smooth camera): px camera at a scroll-blocker line. LOCAL FIXTURE: the owner's save
+# fo2/ncr-tandi-owner (harness-scripts/saves.md; never committed), NCR council building (map 43, no
+# EDG): a line of scroll-blocker objects runs between the hallway (player at 17659) and Tandi's office.
+#   fo-dev-run -g fallout2 -L fo2/ncr-tandi-owner -l 43 -t 200 -x <this> -o <dir> -- --dev-load-game=43
+# Mechanics only: walk north into the office (follow pushes the view at the line), look north,
+# north-east and north-west into it (refused SCROLL_PX steps), park, settle, return. After each
+# park a vanilla keyboard step north (arrow up) shows where the engine's own limit is; the
+# trace (k02b.trace.csv) carries the per-tick residual (off_x/off_y) and anchor (ax/ay) for the
+# strict-limit check (the view never past the last grid position the engine accepted).
+# Strict-limit check: tools/camera-trace-check.py <dir> <trace name>.
+profile fo2
+timeout 200s
+wait_until host.player_tile>=0 context=world.walk 120s
+wait 2s
+expect camera.px.on=true engine.camera.residual.x=0 engine.camera.residual.y=0
+trace start k02b
+# ---- walk north across the line into the office ----
+stick left 0 -1 3000ms
+wait_until host.player_moving=false 5s
+wait 2s
+dump k02b-office
+expect engine.camera.residual.x=0 engine.camera.residual.y=0
+key arrow_up
+wait 400ms
+dump k02b-office-key
+# ---- look north into the line ----
+trigger lt 1 2500ms nowait
+wait_until camera.state=look 2s
+stick left 0 -1 2200ms nowait
+wait 2600ms
+wait_until camera.state=parked 5s
+wait 1500ms
+dump k02b-look-n
+expect engine.camera.residual.x=0 engine.camera.residual.y=0
+key arrow_up
+wait 400ms
+dump k02b-look-n-key
+# ---- look north-east, then north-west ----
+trigger lt 1 2500ms nowait
+wait_until camera.state=look 2s
+stick left 0.7 -0.7 2200ms nowait
+wait 2600ms
+wait_until camera.state=parked 5s
+wait 1500ms
+dump k02b-look-ne
+expect engine.camera.residual.x=0 engine.camera.residual.y=0
+trigger lt 1 2500ms nowait
+wait_until camera.state=look 2s
+stick left -0.7 -0.7 2200ms nowait
+wait 2600ms
+wait_until camera.state=parked 5s
+wait 1500ms
+dump k02b-look-nw
+expect engine.camera.residual.x=0 engine.camera.residual.y=0
+key arrow_up
+wait 400ms
+dump k02b-look-nw-key
+# ---- return (tap LT), rest ----
+trigger lt 1 100ms
+wait_until camera.state=follow 3s
+wait 2s
+dump k02b-return-rest
+expect engine.camera.residual.x=0 engine.camera.residual.y=0
+# ---- walk back south across the line, rest ----
+stick left 0 1 2000ms
+wait_until host.player_moving=false 5s
+wait 2s
+dump k02b-back-rest
+expect engine.camera.residual.x=0 engine.camera.residual.y=0
+trace stop
+exit

@@ -1,0 +1,55 @@
+# fgps v1
+# Task 8 (smooth camera): px camera across a map exit. Fixture fo2/arroyo-temple, slot 1; the map
+# change writes data/maps/*.SAV, so run it in a private copy of the game dir:
+#   fo-dev-run -g <private copy> -L fo2/arroyo-temple -l 1 -t 200 -x <this> -o <dir>
+# Mechanics only: a walk with a live residual, rest (residual 0), then the stick walk onto the
+# "Temple: Foyer" exit grid up-left (as exit-grid-walk.fgps) changes the map mid-walk; after the
+# load the residual is 0 and not external (the load's snapping tileSetCenter), a walk in the new
+# map scrolls in px again and its rest ends at residual 0. Trace: k02x.trace.csv.
+# Strict-limit check: tools/camera-trace-check.py <dir> <trace name>.
+profile fo2
+timeout 200s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+# slot 1, whatever slot data/savegame/slotdat.ini remembers: page 1, first slot
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait 2s
+expect host.player_tile=17488 camera.px.on=true
+trace start k02x
+stick left -0.72 -0.69 700ms
+wait_until host.player_moving=false 5s
+wait 2s
+dump k02x-rest0
+expect engine.camera.residual.x=0 engine.camera.residual.y=0
+stick left -0.72 -0.69 10s nowait
+wait_until host.map_generation>3 host.player_tile>=0 context=world.walk 30s
+dump k02x-loaded
+expect engine.camera.residual.x=0 engine.camera.residual.y=0 engine.camera.residual.external=false
+wait 9s
+wait_until host.player_moving=false 5s
+wait 2s
+dump k02x-rest1
+expect engine.camera.residual.x=0 engine.camera.residual.y=0
+stick left 0.7 0.7 2000ms
+wait_until host.player_moving=false 5s
+wait 2s
+dump k02x-rest2
+expect engine.camera.residual.x=0 engine.camera.residual.y=0
+trace stop
+exit

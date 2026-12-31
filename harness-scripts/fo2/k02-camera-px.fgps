@@ -1,0 +1,112 @@
+# fgps v1
+# Task 8 (smooth camera, docs/design/smooth-camera.md "Verification"): live px camera mechanics on
+# the fixture fo2/arroyo-village (harness-scripts/saves.md), loaded directly:
+#   fo-dev-run -g fallout2 -L fo2/arroyo-village -l 21 -t 260 -x <this> -o <dir> -- --dev-load-game=21
+# Needs an engine with FGP_CMD_SCROLL_PX (fallout2-ce dev/smooth-camera). Mechanics only, no feel:
+#   A  long straight walk, rest: residual (host map offset) 0
+#   B  diagonal walk, rest: residual 0
+#   C  mouse edge-scroll mid-settle: the dump k02-mouse-go is the cue for an outside XTEST driver
+#      (right edge for 250 ms); afterwards residual 0. k02-hover-go cues the same driver to point the
+#      mouse (arrow mode) at a container's sprite from the scene snapshot k02-scene: a hover pick
+#   D  Home mid-settle: residual 0 at once (a snapping tileSetCenter), 0 at rest
+#   E  keyboard scroll mid-settle (mapScroll with a live residual: full redraw), 0 at rest
+#   F  look (LT + left stick) east until the engine's scroll limiting refuses, park, settle,
+#      tap LT (the eased return), rest: residual 0
+#   G  one vanilla keyboard step up and one down from the rest (24 px each from a residual-0 rest)
+# The per-tick trace (k02.trace.csv: off_x/off_y = residual, ax/ay = anchor) carries the numbers;
+# tools/camera-trace-check.py DIR k02 checks the strict limit. The mouse and CPU parts need
+# tools/fo-dev-xdrive.py started beside fo-dev-run (stdout to DIR/run.out) with this plan:
+#   {"k02-cpu-idle-a":[["cpu","idle-a"]],"k02-cpu-idle-b":[["cpu","idle-b"]],
+#    "k02-cpu-walk-a":[["cpu","walk-a"]],"k02-cpu-walk-b":[["cpu","walk-b"]],
+#    "k02-mouse-go":[["edge","right",250],["shot","k02-mouse-x0"],["sleep",300],["shot","k02-mouse-x1"]],
+#    "k02-hover-go":[["hover","k02-scene",800,"k02-hover-x"]]}
+# Without it C has no mouse scroll (the settle alone) and no hover.
+# Task 8 (library 44b3e19, engine dev/smooth-camera 97d08a51): the rest after F's return failed
+# (residual y 24) in every run; see the smooth-camera task-8 report.
+profile fo2
+timeout 250s
+wait_until host.player_tile>=0 context=world.walk 120s
+wait 2s
+expect camera.px.on=true engine.camera.residual.x=0 engine.camera.residual.y=0
+dump k02-cpu-idle-a
+wait 3s
+dump k02-cpu-idle-b
+trace start k02
+
+# ---- A: long straight walk east ----
+dump k02-cpu-walk-a
+stick left 1 0 3500ms
+dump k02-cpu-walk-b
+wait_until host.player_moving=false 5s
+wait 2s
+dump k02-a-rest
+expect engine.camera.residual.x=0 engine.camera.residual.y=0
+
+# ---- B: diagonal walk (down-left) ----
+stick left -0.7 0.7 3000ms
+wait_until host.player_moving=false 5s
+wait 2s
+dump k02-b-rest
+expect engine.camera.residual.x=0 engine.camera.residual.y=0
+
+# ---- C: mouse edge-scroll mid-settle, then a hover pick ----
+stick left 1 -0.3 1500ms
+wait_until host.player_moving=false 5s
+dump k02-mouse-go
+wait 3s
+dump k02-mouse-after
+expect engine.camera.residual.x=0 engine.camera.residual.y=0
+snapshot scene k02-scene
+dump k02-hover-go
+wait 3s
+dump k02-hover-after
+
+# ---- D: Home mid-settle ----
+stick left -1 0 1500ms
+wait_until host.player_moving=false 5s
+dump k02-home-pre
+key home
+dump k02-home-post
+expect engine.camera.residual.x=0 engine.camera.residual.y=0
+wait 2s
+dump k02-home-rest
+expect engine.camera.residual.x=0 engine.camera.residual.y=0
+
+# ---- E: keyboard scroll mid-settle ----
+stick left 0 1 1200ms
+wait_until host.player_moving=false 5s
+dump k02-key-pre
+key arrow_right
+dump k02-key-post
+expect engine.camera.residual.x=0 engine.camera.residual.y=0
+wait 2s
+dump k02-key-rest
+expect engine.camera.residual.x=0 engine.camera.residual.y=0
+
+# ---- F: look east into the scroll limit, park, return ----
+trigger lt 1 3500ms nowait
+wait_until camera.state=look 2s
+stick left 1 0 3200ms nowait
+wait 3600ms
+wait_until camera.state=parked 5s
+dump k02-look-parked
+wait 1500ms
+dump k02-look-rest
+expect engine.camera.residual.x=0 engine.camera.residual.y=0
+trigger lt 1 100ms
+wait_until camera.state=follow 3s
+wait 2s
+dump k02-return-rest
+expect engine.camera.residual.x=0 engine.camera.residual.y=0
+# ---- G: one vanilla keyboard step each way from the rest (24 px each when the rest residual is 0) ----
+key arrow_up
+wait 500ms
+dump k02-g-up
+key arrow_down
+wait 500ms
+dump k02-g-down
+wait 1500ms
+trace stop
+expect harness.trace.camera.after_release=0
+dump k02-end
+exit

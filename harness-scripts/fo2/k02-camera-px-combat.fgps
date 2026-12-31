@@ -1,0 +1,67 @@
+# fgps v1
+# Task 8 (smooth camera): px camera in combat and through enemy turns. Fixture fo2/temple-fight,
+# slot 1 (in combat on the player's turn); writes data/maps/*.SAV, so a scratch game dir:
+#   fo-dev-run -g <scratch dir> -L fo2/temple-fight -l 1 -t 300 -x <this> -o <dir>
+# Mechanics only. Own turn: look (LT + stick) east, park, settle (residual 0). Hold Y ends the
+# turn; during the enemy turn LT + stick pans: SCROLL_PX passes the enemy-turn gate only while the
+# engine keeps mouse scrolling on (gmouse_scrolling_is_enabled; host JSON combat.wait.scrolls /
+# refused). Next turn start: the turn recentre, then rest at residual 0. Round 2: a combat move
+# (move_to), rest at residual 0. Trace: k02c.trace.csv.
+# Strict-limit check: tools/camera-trace-check.py <dir> <trace name>.
+profile fo2
+timeout 300s
+wait_until screen=mainmenu 90s
+step
+key l
+wait_until conditions=load_game 20s
+wait 1s
+# slot 1, whatever slot data/savegame/slotdat.ini remembers: page 1, first slot
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key arrow_left
+key home
+wait 500ms
+key enter
+wait_until host.player_tile>=0 context=world.walk 60s
+wait_until context=combat.turn 60s
+wait 1s
+expect camera.px.on=true
+trace start k02c
+trigger lt 1 1500ms nowait
+wait_until camera.state=look 2s
+stick left 1 0 1200ms nowait
+wait 1600ms
+wait_until camera.state=parked 5s
+wait 1500ms
+dump k02c-own-parked
+expect engine.camera.residual.x=0 engine.camera.residual.y=0
+hold y 700ms
+wait_until context=combat.wait 20s
+trigger lt 1 2500ms nowait
+stick left -1 0 2300ms nowait
+wait 1200ms
+dump k02c-enemy-pan
+wait 1500ms
+wait_until engine.combat.rounds=1 context=combat.turn 120s
+wait 2s
+dump k02c-r1
+expect engine.camera.residual.x=0 engine.camera.residual.y=0
+move_to 24905
+wait_until host.player_moving=false 10s
+wait 2s
+dump k02c-r1-moved
+expect engine.camera.residual.x=0 engine.camera.residual.y=0
+hold y 700ms
+wait_until engine.combat.rounds=2 context=combat.turn 120s
+wait 2s
+dump k02c-r2
+expect engine.camera.residual.x=0 engine.camera.residual.y=0
+trace stop
+exit
