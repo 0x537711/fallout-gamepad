@@ -1755,3 +1755,152 @@ TEST_CASE("camera: px a view moved by something else is settled again, never fou
     r.steps(2000);
     CHECK(r.fh.performs.size() == m);
 }
+
+TEST_CASE("camera: px a dead box under a step still rests on the grid, quiet") {
+    /* dead box 0, 2 or 10 (640x480): no grid position may keep the subject in it, so the settle
+       goes to the nearest and the hold keeps follow from pulling the view back */
+    for (const int box : {0, 2, 10})
+        for (const auto &d : kDirs) {
+            CAPTURE(box);
+            CAPTURE(d[0]);
+            CAPTURE(d[1]);
+            CamRig r(true);
+            REQUIRE(fgp_tunable_set(r.ctx, "camera.dead_box_w", box) == FGP_OK);
+            REQUIRE(fgp_tunable_set(r.ctx, "camera.dead_box_h", box) == FGP_OK);
+            r.steps(100);
+            walk_px(r, d[0], d[1], 2700, 0, [](uint64_t) {});
+            r.steps(2000);
+            CHECK(r.fh.state.map_offset_x == 0);
+            CHECK(r.fh.state.map_offset_y == 0);
+            CHECK(r.px_value("rest_hold") == 1);
+            /* the subject is off by at most half a step from the view centre */
+            CHECK(std::abs(r.dx()) <= kStepX / 2 + 1);
+            CHECK(std::abs(r.dy()) <= kStepY / 2 + 1);
+            const size_t n = r.fh.performs.size();
+            r.steps(3000);
+            CHECK(r.fh.performs.size() == n);
+        }
+}
+
+TEST_CASE("camera: px parked settles to the nearest grid position only") {
+    CamRig r(true);
+    settle_at_edge(r);
+    r.lt(true);
+    r.steps(500); /* held past camera.tap_ms: the release is not a tap */
+    REQUIRE(r.mode() == cam::Mode::Look);
+    /* the view off the grid by 14 px right, the subject 95 px right of it: the nearest grid
+       position (14 px left) puts the subject past the box, the next one (18 px right) would not */
+    REQUIRE(r.scroll_px(14, 0) == 1);
+    r.layout();
+    REQUIRE(r.fh.state.map_offset_x == -14);
+    r.set_player_world(r.cam_x + 95, r.player_wy());
+    r.steps(100);
+    r.lt(false);
+    r.step();
+    REQUIRE(r.mode() == cam::Mode::Parked);
+    const int cam0 = r.cam_x;
+    const size_t from = r.px_moves.size();
+    r.steps(1500);
+    CHECK(r.mode() == cam::Mode::Parked);
+    CHECK(r.fh.state.map_offset_x == 0);
+    CHECK(r.fh.state.map_offset_y == 0);
+    CHECK(r.cam_x - cam0 == -14); /* the camera stays put but for the nearest grid position */
+    for (size_t i = from; i < r.px_moves.size(); ++i)
+        CHECK(r.px_moves[i].first <= 0);
+    CHECK(r.dx() == 109); /* past the box: parked does not prefer the box */
+    CHECK(r.px_value("rest_hold") == 1);
+    const size_t n = r.fh.performs.size();
+    r.steps(2000);
+    CHECK(r.fh.performs.size() == n);
+}
+
+TEST_CASE("camera: px a tap recentre that ends short falls back to the CENTER_ON cut") {
+    CamRig r(true);
+    REQUIRE(fgp_tunable_set(r.ctx, "camera.settle_ms", 0) == FGP_OK);
+    auto tap = [&r]() {
+        r.lt(true);
+        r.step();
+        r.lt(false);
+        r.step();
+        REQUIRE(r.mode() == cam::Mode::Return);
+    };
+    SUBCASE("refused at a limit before the player") {
+        r.walk_hex(90, 40); /* inside the box: follow leaves it */
+        r.steps(500);
+        REQUIRE(r.px_cmds == 0);
+        r.lim_x_max = r.cam_x + 50;
+        tap();
+        const uint64_t t0 = r.t_ms;
+        while (r.center_cmds == 0 && r.t_ms - t0 < 2000)
+            r.step();
+        CHECK(r.center_cmds == 1);
+        CHECK(r.t_ms - t0 < 800); /* at the refusal, not the guard */
+        /* the cut: the player's grid cell at the centre (the fake engine's CENTER_ON) */
+        CHECK(std::abs(r.dx()) <= kStepX / 2);
+        CHECK(std::abs(r.dy()) <= kStepY / 2);
+        CHECK(r.mode() == cam::Mode::Follow);
+        r.steps(1500);
+        CHECK(r.center_cmds == 1); /* one cut, no loop */
+    }
+    SUBCASE("timed out with the player off the view") {
+        r.fh.perform_hook = [&r](const fgp_command &c) {
+            return c.type == FGP_CMD_SCROLL_PX ? 1 : r.engine(c); /* takes it, moves nothing */
+        };
+        r.set_player_world(r.player_wx() + 700, r.player_wy()); /* past the view's right edge */
+        r.steps(200);
+        tap();
+        r.steps(1500);
+        CHECK(r.center_cmds == 1);
+        CHECK(std::abs(r.dx()) <= kStepX / 2);
+        CHECK(r.mode() == cam::Mode::Follow);
+        r.steps(1500);
+        CHECK(r.center_cmds == 1);
+    }
+    SUBCASE("timed out with the player on the view: no cut") {
+        r.fh.perform_hook = [&r](const fgp_command &c) {
+            return c.type == FGP_CMD_SCROLL_PX ? 1 : r.engine(c);
+        };
+        r.set_player_world(r.player_wx() + 300, r.player_wy());
+        r.steps(200);
+        tap();
+        r.steps(1500);
+        CHECK(r.center_cmds == 0);
+        CHECK(r.mode() == cam::Mode::Follow);
+    }
+}
+
+TEST_CASE("camera: px a settle refused in an enemy turn is retried at the turn boundary") {
+    CamRig r(true);
+    REQUIRE(fgp_tunable_set(r.ctx, "camera.recenter_on_turn", 0) == FGP_OK);
+    /* the adapter refuses SCROLL_PX while the engine's own scrolling is off (enemy turns) */
+    r.fh.perform_hook = [&r](const fgp_command &c) {
+        if (c.type == FGP_CMD_SCROLL_PX && r.phase == FGP_PHASE_COMBAT_WAIT)
+            return 0;
+        return r.engine(c);
+    };
+    settle_at_edge(r);
+    r.set_conditions({"combat", "player_turn"});
+    r.phase = FGP_PHASE_COMBAT_TURN;
+    r.steps(100);
+    fgp_notify(r.ctx, FGP_N_PLAYER_TURN_END, 0, nullptr);
+    r.set_conditions({"combat"});
+    r.phase = FGP_PHASE_COMBAT_WAIT;
+    r.steps(100);
+    /* the view off the grid while the player stands: the settle is refused */
+    REQUIRE(r.scroll_px(9, 0) == 1);
+    r.layout();
+    const size_t n = r.fh.performs.size();
+    r.steps(2000);
+    REQUIRE(r.fh.performs.size() > n); /* tried */
+    REQUIRE(r.fh.state.map_offset_x == -9);
+    fgp_notify(r.ctx, FGP_N_PLAYER_TURN_BEGIN, 0, nullptr);
+    r.set_conditions({"combat", "player_turn"});
+    r.phase = FGP_PHASE_COMBAT_TURN;
+    r.steps(1500);
+    CHECK(r.fh.state.map_offset_x == 0);
+    CHECK(r.fh.state.map_offset_y == 0);
+    CHECK(r.center_cmds == 0);
+    const size_t m = r.fh.performs.size();
+    r.steps(2000);
+    CHECK(r.fh.performs.size() == m);
+}

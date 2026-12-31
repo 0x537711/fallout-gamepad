@@ -60,24 +60,32 @@
  * camera.recenter_ms with smoothstep (3t^2 - 2t^3) on the offset it started from, tracking the
  * subject as it moves; done within 1 px, or after a second ease time. Tap LT, the double tap
  * and the turn recentres use that ease towards the player, the cut's target, even when the
- * combat destination is the subject (camera.recenter_ms 0: the CENTER_ON cut, as above).
+ * combat destination is the subject (camera.recenter_ms 0: the CENTER_ON cut, as above). Such a
+ * recentre ease that ends short (a SCROLL_PX refused, or the second ease time passing with the
+ * player still outside the view) falls back to the CENTER_ON cut, so a tap always brings the
+ * player on screen.
  * Rest is the host's signal, not the reported point (the idle animation moves the point by
  * its frame offsets, by any amount): the player tile, FGP_PF_MOVING and the combat subject tile
  * (M02) unchanged. Settle (follow and parked): after camera.settle_delay_ms of rest with the
  * camera still (no move but the settle's own), the filtered subject within 1 px of the reported
  * point on both axes (the filter has arrived: no tail to push past the box), and follow with
- * nothing to do, the view eases
- * over camera.settle_ms (smoothstep, whole px) to residual 0: the move
- * (map_offset_x + k*32, map_offset_y + j*24), k, j in {-1, 0, 1}, smallest |dx| + |dy| that keeps
- * S in the dead box (parked: preferred, else the nearest). Then the view holds: follow and the
- * settle send nothing until the rest ends (a new tile, walking, a new destination), or look, a
- * return, a map change or CENTER_ON, or the view moves by something else (then it settles
- * again). Once per rest, and again after any other camera move. The end of the rest stops a
- * running settle (follow takes over). The view moving other than by the camera's own SCROLL_PX
- * (a mouse or keyboard scroll, a new anchor) stops a settle and ends a hold, and the settle
- * starts again after camera.settle_delay_ms with the view still (a mouse that keeps scrolling is
- * never fought); a settle step refused at a map limit keeps that axis where it got and
- * finishes the other, and is not retried until the subject moves. camera.settle_ms 0 never
+ * nothing to do, the view eases over camera.settle_ms (smoothstep, whole px) to residual 0: the
+ * move (map_offset_x + k*32, map_offset_y + j*24), k, j in {-1, 0, 1}, smallest |dx| + |dy|.
+ * Follow takes the smallest that keeps S in the dead box, else (a box under a step, e.g.
+ * camera.dead_box_w < 32) the smallest, and follow waits for that settle. Parked (LT released:
+ * the camera stays put) takes the nearest only (at most half a step per axis), wherever S is.
+ * Then the view holds: follow and the settle send nothing until the rest ends (a new tile,
+ * walking, a new destination), or look, a return, a map change or CENTER_ON, or the view moves
+ * by something else (then it settles again). Once per rest, and again after any other camera move.
+ * The end of the rest stops a running settle (follow takes over). The view moving other than by the
+ * camera's own SCROLL_PX (a mouse or keyboard scroll, a new anchor) stops a settle and ends a hold,
+ * and the settle starts again after camera.settle_delay_ms with the view still (a mouse that keeps
+ * scrolling is never fought); a settle step refused at a map limit keeps that axis where it got and
+ * finishes the other, and is not retried until the subject moves or a combat turn boundary
+ * (the turn generation changes, or the base switches between combat.turn and combat.wait) finds
+ * the view off the grid; a boundary also forgets the refused follow directions, since a refusal
+ * in an enemy turn may be the host's gate (no scroll while the engine's own is off). Hosts:
+ * see FGP_CMD_SCROLL_PX for the contract this relies on. camera.settle_ms 0 never
  * settles. Refusals (SCROLL_PX 0, nothing moved): follow holds only the refused direction at that
  * (centre, player) pair, the other axis keeps following (a move clamped on one axis that moved the
  * other is not a refusal); a return goes to follow; look clears its accumulators. Positions are

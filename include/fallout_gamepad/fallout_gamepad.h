@@ -284,7 +284,9 @@ typedef struct fgp_host_state {
     /* API 6 */
     int32_t map_offset_x, map_offset_y; /* view's offset from the host grid position for
                                            camera_center_tile, px; every world point is drawn at
-                                           grid + offset; 0 = none */
+                                           grid + offset; 0 = none. A view that sits on a grid
+                                           position must report 0 (the centre tile is that
+                                           position's), see FGP_CMD_SCROLL_PX */
 } fgp_host_state;
 
 /* ============================================================================================ */
@@ -493,8 +495,24 @@ typedef enum fgp_command_type {
     FGP_CMD_RADIAL_PICK,     /* target; arg = item command, arg2 = item arg (as reported by
                                 query_object_actions for that target) */
     FGP_CMD_SCROLL_PX        /* arg = dx, arg2 = dy screen px; the host may take less at scroll
-                                limits; 0 = nothing moved (API 6) */
+                                limits; 0 = nothing moved (API 6). Host contract below */
 } fgp_command_type;
+
+/* FGP_CMD_SCROLL_PX host contract (API version 6; offered with query_int "camera.scroll_px" = 1).
+ * The library's px camera assumes:
+ * - The grid is the camera's whole-step geometry: one FGP_CMD_SCROLL_MAP step is 32 px in x and
+ *   24 px in y, and grid positions (the views a whole-step scroll can produce) lie that far
+ *   apart. At rest the camera settles the view onto one by moving it by map_offset plus whole
+ *   steps.
+ * - The move is applied synchronously inside perform(): when perform returns, the view has moved
+ *   by what the host took, and the next fgp_host_state (camera_center_tile, map_offset_x/y,
+ *   player_x/y) shows it.
+ * - A view resting exactly on a grid position reports map_offset 0 on both axes, with
+ *   camera_center_tile that position's tile. Otherwise a later native whole-step scroll (mouse,
+ *   keyboard) starts from the wrong centre and the view jumps by a step.
+ * - Positive x moves the view right, positive y down (as FGP_CMD_SCROLL_MAP); a move clamped on
+ *   one axis that moved the other is not a refusal (returns 1).
+ * - FGP_PF_MOVING is set for the whole walk (see query_int "camera.scroll_px"). */
 
 /* FGP_CMD_MOVE_TO_TILE arg2 bits (API version 3; before that arg2 was 1 = run, which is
  * FGP_MOVE_RUN). FGP_MOVE_SEAMLESS: the move replaces a running move of the pad's own, and the

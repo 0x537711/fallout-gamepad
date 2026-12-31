@@ -137,6 +137,7 @@ struct State {
     /* px return: S - C when the ease began (eased to 0 with smoothstep over camera.recenter_ms) */
     bool ret_init = false;
     bool ret_player = false; /* a tap / turn recentre: eases to the player, as the CENTER_ON cut */
+    bool pend_cut = false;   /* pend_center is the cut itself: a recentre ease that ended short */
     bool subject_dest = false; /* the subject this tick is the combat destination, not the player */
     int player_fx = 0, player_fy = 0; /* the player's point, camera-free (unfiltered) */
     float ret_x0 = 0, ret_y0 = 0;
@@ -149,6 +150,9 @@ struct State {
     /* px settle to the grid: total (dx, dy) from C = from, eased over camera.settle_ms from t0.
        settled: done (or given up) until the subject moves. */
     bool settling = false, settled = false, pend_settle = false;
+    /* follow: no grid position keeps the subject in the box (a box under a step); the settle
+       goes to the nearest and follow waits for it (then the hold) */
+    bool settle_over = false;
     int settle_dx = 0, settle_dy = 0, settle_from_x = 0, settle_from_y = 0;
     /* the view as last seen and the SCROLL_PX sent since: a view that moved otherwise was moved
        by something else (a mouse or keyboard scroll, a new anchor) */
@@ -229,11 +233,19 @@ void clear_survey(Ctx &ctx, State &s) {
 
 void center_now(State &s) {
     s.pend_center = true;
+    s.pend_cut = false;
     s.pend_dx = s.pend_dy = 0;
     s.pend_px_x = s.pend_px_y = 0;
     s.acc_x = s.acc_y = 0;
     s.settling = false;
     s.mode = Mode::Follow;
+}
+
+/* px: a tap / turn recentre whose ease ended short (refused, or timed out with the player off
+   the view) falls back to the CENTER_ON cut, so the player is always brought on screen */
+void cut_now(State &s) {
+    center_now(s);
+    s.pend_cut = true;
 }
 
 void start_ease(Ctx &ctx, State &s) {
@@ -442,10 +454,11 @@ void hold_rest(State &s) {
 }
 
 /* px camera: the move towards the grid at rest (camera.settle_*), into pend_px. Candidates put
-   the residual (map_offset) at 0 on this grid position or a neighbour; the nearest that keeps the
-   subject in the box (follow) wins. Parked (the subject may be anywhere) prefers one that does,
-   else the nearest. A direction refused at this (centre, player) pair is not a candidate. */
-void settle_px(Ctx &ctx, State &s, int hw, int hh, bool need_box) {
+   the residual (map_offset) at 0 on this grid position or a neighbour. Follow: the nearest that
+   keeps the subject in the box, else (a box under a step) the nearest, with follow waiting for
+   the settle and the hold after it. Parked (LT released: the camera stays put): the nearest only,
+   within half a step. A direction refused at this (centre, player) pair is not a candidate. */
+void settle_px(Ctx &ctx, State &s, int hw, int hh, bool follow) {
     const fgp_host_state &hs = ctx.host_state;
     const uint64_t now = ctx.now_us;
     const double settle_us = tv(ctx, s.t_settle) * kUsPerMs;
@@ -476,10 +489,10 @@ void settle_px(Ctx &ctx, State &s, int hw, int hh, bool need_box) {
                 if (blocked &&
                     ((dx && sign(dx) == s.blocked_sx) || (dy && sign(dy) == s.blocked_sy)))
                     continue;
-                const bool in = std::fabs(ox - float(dx)) <= float(hw) &&
-                                std::fabs(oy - float(dy)) <= float(hh);
-                if (need_box && !in)
-                    continue;
+                if (!follow && (2 * std::abs(dx) > kStepX || 2 * std::abs(dy) > kStepY))
+                    continue; /* parked: the nearest grid position only */
+                const bool in = !follow || (std::fabs(ox - float(dx)) <= float(hw) &&
+                                            std::fabs(oy - float(dy)) <= float(hh));
                 const int cost = std::abs(dx) + std::abs(dy);
                 if (!found || (in && !found_in) || (in == found_in && cost < best)) {
                     found = true;
@@ -497,6 +510,7 @@ void settle_px(Ctx &ctx, State &s, int hw, int hh, bool need_box) {
             return;
         }
         s.settling = true;
+        s.settle_over = !found_in; /* follow: the subject ends past the box; follow waits */
         s.settle_dx = bx;
         s.settle_dy = by;
         s.settle_from_x = s.view_x;
@@ -528,7 +542,7 @@ void cam_tick(Ctx &ctx, void *p, uint64_t now) {
             s.next_label = 0;
             s.mode = Mode::Follow;
             s.pend_dx = s.pend_dy = 0;
-            s.pend_center = false;
+            s.pend_center = s.pend_cut = false;
             s.subject_tile = -1;
         }
         s.map_gen = hs.map_generation;
@@ -552,9 +566,11 @@ void cam_tick(Ctx &ctx, void *p, uint64_t now) {
     }
 
     const int base = context::base(ctx);
+    bool turn_boundary = false;
     if (const uint32_t tg = context::turn_generation(ctx); tg != s.turn_gen) {
         /* B3: the player's turn ended since the last tick; no tick saw the other turns */
         s.turn_gen = tg;
+        turn_boundary = true;
         if (s.last_base == s.ctx_turn)
             s.last_base = s.ctx_wait;
     }
@@ -563,6 +579,14 @@ void cam_tick(Ctx &ctx, void *p, uint64_t now) {
     const bool turn_start = base == s.ctx_turn && s.last_base != s.ctx_turn;
     const bool base_changed = base != s.last_base;
     s.last_base = base;
+    if (turn_boundary || (base_changed && combat && was_combat)) {
+        /* a combat turn boundary: a settle or a follow move refused by the enemy-turn gate (the
+           host takes no scroll while the engine's own scrolling is off) is tried again, so the
+           view does not rest off the grid until the subject moves */
+        s.blocked_center = s.blocked_player = -2;
+        if (!s.settling && (hs.map_offset_x != 0 || hs.map_offset_y != 0))
+            s.settled = s.rest_hold = false;
+    }
 
     s.on_map = hs.player_tile >= 0 && hs.screen_tag == nullptr && world_base(ctx, s, base);
     const bool look_up = contains(context::overlays(ctx), s.ctx_look);
@@ -627,7 +651,7 @@ void cam_tick(Ctx &ctx, void *p, uint64_t now) {
     }
     /* px: tap and turn recentres use the return ease (camera.recenter_ms; 0 = the CENTER_ON cut,
        as on the step path); in someone else's turn the recentre waits, as the cut does */
-    if (s.px && s.pend_center && !waiting && tv(ctx, s.t_recenter) > 0) {
+    if (s.px && s.pend_center && !s.pend_cut && !waiting && tv(ctx, s.t_recenter) > 0) {
         s.pend_center = false;
         start_ease(ctx, s);
         s.ret_player =
@@ -737,9 +761,16 @@ void cam_tick(Ctx &ctx, void *p, uint64_t now) {
                 s.ret_x0 = ox;
                 s.ret_y0 = oy;
             }
-            if ((std::fabs(ox) <= 1 && std::fabs(oy) <= 1) ||
-                now > s.ease_end + ease_us + kMaxDtUs) {
-                s.mode = Mode::Follow;
+            const bool done = std::fabs(ox) <= 1 && std::fabs(oy) <= 1;
+            if (done || now > s.ease_end + ease_us + kMaxDtUs) {
+                /* a recentre that timed out with the player still off the view: the cut */
+                const bool off = hs.player_x < s.view.x || hs.player_y < s.view.y ||
+                                 hs.player_x >= s.view.x + s.view.w ||
+                                 hs.player_y >= s.view.y + s.view.h;
+                if (!done && s.ret_player && off)
+                    cut_now(s);
+                else
+                    s.mode = Mode::Follow;
                 break;
             }
             const uint64_t left = s.ease_end > now ? s.ease_end - now : 0;
@@ -771,6 +802,12 @@ void cam_tick(Ctx &ctx, void *p, uint64_t now) {
             if (s.rest_hold) {
                 s.pend_px_x = s.pend_px_y = 0; /* at rest on the grid: the idle animation moves
                                                   the point, not the player */
+                break;
+            }
+            if (s.settling && s.settle_over) {
+                /* settling to a grid position past the box (a box under a step): follow waits */
+                s.pend_px_x = s.pend_px_y = 0;
+                settle_px(ctx, s, hw, hh, true);
                 break;
             }
             const int mx = overflow_px(s.subj.x - float(s.view_x), hw);
@@ -818,12 +855,20 @@ void scroll(Ctx &ctx, State &s, fgp_command &c) {
             if (c.arg2 != 0)
                 s.settle_dy = s.view_y - s.settle_from_y;
             if (s.view_x - s.settle_from_x == s.settle_dx &&
-                s.view_y - s.settle_from_y == s.settle_dy)
+                s.view_y - s.settle_from_y == s.settle_dy) {
                 s.settling = false;
+                if (s.settle_over)
+                    hold_rest(s); /* past the box: follow must not pull it back and retry */
+            }
         }
-        if (s.mode == Mode::Return)
-            s.mode = Mode::Follow; /* the view cannot get closer: a map limit */
-        else if (s.mode == Mode::Follow) {
+        if (s.mode == Mode::Return) {
+            /* the view cannot get closer: a map limit. A recentre (tap / turn) falls back to the
+               CENTER_ON cut, as the step path does */
+            if (c.type == FGP_CMD_SCROLL_PX && s.ret_player)
+                cut_now(s);
+            else
+                s.mode = Mode::Follow;
+        } else if (s.mode == Mode::Follow) {
             const bool again = s.blocked_center == ctx.host_state.camera_center_tile &&
                                s.blocked_player == ctx.host_state.player_tile;
             s.blocked_center = ctx.host_state.camera_center_tile;
@@ -859,6 +904,7 @@ void cam_safe_point(Ctx &ctx, void *p, fgp_phase phase) {
     c.target = FGP_HANDLE_NONE;
     if (s.pend_center && !wait) {
         s.pend_center = false;
+        s.pend_cut = false;
         c.type = FGP_CMD_CENTER_ON;
         c.arg = -1;
         s.last_result = ctx.host.perform(ctx.host.user, &c);
@@ -909,7 +955,7 @@ void cam_reset(Ctx &ctx, void *p, ResetReason why) {
     if (why == ResetReason::MapChange) {
         s.faint.clear();
         s.mode = Mode::Follow;
-        s.pend_center = false;
+        s.pend_center = s.pend_cut = false;
     }
     (void)ctx;
 }

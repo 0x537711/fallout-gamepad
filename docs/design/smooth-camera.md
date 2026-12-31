@@ -128,10 +128,25 @@ Two causes, both have to go:
   3. If the step is refused (limit, blocker, EDG), clamp the move on that axis at the grid position.
      The view stops exactly where vanilla would and never shows anything past it. The other axis
      still moves, which slides along a blocked edge as `scrollStep` does today.
-  4. Shift by the allowed (dx, dy).
-  5. `gameMouseObjectsHide()` as `SCROLL_MAP` does today. No full `tileWindowRefresh`; the shift
+  4. Shift by the allowed (dx, dy). The shift is collected per command and applied with one
+     `tileSmoothScrollShift`; it is flushed early when the pending shift passes 1024 px on an axis,
+     so a very large move keeps the real residual far from tile.cc's maximum.
+  5. **Normalise onto O:** per axis the view lies on the segment between the centre's grid position
+     G and the previous centre O (both accepted). When a command leaves the view exactly on O, and
+     O came from a step on that same axis (a whole step away), step the centre onto O with a
+     view-neutral SMOOTH step, so the centre tile is the view's grid position and the residual on
+     that axis is 0 (the library's settle and the next vanilla scroll rely on it). An O made by the
+     other axis' step (an EDG alignment jump, less than a step) bounds the segment but is never
+     stepped onto. x is looked at again after a y normalise (a y step can jump x at an EDG edge).
+     A refused normalise (scroll limiting moves with the dude) leaves the whole-step residual and
+     is retried on every command while the view rests there (counted `px_normalise_refused`).
+  6. `gameMouseObjectsHide()` as `SCROLL_MAP` does today. No full `tileWindowRefresh`; the shift
      redraws the strips. (An EDG boundary step does its own full refresh, as vanilla does.)
-  6. Returns 1 if the view moved at all, 0 if it didn't move (fully blocked).
+  7. Returns 1 if the view moved at all, 0 if it didn't move (fully blocked). A command that
+     returns 0 can still change the centre tile (a normalise onto O; the view itself stays).
+- The request is clamped to ±4096 px per axis (keeps `abs()` defined; real moves are a few px).
+- The residual stays within a step plus the largest EDG alignment offset per axis; a residual
+  past that is counted (`px_residual_over`) and logged, not asserted.
 - Allowed phases and gating: same as `SCROLL_MAP` (WORLD, COMBAT_TURN, COMBAT_WAIT; during enemy
   turns only while `gmouse_scrolling_is_enabled()`, `gamepad_queries.cc:434-447`).
 - `SCROLL_MAP` and `CENTER_ON` keep their behaviour. `SCROLL_MAP` doesn't pass SMOOTH, so it zeroes
@@ -150,6 +165,11 @@ Appended per the versioning rules (`include/fallout_gamepad/fallout_gamepad.h:72
   Default 0 when the host doesn't write it (struct_size).
 - Capability: `query_int "camera.scroll_px"`, asked once per map like `move.seamless`
   (`walk.cc:280-282`). No answer → today's whole-step camera, unchanged, with one log line.
+- Host contract (stated at `FGP_CMD_SCROLL_PX` in the header): the grid step is 32 × 24 px in the
+  camera's whole-step geometry (`SCROLL_MAP`); the move is applied synchronously inside `perform`
+  (the next host_state shows it); a view resting on a grid position reports `map_offset` 0 with
+  that position's centre tile (otherwise a later vanilla whole-step scroll starts from the wrong
+  centre and jumps a step); `FGP_PF_MOVING` is set for the whole walk.
 
 Portable by construction: a free-scrolling engine implements `SCROLL_PX` directly. A tile-grid engine
 splits it into steps the way our adapter does.
@@ -185,7 +205,11 @@ in how the view moves when the host supports `SCROLL_PX`. The step path stays as
   camera moves at the player's own speed while pushing the box edge.
 - **Settle to grid**: when the subject has been still for `camera.settle_delay_ms` and the camera has
   stopped, ease the residual to the nearest grid position that keeps the subject in the box, over
-  `camera.settle_ms`. The view comes to rest at residual 0. `camera.settle_ms = 0` disables
+  `camera.settle_ms`. With a box under a step (`camera.dead_box_w` < 32 or `_h` < 24 at 640x480)
+  there may be none: then the nearest grid position, and follow waits for the settle and holds
+  after it (it would otherwise pull the view back off the grid). Parked (after LT) the settle takes
+  the nearest grid position only, at most half a step per axis, wherever the subject is: LT
+  released means the camera stays put. The view comes to rest at residual 0. `camera.settle_ms = 0` disables
   settling (the residual stays until something re-centres).
   - "Still" is the host's signal: the player tile, `FGP_PF_MOVING` and the combat destination tile
     unchanged. The reported point is not used for it: the idle animation (`_dude_fidget`) moves
@@ -195,7 +219,11 @@ in how the view moves when the host supports `SCROLL_PX`. The step path stays as
     by something else (then it settles again). So at rest the subject may sit past the dead box by
     an idle excursion and the view stays on the grid.
   - A settle step refused at a map limit keeps that axis where it got and finishes the other; it is
-    not retried until the subject moves.
+    not retried until the subject moves, or a combat turn boundary (turn generation change, or the
+    base switching between `combat.turn` and `combat.wait`) finds the view off the grid. The
+    adapter refuses `SCROLL_PX` in enemy turns while the engine's own scrolling is off, so a settle
+    that starts then is retried at the turn change. The boundary also forgets the refused follow
+    directions.
   - The settle also waits for the subject filter to arrive (within 1 px of the reported point on
     both axes). A target picked on a lagging point would be pushed past the box by the rest of the
     filter's travel, and follow would then move the view back (a reversal).
@@ -205,12 +233,15 @@ in how the view moves when the host supports `SCROLL_PX`. The step path stays as
   - Hosts should set `FGP_PF_MOVING` for the whole walk; without it rest falls back to the player
     tile alone.
 - **Look / pan**: the existing float accumulators (`acc_x/acc_y`) are sent as px each tick, with no
-  whole-step extraction. On LT release the camera parks as today. The settle runs at rest.
+  whole-step extraction. On LT release the camera parks as today. The settle runs at rest (nearest
+  grid position only, see above).
 - **Return**: ease the px offset to centre over `camera.recenter_ms` with an ease-in-out curve,
   instead of spreading steps. The end condition becomes "within 1 px". Keep the second-ease-time
   guard against blocked ends.
 - **Tap recentre / turn recentre**: today these are a `CENTER_ON` cut. With `SCROLL_PX` they use the
-  return ease (`recenter_ms`; 0 = cut via `CENTER_ON`).
+  return ease (`recenter_ms`; 0 = cut via `CENTER_ON`). An ease that ends short (a refused
+  `SCROLL_PX`, or the guard time-out with the player still outside the view) falls back to the
+  `CENTER_ON` cut, so tap LT always brings the player on screen.
 - **Refusals**: a `SCROLL_PX` that returns 0 is treated like a refused `SCROLL_MAP` today (follow
   records the blocked pair, return falls back to follow, look clears its accumulators). A partial
   move is not a refusal. The camera re-reads its position from host_state next tick.
